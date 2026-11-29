@@ -58,7 +58,7 @@ overrides:
   '@ethereumjs/common': ^10.1.2
   '@ethereumjs/util': ^10.1.2
   '@ethereumjs/tx': ^10.1.2
-  '@pasosdejesus/m': ^0.41.2
+  '@pasosdejesus/m': ^0.41.4
 
 patchedDependencies:
   next@16.3.5: 7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c
@@ -90,7 +90,7 @@ importers:
         version: 5.6.1
       '@pasosdejesus/mpdj':
         specifier: 'catalog:'
-        version: 0.3.11(80d704a8bb739cf1ce8cf89df44f77ed)
+        version: 0.3.11(52041d463d554bfb7ece9e11a92a3c20)
       dotenv:
         specifier: 'catalog:'
         version: 17.4.2
@@ -103,16 +103,16 @@ importers:
     devDependencies:
       '@pasosdejesus/contract-test':
         specifier: 'catalog:'
-        version: 0.3.12(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        version: 0.3.12(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       '@pasosdejesus/edr':
         specifier: 'catalog:'
         version: 0.2.1(supports-color@8.1.1)
       '@pasosdejesus/m':
-        specifier: ^0.41.2
-        version: 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        specifier: ^0.41.4
+        version: 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       '@pasosdejesus/usdt':
         specifier: 'catalog:'
-        version: 0.1.7(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        version: 0.1.7(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       '@typechain/ethers-v6':
         specifier: ^0.5.0
         version: 0.5.1(ethers@6.17.0)(typechain@8.3.2(supports-color@8.1.1)(typescript@5.9.3))(typescript@5.9.3)
@@ -159,14 +159,14 @@ importers:
         specifier: workspace:*
         version: link:../../packages/rewards
       '@pasosdejesus/m':
-        specifier: ^0.41.2
-        version: 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        specifier: ^0.41.4
+        version: 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       '@pasosdejesus/mpdj':
         specifier: 'catalog:'
-        version: 0.3.11(1c41736abed578b69ae3da1d15ee789d)
+        version: 0.3.11(01787faf9ba2b0e268ed33a523f7a003)
       '@pasosdejesus/usdt':
         specifier: 'catalog:'
-        version: 0.1.7(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        version: 0.1.7(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       '@radix-ui/react-accordion':
         specifier: ^1.2.20
         version: 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -344,7 +344,7 @@ importers:
         version: 16.3.1
       '@pasosdejesus/contract-test':
         specifier: 'catalog:'
-        version: 0.3.12(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        version: 0.3.12(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       '@pasosdejesus/edr':
         specifier: 'catalog:'
         version: 0.2.1(supports-color@8.1.1)
@@ -427,8 +427,8 @@ importers:
         specifier: workspace:*
         version: link:../rewards
       '@pasosdejesus/m':
-        specifier: ^0.41.2
-        version: 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        specifier: ^0.41.4
+        version: 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       axios:
         specifier: '>=1.0.0'
         version: 1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -468,13 +468,13 @@ importers:
         version: 5.6.1
       '@pasosdejesus/contract-test':
         specifier: 'catalog:'
-        version: 0.3.12(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        version: 0.3.12(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       '@pasosdejesus/edr':
         specifier: 'catalog:'
         version: 0.2.1(supports-color@8.1.1)
       '@pasosdejesus/usdt':
         specifier: 'catalog:'
-        version: 0.1.7(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        version: 0.1.7(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       chai:
         specifier: ^4.2.0
         version: 4.5.0
@@ -506,8 +506,8 @@ importers:
   packages/generated/wallet:
     dependencies:
       '@pasosdejesus/m':
-        specifier: ^0.41.2
-        version: 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        specifier: ^0.41.4
+        version: 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       generated-msip:
         specifier: workspace:*
         version: link:../msip
@@ -518,12 +518,21 @@ importers:
         specifier: 'catalog:'
         version: 2.55.11(typescript@5.9.3)(zod@4.6.7)
     devDependencies:
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
       react:
         specifier: ^19
         version: 19.3.1
       react-dom:
         specifier: ^19
         version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
 
   packages/mr519:
     dependencies:
@@ -547,14 +556,14 @@ importers:
   packages/rewards:
     dependencies:
       '@pasosdejesus/m':
-        specifier: ^0.41.2
-        version: 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        specifier: ^0.41.4
+        version: 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       '@pasosdejesus/mpdj':
         specifier: '>=0.2.15'
-        version: 0.3.11(9c93131a4d852b891a4fcaaead3ca08d)
+        version: 0.3.11(9d247ba21026ae622a3193befce36645)
       '@pasosdejesus/usdt':
         specifier: '>=0.1.3'
-        version: 0.1.7(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+        version: 0.1.7(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       dotenv:
         specifier: '>=16.0.0'
         version: 17.4.2
@@ -2164,7 +2173,7 @@ packages:
   '@pasosdejesus/contract-test@0.3.12':
     resolution: {integrity: sha512-ZcmLoPFX5liap9GSlOXi+Tpf4tYUoqpXkc1CSqFpyeauw1pZg55g39XQRpMbHjb0HnC2BQ1yoZKOynUcluzUHg==}
     peerDependencies:
-      '@pasosdejesus/m': ^0.41.2
+      '@pasosdejesus/m': ^0.41.4
       ethers: ^6
       viem: ^2
     peerDependenciesMeta:
@@ -2176,8 +2185,8 @@ packages:
   '@pasosdejesus/edr@0.2.1':
     resolution: {integrity: sha512-EBhvjuSLIkygCoYkRvOeGSfdWXOpCTPovGATn1JVmxDz2hnvUBlTXPSi2B4KDyxzKprjmUDhZmyCxhT0GhfhuA==}
 
-  '@pasosdejesus/m@0.41.2':
-    resolution: {integrity: sha512-60aCqIDMTjAG8BBZrHJY6oQJtGOWmzjromXLE20EvC9rh3sl6AzqpyN7254tEhF7TcbfNjMwI6QFvmuTViR/Lg==}
+  '@pasosdejesus/m@0.41.4':
+    resolution: {integrity: sha512-xfGbJSjHoBS7yhn22VMCpATrmuEneq3Y7su2Yzbo8cOv8tu7L4C0I0APMRACOEWxAVFIGsLo6KEu+c68zkZw4w==}
     engines: {node: '>=22.3'}
     hasBin: true
     peerDependencies:
@@ -2216,7 +2225,7 @@ packages:
   '@pasosdejesus/mpdj@0.3.11':
     resolution: {integrity: sha512-PW2rIl3RLkL58WYmXnrKJZS3uzMeoLR6f9T0Wee8SMlvcfpFoClCv64ya07ojF3Hyx2K98iASxhWWfzWnTdVTA==}
     peerDependencies:
-      '@pasosdejesus/m': ^0.41.2
+      '@pasosdejesus/m': ^0.41.4
       next: '>=15.0.0'
       react: '>=18.0.0'
       vitest: '>=2.1.9'
@@ -2224,7 +2233,7 @@ packages:
   '@pasosdejesus/usdt@0.1.7':
     resolution: {integrity: sha512-ZJ6KVZ5Tm/o5gPcvSXHJFqu5KBcB2EVgVGyHtjVZD4iaJweatjPxB8q+tJNMB191jLXbIpG9eNoqIJIzzjg0OQ==}
     peerDependencies:
-      '@pasosdejesus/m': ^0.41.2
+      '@pasosdejesus/m': ^0.41.4
       react: '>=18.0.0'
       viem: '>=2.0.0'
 
@@ -10015,10 +10024,10 @@ snapshots:
 
   '@panva/hkdf@1.2.1': {}
 
-  '@pasosdejesus/contract-test@0.3.12(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
+  '@pasosdejesus/contract-test@0.3.12(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
     dependencies:
       '@pasosdejesus/edr': 0.2.1(supports-color@8.1.1)
-      '@pasosdejesus/m': 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+      '@pasosdejesus/m': 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       glob: 13.0.6
       mocha: 11.8.0
       solc: 0.8.26(debug@4.4.3(supports-color@8.1.1))
@@ -10030,10 +10039,10 @@ snapshots:
       - supports-color
     optional: true
 
-  '@pasosdejesus/contract-test@0.3.12(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
+  '@pasosdejesus/contract-test@0.3.12(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
     dependencies:
       '@pasosdejesus/edr': 0.2.1(supports-color@8.1.1)
-      '@pasosdejesus/m': 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+      '@pasosdejesus/m': 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       glob: 13.0.6
       mocha: 11.8.0
       solc: 0.8.26(debug@4.4.3(supports-color@8.1.1))
@@ -10044,10 +10053,10 @@ snapshots:
       - debug
       - supports-color
 
-  '@pasosdejesus/contract-test@0.3.12(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
+  '@pasosdejesus/contract-test@0.3.12(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
     dependencies:
       '@pasosdejesus/edr': 0.2.1(supports-color@8.1.1)
-      '@pasosdejesus/m': 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+      '@pasosdejesus/m': 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       glob: 13.0.6
       mocha: 11.8.0
       solc: 0.8.26(debug@4.4.3(supports-color@8.1.1))
@@ -10072,14 +10081,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
+  '@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
     dependencies:
       dotenv: 17.4.2
       execa: 9.6.1
       glob: 13.0.6
       picocolors: 1.1.1
     optionalDependencies:
-      '@pasosdejesus/contract-test': 0.3.12(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+      '@pasosdejesus/contract-test': 0.3.12(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       '@pasosdejesus/edr': 0.2.1(supports-color@8.1.1)
       '@radix-ui/react-dialog': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-slot': 1.5.0(@types/react@19.3.0)(react@19.3.1)
@@ -10096,14 +10105,14 @@ snapshots:
       - ethers
       - supports-color
 
-  '@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
+  '@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
     dependencies:
       dotenv: 17.4.2
       execa: 9.6.1
       glob: 13.0.6
       picocolors: 1.1.1
     optionalDependencies:
-      '@pasosdejesus/contract-test': 0.3.12(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+      '@pasosdejesus/contract-test': 0.3.12(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(supports-color@8.1.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       '@pasosdejesus/edr': 0.2.1(supports-color@8.1.1)
       '@radix-ui/react-dialog': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-slot': 1.5.0(@types/react@19.3.0)(react@19.3.1)
@@ -10120,36 +10129,36 @@ snapshots:
       - ethers
       - supports-color
 
-  '@pasosdejesus/mpdj@0.3.11(1c41736abed578b69ae3da1d15ee789d)':
+  '@pasosdejesus/mpdj@0.3.11(01787faf9ba2b0e268ed33a523f7a003)':
     dependencies:
-      '@pasosdejesus/m': 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+      '@pasosdejesus/m': 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       next: 16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       vitest: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(jsdom@27.4.0(@noble/hashes@2.4.0)(supports-color@8.1.1))(supports-color@8.1.1)(terser@5.51.2)(tsx@4.23.15)
 
-  '@pasosdejesus/mpdj@0.3.11(80d704a8bb739cf1ce8cf89df44f77ed)':
+  '@pasosdejesus/mpdj@0.3.11(52041d463d554bfb7ece9e11a92a3c20)':
     dependencies:
-      '@pasosdejesus/m': 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+      '@pasosdejesus/m': 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       next: 16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       vitest: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(jsdom@28.1.0(@noble/hashes@2.4.0)(supports-color@8.1.1))(supports-color@8.1.1)(terser@5.51.2)(tsx@4.23.15)
 
-  '@pasosdejesus/mpdj@0.3.11(9c93131a4d852b891a4fcaaead3ca08d)':
+  '@pasosdejesus/mpdj@0.3.11(9d247ba21026ae622a3193befce36645)':
     dependencies:
-      '@pasosdejesus/m': 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+      '@pasosdejesus/m': 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       next: 16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       vitest: 3.2.7(@types/debug@4.1.13)(@types/node@20.19.43)(jiti@2.7.0)(jsdom@28.1.0(@noble/hashes@2.4.0)(supports-color@8.1.1))(supports-color@8.1.1)(terser@5.51.2)(tsx@4.23.15)
 
-  '@pasosdejesus/usdt@0.1.7(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
+  '@pasosdejesus/usdt@0.1.7(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
     dependencies:
-      '@pasosdejesus/m': 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+      '@pasosdejesus/m': 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       react: 19.3.1
       viem: 2.55.11(typescript@5.9.3)(zod@4.6.7)
 
-  '@pasosdejesus/usdt@0.1.7(@pasosdejesus/m@0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
+  '@pasosdejesus/usdt@0.1.7(@pasosdejesus/m@0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(ethers@6.17.0)(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))(react@19.3.1)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))':
     dependencies:
-      '@pasosdejesus/m': 0.41.2(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
+      '@pasosdejesus/m': 0.41.4(@radix-ui/react-dialog@1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-slot@1.5.0(@types/react@19.3.0)(react@19.3.1))(class-variance-authority@0.7.1)(clsx@2.1.1)(debug@4.4.3(supports-color@8.1.1))(ethers@6.17.0)(lucide-react@0.525.0(react@19.3.1))(next@16.3.5(patch_hash=7191ba994240cd4391ef6cbf11d66b1e92436cfb407df0adc5fd78c5d02c772c)(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(tailwind-merge@3.7.0)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))
       react: 19.3.1
       viem: 2.55.11(typescript@5.9.3)(zod@4.6.7)
 

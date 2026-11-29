@@ -22,9 +22,10 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "npx tsc -b",
+    "build": "npx tsc -b --force",
     "typecheck": "npx tsc -b --pretty false",
-    "clean": "rm -rf dist tsconfig.tsbuildinfo"
+    "clean": "rm -rf dist tsconfig.tsbuildinfo",
+    "prepare": "npx tsc -b --force"
   },
   "peerDependencies": {
     "kysely": ">=0.28.0"
