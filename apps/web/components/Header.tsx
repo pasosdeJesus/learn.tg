@@ -54,13 +54,11 @@ export default function Header({ lang: langProp = 'en' }) {
   // sobre la persona).
   const [gdOfferable, setGdOfferable] = useState(false)
   const [gdHasCourse, setGdHasCourse] = useState(false)
-  const [gdIsPastor, setGdIsPastor] = useState(false)
   useEffect(() => {
     setDirectoryVisible(false)
     if (!sessionAddress || typeof window === 'undefined') {
       setGdOfferable(false)
       setGdHasCourse(false)
-      setGdIsPastor(false)
       return
     }
     let cancelled = false
@@ -92,15 +90,6 @@ export default function Header({ lang: langProp = 'en' }) {
               },
             ),
           )
-        })
-        .catch(() => { /* ignore */ })
-
-      fetch(`/api/cluster/status?walletAddress=${wallet}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (cancelled || !d) return
-          // `noChurch` es lo que el API responde a quien no es pastor principal.
-          setGdIsPastor(d.noChurch !== true)
         })
         .catch(() => { /* ignore */ })
     } catch { /* relative URL / offline in tests */ }
@@ -135,7 +124,9 @@ export default function Header({ lang: langProp = 'en' }) {
   //   My account   → sólo con sesión (y Admin sólo el verificador)
   //   Courses      → siempre
   //   GDCluster    → sólo a quien el servidor ya le ofrece el curso (R-#194);
-  //                  Budget necesita la compra y Cluster además el rol de pastor
+  //                  la entrada al curso necesita la compra y la del clúster
+  //                  está siempre (la página explica a quien no es pastor
+  //                  principal que no puede crear un clúster)
   //   learn.tg     → siempre (el directorio de iglesias según R-#164)
   // La gota 💧 suelta desaparece con sesión porque Donate vive en el último grupo
   // (R-#230).
@@ -171,10 +162,10 @@ export default function Header({ lang: langProp = 'en' }) {
       emoji: '🌍',
       items: [
         { key: 'navGdRanking', href: `/${lang}/gdcluster/ranking`, emoji: '🏆' },
-        ...(gdHasCourse ? [{ key: 'navGdBudget', href: `/${lang}/gdcluster`, emoji: '💵' }] : []),
-        ...(gdIsPastor
-          ? [{ key: 'navGdClusterMenu', href: `/${lang}/cluster`, emoji: '🤝' }]
+        ...(gdHasCourse
+          ? [{ key: 'navGdBudget', href: `/${lang}/gdcluster`, emoji: '📘' }]
           : []),
+        { key: 'navGdClusterMenu', href: `/${lang}/cluster`, emoji: '🤝' },
       ],
     })
   }

@@ -39,9 +39,9 @@ const common: TranslationSet = {
     navAdmin: 'Admin', // R-#255
     // R-#161 §15: menú de dos niveles (grupos y sus entradas).
     navMyAccount: 'My account',
-    navGdCluster: 'GDCluster / Redgd',
+    navGdCluster: 'GdCluster',
     navGdRanking: 'Ranking',
-    navGdBudget: 'Budget',
+    navGdBudget: 'Course',
     navGdClusterMenu: 'Cluster',
     navLearnTg: 'learn.tg',
     navCourseList: 'Course list',
@@ -96,9 +96,9 @@ const common: TranslationSet = {
     navReferrals: 'Referidos',
     navAdmin: 'Admin', // R-#255
     navMyAccount: 'Mi cuenta',
-    navGdCluster: 'GDCluster / Redgd',
+    navGdCluster: 'Redgd',
     navGdRanking: 'Ranking',
-    navGdBudget: 'Presupuesto',
+    navGdBudget: 'Curso',
     navGdClusterMenu: 'Clúster',
     navLearnTg: 'learn.tg',
     navCourseList: 'Lista de cursos',

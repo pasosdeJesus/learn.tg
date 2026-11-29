@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // E2E: el menú ☰ de dos niveles (https://github.com/pasosdeJesus/learn.tg/issues/161 §15).
 //
-// Comprueba por la interfaz que cada grupo (Mi cuenta, Cursos, GDCluster/Redgd,
+// Comprueba por la interfaz que cada grupo (Mi cuenta, Cursos, GdCluster/Redgd,
 // learn.tg) se abre, que lo que no aplica al visitante no se muestra (sin sesión no
-// hay Mi cuenta; sin el curso no hay Presupuesto; sin rol de pastor no hay Clúster) y
-// que la sección GDCluster sólo aparece a quien el servidor ya le ofrece el curso
-// (R-#194: cristiano que declaró `position_israel_gaza = 'no'`).
+// hay Mi cuenta; sin el curso no hay Curso) y que el grupo GdCluster (inglés) o Redgd
+// (español) sólo aparece a quien el servidor ya le ofrece el curso (R-#194: cristiano
+// que declaró `position_israel_gaza = 'no'`). La entrada al clúster está siempre: la
+// página explica a quien no es pastor principal que no puede crear un clúster.
 //
 // Ejecución:
 //   CHROME_PATH=/usr/local/bin/chrome E2E_WALLET=TEST_PASTOR1 \
@@ -145,10 +146,11 @@ async function main() {
       } else {
         fail(`GDCluster no se abrió: ${JSON.stringify(gd)}`)
       }
-      if ((gd || []).some((href) => href?.endsWith('/cluster'))) {
-        ok('el rol de pastor añade la entrada Clúster')
+      const clusterHref = (gd || []).find((href) => href?.endsWith('/cluster'))
+      if (clusterHref) {
+        ok('la entrada al clúster está siempre en el grupo')
       } else {
-        console.log('  [nota] sin entrada Clúster: la billetera no tiene rol de pastor o no compró el curso')
+        fail('falta la entrada al clúster en el grupo GdCluster/Redgd')
       }
     } else {
       // R-#194: a quien no se le ofrece el curso tampoco se le muestra la sección.

@@ -74,12 +74,11 @@ async function openMenuHrefs() {
     .filter(Boolean) as string[]
 }
 
-/** Respuestas de API por URL (el header pregunta perfil, catálogo y estado de clúster). */
+/** Respuestas de API por URL (el header pregunta perfil y catálogo). */
 function stubApis(overrides: {
   directoryVisible?: boolean
   profile?: Record<string, unknown>
   courses?: Array<Record<string, unknown>>
-  clusterStatus?: Record<string, unknown>
 } = {}) {
   vi.stubGlobal('fetch', vi.fn((url: string) => {
     const body = String(url).includes('/api/settings')
@@ -88,9 +87,7 @@ function stubApis(overrides: {
         ? (overrides.profile ?? {})
         : String(url).includes('/api/course-catalog')
           ? (overrides.courses ?? [])
-          : String(url).includes('/api/cluster/status')
-            ? (overrides.clusterStatus ?? { hasCluster: false, noChurch: true })
-            : {}
+          : {}
     return Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
   }))
 }
@@ -274,44 +271,51 @@ describe('Header', () => {
     expect(screen.queryByTestId('menu-group-gdcluster')).toBeNull()
   })
 
-  it('GDCluster without the course or the pastor role: only the public ranking', async () => {
+  it('GDCluster without the course: ranking and cluster, no course', async () => {
     stubApis({
       profile: { religion_id: 2, position_israel_gaza: 'no' },
       courses: [],
-      clusterStatus: { hasCluster: false, noChurch: true },
     })
     useSessionMock.mockReturnValue(AUTHENTICATED as never)
     renderWithProviders(<Header lang="en" />)
     const hrefs = await openMenuHrefs()
     expect(hrefs).toContain('/en/gdcluster/ranking')
     expect(hrefs).not.toContain('/en/gdcluster')
-    expect(hrefs).not.toContain('/en/cluster')
+    expect(hrefs).toContain('/en/cluster')
   })
 
-  it('GDCluster with the course: Budget appears, Cluster still needs the pastor role', async () => {
+  it('GDCluster with the course: ranking, course and cluster', async () => {
     stubApis({
       profile: { religion_id: 2, position_israel_gaza: 'no' },
       courses: [{ id: 10, prefijoRuta: '/gdcluster' }],
-      clusterStatus: { hasCluster: false, noChurch: true },
     })
     useSessionMock.mockReturnValue(AUTHENTICATED as never)
     renderWithProviders(<Header lang="en" />)
     const hrefs = await openMenuHrefs()
     expect(hrefs).toContain('/en/gdcluster')
-    expect(hrefs).not.toContain('/en/cluster')
+    expect(hrefs).toContain('/en/cluster')
   })
 
-  it('GDCluster for a pastor with the course: Ranking, Budget and Cluster', async () => {
+  it('el grupo se llama GdCluster en inglés y Redgd en español, y el curso dice Course/Curso', async () => {
     stubApis({
       profile: { religion_id: 2, position_israel_gaza: 'no' },
       courses: [{ id: 10, prefijoRuta: '/gdcluster' }],
-      clusterStatus: { hasCluster: true, clusterId: 7 },
     })
     useSessionMock.mockReturnValue(AUTHENTICATED as never)
+
+    const { unmount } = renderWithProviders(<Header lang="en" />)
+    await openMenuHrefs()
+    expect(screen.getByTestId('menu-group-gdcluster')).toHaveTextContent('GdCluster')
+    expect(screen.getByTestId('menu-group-gdcluster')).not.toHaveTextContent('Redgd')
+    const courseEn = screen.getAllByRole('link').find((l) => l.getAttribute('href') === '/en/gdcluster')
+    expect(courseEn?.textContent).toMatch(/Course/)
+    unmount()
+
     renderWithProviders(<Header lang="es" />)
-    const hrefs = await openMenuHrefs()
-    expect(hrefs).toContain('/es/gdcluster/ranking')
-    expect(hrefs).toContain('/es/gdcluster')
-    expect(hrefs).toContain('/es/cluster')
+    await openMenuHrefs()
+    expect(screen.getByTestId('menu-group-gdcluster')).toHaveTextContent('Redgd')
+    expect(screen.getByTestId('menu-group-gdcluster')).not.toHaveTextContent('GdCluster')
+    const courseEs = screen.getAllByRole('link').find((l) => l.getAttribute('href') === '/es/gdcluster')
+    expect(courseEs?.textContent).toMatch(/Curso/)
   })
 })

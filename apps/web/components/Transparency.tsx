@@ -50,7 +50,6 @@ export function Transparency({ initialData, lang = 'en' }: TransparencyProps) {
       churchesWallet: 'Churches Wallet',
       coverage: 'Coverage',
       coverageTarget: 'Target: 120%',
-      premiumSlearn: 'SLEARN in course payments',
       premiumSlearnNote: 'What learners pay in SLEARN to take a paid course is burned (the reserve releases USDT) and part of it is minted back to them as a reward. It moves supply and coverage, so it belongs to this panel.',
       slearnBurned: 'Burned in course payments',
       slearnMinted: 'Minted as course rewards',
@@ -70,7 +69,6 @@ export function Transparency({ initialData, lang = 'en' }: TransparencyProps) {
       explorer: 'Explorador',
       coverage: 'Cobertura',
       coverageTarget: 'Meta: 120%',
-      premiumSlearn: 'SLEARN en pagos de cursos',
       premiumSlearnNote: 'El SLEARN que un estudiante paga por un curso de pago se quema (la reserva libera USDT) y una parte se le acuña como recompensa. Mueve suministro y cobertura, así que pertenece a este panel.',
       slearnBurned: 'Quemado en pagos de cursos',
       slearnMinted: 'Acuñado como recompensas de cursos',
@@ -160,24 +158,22 @@ export function Transparency({ initialData, lang = 'en' }: TransparencyProps) {
               <div className="text-xl font-bold text-emerald-600">${reserves.churchesWalletUSDT.toFixed(2)} USDT</div>
               <div className="text-sm font-medium text-amber-600">{reserves.churchesWalletSLEARN.toFixed(2)} SLEARN</div>
             </div>
+            {premiumSlearn && (premiumSlearn.burned > 0 || premiumSlearn.minted > 0) && (
+              <>
+                <div className="p-3 rounded-md border bg-muted/30">
+                  <div className="text-xs text-muted-foreground uppercase tracking-wider">{t('slearnBurned')}</div>
+                  <div className="text-xl font-bold">{premiumSlearn.burned.toFixed(2)} SLEARN</div>
+                </div>
+                <div className="p-3 rounded-md border bg-muted/30">
+                  <div className="text-xs text-muted-foreground uppercase tracking-wider">{t('slearnMinted')}</div>
+                  <div className="text-xl font-bold">{premiumSlearn.minted.toFixed(2)} SLEARN</div>
+                </div>
+              </>
+            )}
           </div>
-        </div>
-      )}
-
-      {premiumSlearn && (premiumSlearn.burned > 0 || premiumSlearn.minted > 0) && (
-        <div className="rounded-xl border bg-card p-6">
-          <h2 className="text-lg font-semibold mb-1">{t('premiumSlearn')}</h2>
-          <p className="text-sm text-muted-foreground mb-4">{t('premiumSlearnNote')}</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <div className="text-sm text-muted-foreground">{t('slearnBurned')}</div>
-              <div className="text-2xl font-bold">{premiumSlearn.burned.toFixed(2)} SLEARN</div>
-            </div>
-            <div>
-              <div className="text-sm text-muted-foreground">{t('slearnMinted')}</div>
-              <div className="text-2xl font-bold">{premiumSlearn.minted.toFixed(2)} SLEARN</div>
-            </div>
-          </div>
+          {premiumSlearn && (premiumSlearn.burned > 0 || premiumSlearn.minted > 0) && (
+            <p className="mt-3 text-xs text-muted-foreground">{t('premiumSlearnNote')}</p>
+          )}
         </div>
       )}
 
