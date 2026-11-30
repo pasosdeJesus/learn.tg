@@ -717,6 +717,105 @@ export interface CredentialMetadata {
   updated_at: Generated<Timestamp>;
 }
 
+export interface DiligentAccount {
+  codigo: string;
+  created_at: Generated<Timestamp>;
+  es_personalizada: Generated<boolean>;
+  id: Generated<number>;
+  is_active: Generated<boolean>;
+  moneda: string;
+  nombre: string;
+  plan_id: number;
+  tipo: string;
+  updated_at: Generated<Timestamp>;
+  usuario_id: number;
+}
+
+export interface DiligentBudget {
+  created_at: Generated<Timestamp>;
+  fecha_fin: Timestamp;
+  fecha_inicio: Timestamp;
+  id: Generated<number>;
+  moneda: string;
+  nombre: string;
+  periodo: string;
+  plan_id: number;
+  updated_at: Generated<Timestamp>;
+  usuario_id: number;
+}
+
+export interface DiligentBudgetLine {
+  account_id: number;
+  budget_id: number;
+  id: Generated<number>;
+  moneda: string;
+  monto_presupuestado: Numeric;
+}
+
+export interface DiligentExport {
+  created_at: Generated<Timestamp>;
+  date_from: Timestamp | null;
+  date_to: Timestamp | null;
+  entity: string;
+  entity_id: number | null;
+  format: string;
+  id: Generated<number>;
+  plan_id: number | null;
+  usuario_id: number;
+}
+
+export interface DiligentPlan {
+  created_at: Generated<Timestamp>;
+  estado: Generated<string>;
+  fecha_fin: Timestamp | null;
+  fecha_inicio: Timestamp;
+  id: Generated<number>;
+  metadata: Generated<Json>;
+  metas: Json | null;
+  mision: string | null;
+  moneda_principal: Generated<string>;
+  nombre: string;
+  pais: string;
+  proposito: string | null;
+  proyecciones: Json | null;
+  tipo: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  usuario_id: number;
+}
+
+export interface DiligentTransaction {
+  budget_id: number | null;
+  created_at: Generated<Timestamp>;
+  descripcion: string | null;
+  fecha: Timestamp;
+  id: Generated<number>;
+  metadata: Generated<Json>;
+  plan_id: number;
+  receipt_url: string | null;
+  source: Generated<string>;
+  tipo: string;
+  transaction_id: string;
+  updated_at: Generated<Timestamp>;
+  usuario_id: number;
+}
+
+export interface DiligentTransactionEntry {
+  account_id: number;
+  amount: Numeric;
+  created_at: Generated<Timestamp>;
+  currency: string;
+  id: Generated<number>;
+  transaction_id: number;
+}
+
+export interface DiligentUpload {
+  created_at: Generated<Timestamp>;
+  file_path: string;
+  file_size: Int8;
+  id: Generated<number>;
+  usuario_id: number;
+}
+
 export interface Gdcontact {
   cluster_id: number | null;
   cluster_sent_at: Timestamp | null;
@@ -1705,6 +1804,14 @@ export interface DB {
   cor1440_gen_tipomoneda: Cor1440GenTipomoneda;
   credential_emission: CredentialEmission;
   credential_metadata: CredentialMetadata;
+  diligent_account: DiligentAccount;
+  diligent_budget: DiligentBudget;
+  diligent_budget_line: DiligentBudgetLine;
+  diligent_export: DiligentExport;
+  diligent_plan: DiligentPlan;
+  diligent_transaction: DiligentTransaction;
+  diligent_transaction_entry: DiligentTransactionEntry;
+  diligent_upload: DiligentUpload;
   gdcontact: Gdcontact;
   guide_usuario: GuideUsuario;
   heb412_gen_campohc: Heb412GenCampohc;

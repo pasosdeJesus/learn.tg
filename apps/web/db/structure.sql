@@ -4,8 +4,8 @@
 
 \restrict
 
--- Dumped from database version 18.6
--- Dumped by pg_dump version 18.6
+-- Dumped from database version 17.9
+-- Dumped by pg_dump version 17.9
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -2173,7 +2173,7 @@ CREATE SEQUENCE public.cor1440_gen_actividad_proyectofinanciero_id_seq
 
 CREATE TABLE public.cor1440_gen_actividad_proyectofinanciero (
     actividad_id integer NOT NULL,
-    proyectofinanciero_id integer CONSTRAINT cor1440_gen_actividad_proyectofi_proyectofinanciero_id_not_null NOT NULL,
+    proyectofinanciero_id integer NOT NULL,
     id integer DEFAULT nextval('public.cor1440_gen_actividad_proyectofinanciero_id_seq'::regclass) NOT NULL
 );
 
@@ -2579,8 +2579,8 @@ ALTER SEQUENCE public.cor1440_gen_datointermedioti_id_seq OWNED BY public.cor144
 
 CREATE TABLE public.cor1440_gen_datointermedioti_pmindicadorpf (
     id bigint NOT NULL,
-    datointermedioti_id integer CONSTRAINT cor1440_gen_datointermedioti_pmind_datointermedioti_id_not_null NOT NULL,
-    pmindicadorpf_id integer CONSTRAINT cor1440_gen_datointermedioti_pmindica_pmindicadorpf_id_not_null NOT NULL,
+    datointermedioti_id integer NOT NULL,
+    pmindicadorpf_id integer NOT NULL,
     valor double precision,
     rutaevidencia character varying(5000)
 );
@@ -2731,8 +2731,8 @@ ALTER SEQUENCE public.cor1440_gen_financiador_id_seq OWNED BY public.cor1440_gen
 --
 
 CREATE TABLE public.cor1440_gen_financiador_proyectofinanciero (
-    financiador_id integer CONSTRAINT cor1440_gen_financiador_proyectofinanci_financiador_id_not_null NOT NULL,
-    proyectofinanciero_id integer CONSTRAINT cor1440_gen_financiador_proyecto_proyectofinanciero_id_not_null NOT NULL
+    financiador_id integer NOT NULL,
+    proyectofinanciero_id integer NOT NULL
 );
 
 
@@ -3123,7 +3123,7 @@ ALTER SEQUENCE public.cor1440_gen_proyecto_id_seq OWNED BY public.cor1440_gen_pr
 
 CREATE TABLE public.cor1440_gen_proyecto_proyectofinanciero (
     proyecto_id integer NOT NULL,
-    proyectofinanciero_id integer CONSTRAINT cor1440_gen_proyecto_proyectofin_proyectofinanciero_id_not_null NOT NULL
+    proyectofinanciero_id integer NOT NULL
 );
 
 
@@ -3203,7 +3203,7 @@ ALTER SEQUENCE public.cor1440_gen_proyectofinanciero_id_seq OWNED BY public.cor1
 
 CREATE TABLE public.cor1440_gen_proyectofinanciero_usuario (
     id bigint NOT NULL,
-    proyectofinanciero_id integer CONSTRAINT cor1440_gen_proyectofinanciero_u_proyectofinanciero_id_not_null NOT NULL,
+    proyectofinanciero_id integer NOT NULL,
     usuario_id integer,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
@@ -3467,6 +3467,318 @@ CREATE TABLE public.credential_metadata (
     updated_at timestamp without time zone DEFAULT '2026-05-30 21:59:00.955389'::timestamp without time zone NOT NULL,
     course_id integer
 );
+
+
+--
+-- Name: diligent_account; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diligent_account (
+    id integer NOT NULL,
+    plan_id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    codigo character varying(100) NOT NULL,
+    nombre character varying(255) NOT NULL,
+    tipo character varying(20) NOT NULL,
+    moneda character varying(3) NOT NULL,
+    es_personalizada boolean DEFAULT true NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    CONSTRAINT diligent_account_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying])::text[]))),
+    CONSTRAINT diligent_account_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['asset'::character varying, 'liability'::character varying, 'equity'::character varying, 'revenue'::character varying, 'expense'::character varying])::text[])))
+);
+
+
+--
+-- Name: diligent_account_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diligent_account_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diligent_account_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diligent_account_id_seq OWNED BY public.diligent_account.id;
+
+
+--
+-- Name: diligent_budget; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diligent_budget (
+    id integer NOT NULL,
+    plan_id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    nombre character varying(255) NOT NULL,
+    periodo character varying(20) NOT NULL,
+    fecha_inicio date NOT NULL,
+    fecha_fin date NOT NULL,
+    moneda character varying(3) NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    CONSTRAINT diligent_budget_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying])::text[]))),
+    CONSTRAINT diligent_budget_periodo_check CHECK (((periodo)::text = ANY ((ARRAY['mensual'::character varying, 'trimestral'::character varying, 'anual'::character varying, 'unico'::character varying])::text[])))
+);
+
+
+--
+-- Name: diligent_budget_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diligent_budget_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diligent_budget_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diligent_budget_id_seq OWNED BY public.diligent_budget.id;
+
+
+--
+-- Name: diligent_budget_line; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diligent_budget_line (
+    id integer NOT NULL,
+    budget_id integer NOT NULL,
+    account_id integer NOT NULL,
+    monto_presupuestado numeric(14,2) NOT NULL,
+    moneda character varying(3) NOT NULL,
+    CONSTRAINT diligent_budget_line_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying])::text[])))
+);
+
+
+--
+-- Name: diligent_budget_line_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diligent_budget_line_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diligent_budget_line_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diligent_budget_line_id_seq OWNED BY public.diligent_budget_line.id;
+
+
+--
+-- Name: diligent_export; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diligent_export (
+    id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    plan_id integer,
+    entity character varying(20) NOT NULL,
+    entity_id integer,
+    format character varying(10) NOT NULL,
+    date_from date,
+    date_to date,
+    created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    CONSTRAINT diligent_export_entity_check CHECK (((entity)::text = ANY ((ARRAY['entries'::character varying, 'budget'::character varying, 'plan'::character varying])::text[]))),
+    CONSTRAINT diligent_export_format_check CHECK (((format)::text = ANY ((ARRAY['csv'::character varying, 'json'::character varying, 'pdf'::character varying])::text[])))
+);
+
+
+--
+-- Name: diligent_export_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diligent_export_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diligent_export_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diligent_export_id_seq OWNED BY public.diligent_export.id;
+
+
+--
+-- Name: diligent_plan; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diligent_plan (
+    id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    nombre character varying(255) NOT NULL,
+    tipo character varying(20) DEFAULT 'business'::character varying NOT NULL,
+    fecha_inicio date NOT NULL,
+    fecha_fin date,
+    pais character(2) NOT NULL,
+    proposito text,
+    mision text,
+    metas jsonb,
+    proyecciones jsonb,
+    moneda_principal character varying(3) DEFAULT 'SLE'::character varying NOT NULL,
+    estado character varying(20) DEFAULT 'planificado'::character varying NOT NULL,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    CONSTRAINT diligent_plan_estado_check CHECK (((estado)::text = ANY ((ARRAY['planificado'::character varying, 'en_curso'::character varying, 'cerrado'::character varying])::text[]))),
+    CONSTRAINT diligent_plan_moneda_check CHECK (((moneda_principal)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying])::text[]))),
+    CONSTRAINT diligent_plan_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['business'::character varying, 'ministry'::character varying, 'personal'::character varying])::text[])))
+);
+
+
+--
+-- Name: diligent_plan_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diligent_plan_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diligent_plan_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diligent_plan_id_seq OWNED BY public.diligent_plan.id;
+
+
+--
+-- Name: diligent_transaction; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diligent_transaction (
+    id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    transaction_id uuid NOT NULL,
+    plan_id integer NOT NULL,
+    budget_id integer,
+    fecha date NOT NULL,
+    descripcion character varying(255),
+    tipo character varying(20) NOT NULL,
+    source character varying(10) DEFAULT 'online'::character varying NOT NULL,
+    receipt_url text,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    CONSTRAINT diligent_transaction_source_check CHECK (((source)::text = ANY ((ARRAY['online'::character varying, 'offline'::character varying])::text[]))),
+    CONSTRAINT diligent_transaction_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['income'::character varying, 'expense'::character varying, 'transfer'::character varying, 'loan'::character varying, 'repayment'::character varying])::text[])))
+);
+
+
+--
+-- Name: diligent_transaction_entry; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diligent_transaction_entry (
+    id integer NOT NULL,
+    transaction_id integer NOT NULL,
+    account_id integer NOT NULL,
+    amount numeric(14,2) NOT NULL,
+    currency character varying(3) NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    CONSTRAINT diligent_transaction_entry_currency_check CHECK (((currency)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying])::text[])))
+);
+
+
+--
+-- Name: diligent_transaction_entry_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diligent_transaction_entry_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diligent_transaction_entry_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diligent_transaction_entry_id_seq OWNED BY public.diligent_transaction_entry.id;
+
+
+--
+-- Name: diligent_transaction_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diligent_transaction_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diligent_transaction_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diligent_transaction_id_seq OWNED BY public.diligent_transaction.id;
+
+
+--
+-- Name: diligent_upload; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diligent_upload (
+    id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    file_path character varying(255) NOT NULL,
+    file_size bigint NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: diligent_upload_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diligent_upload_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diligent_upload_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diligent_upload_id_seq OWNED BY public.diligent_upload.id;
 
 
 --
@@ -6294,6 +6606,62 @@ ALTER TABLE ONLY public.credential_emission ALTER COLUMN id SET DEFAULT nextval(
 
 
 --
+-- Name: diligent_account id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_account ALTER COLUMN id SET DEFAULT nextval('public.diligent_account_id_seq'::regclass);
+
+
+--
+-- Name: diligent_budget id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_budget ALTER COLUMN id SET DEFAULT nextval('public.diligent_budget_id_seq'::regclass);
+
+
+--
+-- Name: diligent_budget_line id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_budget_line ALTER COLUMN id SET DEFAULT nextval('public.diligent_budget_line_id_seq'::regclass);
+
+
+--
+-- Name: diligent_export id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_export ALTER COLUMN id SET DEFAULT nextval('public.diligent_export_id_seq'::regclass);
+
+
+--
+-- Name: diligent_plan id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_plan ALTER COLUMN id SET DEFAULT nextval('public.diligent_plan_id_seq'::regclass);
+
+
+--
+-- Name: diligent_transaction id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction ALTER COLUMN id SET DEFAULT nextval('public.diligent_transaction_id_seq'::regclass);
+
+
+--
+-- Name: diligent_transaction_entry id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction_entry ALTER COLUMN id SET DEFAULT nextval('public.diligent_transaction_entry_id_seq'::regclass);
+
+
+--
+-- Name: diligent_upload id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_upload ALTER COLUMN id SET DEFAULT nextval('public.diligent_upload_id_seq'::regclass);
+
+
+--
 -- Name: gdcontact id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -7100,6 +7468,94 @@ ALTER TABLE ONLY public.credential_emission
 
 ALTER TABLE ONLY public.credential_metadata
     ADD CONSTRAINT credential_metadata_pkey PRIMARY KEY (token_id, chain_id);
+
+
+--
+-- Name: diligent_account diligent_account_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_account
+    ADD CONSTRAINT diligent_account_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diligent_account diligent_account_plan_codigo_moneda_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_account
+    ADD CONSTRAINT diligent_account_plan_codigo_moneda_key UNIQUE (plan_id, codigo, moneda);
+
+
+--
+-- Name: diligent_budget_line diligent_budget_line_budget_account_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_budget_line
+    ADD CONSTRAINT diligent_budget_line_budget_account_key UNIQUE (budget_id, account_id);
+
+
+--
+-- Name: diligent_budget_line diligent_budget_line_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_budget_line
+    ADD CONSTRAINT diligent_budget_line_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diligent_budget diligent_budget_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_budget
+    ADD CONSTRAINT diligent_budget_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diligent_export diligent_export_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_export
+    ADD CONSTRAINT diligent_export_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diligent_plan diligent_plan_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_plan
+    ADD CONSTRAINT diligent_plan_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diligent_transaction_entry diligent_transaction_entry_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction_entry
+    ADD CONSTRAINT diligent_transaction_entry_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diligent_transaction diligent_transaction_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction
+    ADD CONSTRAINT diligent_transaction_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: diligent_transaction diligent_transaction_transaction_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction
+    ADD CONSTRAINT diligent_transaction_transaction_id_key UNIQUE (transaction_id);
+
+
+--
+-- Name: diligent_upload diligent_upload_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_upload
+    ADD CONSTRAINT diligent_upload_pkey PRIMARY KEY (id);
 
 
 --
@@ -7944,6 +8400,62 @@ CREATE INDEX credential_emission_usuario_idx ON public.credential_emission USING
 
 
 --
+-- Name: diligent_account_plan_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diligent_account_plan_idx ON public.diligent_account USING btree (plan_id);
+
+
+--
+-- Name: diligent_budget_plan_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diligent_budget_plan_idx ON public.diligent_budget USING btree (plan_id);
+
+
+--
+-- Name: diligent_plan_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diligent_plan_usuario_idx ON public.diligent_plan USING btree (usuario_id);
+
+
+--
+-- Name: diligent_transaction_entry_account_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diligent_transaction_entry_account_idx ON public.diligent_transaction_entry USING btree (account_id);
+
+
+--
+-- Name: diligent_transaction_entry_transaction_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diligent_transaction_entry_transaction_idx ON public.diligent_transaction_entry USING btree (transaction_id);
+
+
+--
+-- Name: diligent_transaction_plan_fecha_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diligent_transaction_plan_fecha_idx ON public.diligent_transaction USING btree (plan_id, fecha);
+
+
+--
+-- Name: diligent_transaction_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diligent_transaction_usuario_idx ON public.diligent_transaction USING btree (usuario_id);
+
+
+--
+-- Name: diligent_upload_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diligent_upload_usuario_idx ON public.diligent_upload USING btree (usuario_id);
+
+
+--
 -- Name: idx_admin_solves_created; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8779,6 +9291,126 @@ ALTER TABLE ONLY public.credential_metadata
 
 ALTER TABLE ONLY public.msip_departamento
     ADD CONSTRAINT departamento_id_pais_fkey FOREIGN KEY (pais_id) REFERENCES public.msip_pais(id);
+
+
+--
+-- Name: diligent_account diligent_account_plan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_account
+    ADD CONSTRAINT diligent_account_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.diligent_plan(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_account diligent_account_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_account
+    ADD CONSTRAINT diligent_account_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_budget_line diligent_budget_line_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_budget_line
+    ADD CONSTRAINT diligent_budget_line_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.diligent_account(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_budget_line diligent_budget_line_budget_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_budget_line
+    ADD CONSTRAINT diligent_budget_line_budget_id_fkey FOREIGN KEY (budget_id) REFERENCES public.diligent_budget(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_budget diligent_budget_plan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_budget
+    ADD CONSTRAINT diligent_budget_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.diligent_plan(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_budget diligent_budget_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_budget
+    ADD CONSTRAINT diligent_budget_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_export diligent_export_plan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_export
+    ADD CONSTRAINT diligent_export_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.diligent_plan(id) ON DELETE SET NULL;
+
+
+--
+-- Name: diligent_export diligent_export_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_export
+    ADD CONSTRAINT diligent_export_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_plan diligent_plan_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_plan
+    ADD CONSTRAINT diligent_plan_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_transaction diligent_transaction_budget_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction
+    ADD CONSTRAINT diligent_transaction_budget_id_fkey FOREIGN KEY (budget_id) REFERENCES public.diligent_budget(id) ON DELETE SET NULL;
+
+
+--
+-- Name: diligent_transaction_entry diligent_transaction_entry_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction_entry
+    ADD CONSTRAINT diligent_transaction_entry_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.diligent_account(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: diligent_transaction_entry diligent_transaction_entry_transaction_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction_entry
+    ADD CONSTRAINT diligent_transaction_entry_transaction_id_fkey FOREIGN KEY (transaction_id) REFERENCES public.diligent_transaction(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_transaction diligent_transaction_plan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction
+    ADD CONSTRAINT diligent_transaction_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.diligent_plan(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_transaction diligent_transaction_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction
+    ADD CONSTRAINT diligent_transaction_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_upload diligent_upload_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_upload
+    ADD CONSTRAINT diligent_upload_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
 
 
 --
