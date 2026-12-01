@@ -244,6 +244,28 @@ Rules that must stay true when touching it:
    carries the same filter as the course list, and a course that disappeared from the
    catalog loses its copy (R-#268).
 
+## PWA and offline are for the whole app (a tool only adds its part)
+
+The manifest, the install prompt, the service worker, the offline database and the
+replay queue are **learn.tg's**, not a route's. A tool that needs offline support
+adds two things and reuses the rest:
+
+1. **A store** in `learn-tg-offline` (`lib/offline-db.ts`: bump
+   `OFFLINE_DB_VERSION` and create the store inside `onupgradeneeded` — never
+   touch `guides`/`pending`/`courses`, the unsent queue must survive).
+2. **A replay policy** if its route answers `2xx` with a per-item verdict
+   (`lib/offline-replay-policy.ts`): `registerReplayPolicy(urlPrefix, policy)` and
+   the shared drain asks the policy what to do with the body (`done`, `keep`,
+   `reject`). Without a policy the historical rule stands: any `2xx` means done.
+   `POST /api/diligent/entries` is the case that needed it (it answers 200 even
+   when it rejects an entry, R-#258 §4.2); the crossword and the guide submissions
+   keep the default.
+
+Do **not** add a second manifest (Diligent Records had `public/manifest.json` and
+it was removed: the route uses `manifest.webmanifest`), a second service worker, or
+a second queue. For the install button use `lib/hooks/usePwaInstall.ts`; for the
+connection state, `useOfflineStatus`.
+
 ## Adding a cached route
 
 1. Add the `runtimeCaching` entry in `next.config.ts`, **before** broader

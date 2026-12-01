@@ -43,6 +43,11 @@ export async function enqueueSubmission(url: string, body: unknown): Promise<Pen
   return record
 }
 
+/** Test hook: forget the in-memory copies of the queue. */
+export function resetOfflineQueueForTests(): void {
+  memory.clear()
+}
+
 export async function listPending(): Promise<PendingSubmission[]> {
   if (!hasIndexedDB()) return [...memory.values()].sort((a, b) => a.createdAt - b.createdAt)
   try {

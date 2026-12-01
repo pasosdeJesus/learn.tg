@@ -216,13 +216,24 @@ export async function pendingDiligent(): Promise<LocalTransaction[]> {
   return (await listLocalTransactions()).filter((tx) => tx.state === 'pending')
 }
 
-export async function removeLocalTransaction(planId: number, transactionId: string): Promise<void> {
-  await deleteRecord(txKey(planId, transactionId))
+/** The storage key of an operation, found by its idempotency key. */
+async function findTxKey(transactionId: string): Promise<string | null> {
+  const records = await allRecords()
+  const found = records.find(
+    (record) => record.key.startsWith('tx:') && (record.value as LocalTransaction).transaction_id === transactionId,
+  )
+  return found?.key ?? null
+}
+
+export async function removeLocalTransaction(transactionId: string): Promise<void> {
+  const key = await findTxKey(transactionId)
+  if (key) await deleteRecord(key)
 }
 
 /** Marks a transaction the server confirmed (accepted or duplicate). */
-export async function markSynced(planId: number, transactionId: string): Promise<void> {
-  const key = txKey(planId, transactionId)
+export async function markSynced(transactionId: string): Promise<void> {
+  const key = await findTxKey(transactionId)
+  if (!key) return
   const record = await getRecord<LocalTransaction>(key)
   if (!record) return
   await putRecord(key, { ...record, state: 'synced', rejection: undefined })
@@ -230,11 +241,11 @@ export async function markSynced(planId: number, transactionId: string): Promise
 
 /** Keeps a rejected transaction with the reason, for the "Rejected entries" panel. */
 export async function markRejected(
-  planId: number,
   transactionId: string,
   rejection: { code?: string; message?: string },
 ): Promise<void> {
-  const key = txKey(planId, transactionId)
+  const key = await findTxKey(transactionId)
+  if (!key) return
   const record = await getRecord<LocalTransaction>(key)
   if (!record) return
   await putRecord(key, { ...record, state: 'rejected', rejection })

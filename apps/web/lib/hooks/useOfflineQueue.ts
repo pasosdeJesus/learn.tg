@@ -9,6 +9,7 @@ import {
   registerAttempt,
 } from '@/lib/offline-queue-db'
 import { useOfflineStatus } from '@/lib/hooks/useOfflineStatus'
+import { replayPolicyFor } from '@/lib/offline-replay-policy'
 
 export interface UseOfflineQueueResult {
   isOffline: boolean
@@ -163,15 +164,34 @@ export function useOfflineQueue(): UseOfflineQueueResult {
               body: JSON.stringify(item.body),
             })
             if (response.ok) {
+              // Una ruta puede decidir por el **cuerpo** de una respuesta 2xx:
+              // Diligent Records contesta 200 aunque rechace un asiento
+              // (R-#258 §4.2). Sin política registrada, la regla de siempre:
+              // 2xx = hecho.
+              let body: unknown = null
+              try {
+                body = await response.clone().json()
+              } catch {
+                body = null
+              }
+              const policy = replayPolicyFor(item.url)
+              const outcome = policy ? await policy(body, response.status) : { action: 'done' as const }
+              if (outcome.action === 'keep') {
+                // Se conserva sin gastar intento y se corta el drenado: ahora no
+                // ayuda reintentar (p. ej. sin resultado por asiento).
+                setLastRejection({ url: item.url, status: response.status, message: outcome.reason })
+                break
+              }
+              if (outcome.action === 'reject') {
+                setLastRejection({ url: item.url, status: response.status, message: outcome.reason })
+                await registerAttempt(item.id)
+                continue
+              }
               await dequeueSubmission(item.id)
               // Un envío válido borra el aviso del rechazo anterior y deja el
               // resultado para que se pueda contar fuera de la página (R-#242).
               setLastRejection(null)
-              try {
-                setLastResult({ url: item.url, body: await response.clone().json() })
-              } catch {
-                setLastResult({ url: item.url, body: null })
-              }
+              setLastResult({ url: item.url, body })
               sent += 1
               continue
             }

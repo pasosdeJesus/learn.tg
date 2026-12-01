@@ -1,132 +1,67 @@
 'use client'
 
-import {
-  markRejected,
-  markSynced,
-  pendingDiligent,
-  type LocalTransaction,
-  type StoredTransaction,
-} from '@/lib/diligent-store'
+import { enqueueSubmission } from '@/lib/offline-queue-db'
+import { registerReplayPolicy, type ReplayOutcome } from '@/lib/offline-replay-policy'
+import { markRejected, markSynced, type StoredTransaction } from '@/lib/diligent-store'
 
-// Diligent Records light (R-#258 §4.1/§4.2): replay of the operations recorded on
-// the device.
+// Diligent Records light (R-#258 §4.1/§4.2): the tool's **particular case** inside
+// the global offline capability.
 //
-// It does **not** reuse `useOfflineQueue` on purpose: that queue drops an item on
-// any 2xx, and `POST /api/diligent/entries` answers **200 even when an item was
-// rejected** (per-item `accepted`/`duplicate`/`rejected`, so a batch of ten does
-// not fail as a whole). Here the response body decides: `accepted`/`duplicate`
-// mark the operation as synced (the duplicate is the idempotency rule working),
-// and `rejected` keeps it with the reason for the "Rejected entries" panel.
+// The queue is learn.tg's (`lib/offline-queue-db.ts` + `useOfflineQueue`): one
+// drain for the whole app, one counter, one toast. What Diligent adds is the data
+// store (`lib/diligent-store.ts`) and this **replay policy**, because
+// `POST /api/diligent/entries` answers 200 with a per-item verdict. The policy
+// reads that body and marks the operation in the store: `accepted`/`duplicate`
+// are synced (the idempotency key did its job), `rejected` keeps the reason for
+// the "Rejected entries" panel and leaves the queue.
 
 export const DILIGENT_ENTRIES_URL = '/api/diligent/entries'
 
-export interface DiligentFlushResult {
-  accepted: number
-  duplicate: number
-  rejected: number
-  failed: number
+interface EntryResult {
+  transaction_id?: string | null
+  status?: string
+  code?: string
+  message?: string
 }
 
-let activeFlush: Promise<DiligentFlushResult> | null = null
-
-/** Drops the local bookkeeping so the route gets exactly the contract fields. */
-function toInput(tx: LocalTransaction): StoredTransaction {
-  return {
-    transaction_id: tx.transaction_id,
-    plan_id: tx.plan_id,
-    budget_id: tx.budget_id ?? null,
-    fecha: tx.fecha,
-    descripcion: tx.descripcion ?? null,
-    tipo: tx.tipo,
-    source: tx.source,
-    receipt_url: tx.receipt_url ?? null,
-    metadata: tx.metadata ?? {},
-    entries: tx.entries,
-  }
+/** The body of one queued submission: a batch of one operation. */
+function firstResult(body: unknown): EntryResult | null {
+  const results = (body as { results?: EntryResult[] } | null)?.results
+  if (!Array.isArray(results) || results.length === 0) return null
+  return results[0] ?? null
 }
 
 /**
- * Sends every pending operation in one batch and records the outcome of each.
- * One drain at a time per tab (another call awaits the same promise), so a
- * double click cannot send the same entries twice; the server would answer
- * `duplicate` anyway, but the counts stay honest.
+ * Decides what the drain should do with a 2xx of `/api/diligent/entries` and
+ * records the outcome in the store. Exported for the tests.
  */
-export async function flushDiligent(fetchImpl: typeof fetch = fetch): Promise<DiligentFlushResult> {
-  if (activeFlush) return activeFlush
-  const run = (async (): Promise<DiligentFlushResult> => {
-    const pending = await pendingDiligent()
-    const result: DiligentFlushResult = { accepted: 0, duplicate: 0, rejected: 0, failed: 0 }
-    if (pending.length === 0) return result
-
-    let response: Response
-    try {
-      response = await fetchImpl(DILIGENT_ENTRIES_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: pending.map(toInput) }),
-      })
-    } catch {
-      // Still offline: nothing is lost, the operations stay `pending`.
-      result.failed = pending.length
-      return result
-    }
-
-    if (!response.ok) {
-      result.failed = pending.length
-      return result
-    }
-
-    let body: {
-      results?: Array<{
-        transaction_id?: string | null
-        status?: string
-        code?: string
-        message?: string
-      }>
-    }
-    try {
-      body = await response.json()
-    } catch {
-      result.failed = pending.length
-      return result
-    }
-
-    const byId = new Map<string, NonNullable<typeof body.results>[number]>()
-    for (const item of body.results ?? []) {
-      if (item?.transaction_id) byId.set(item.transaction_id, item)
-    }
-
-    for (const transaction of pending) {
-      const outcome = byId.get(transaction.transaction_id)
-      if (!outcome) {
-        result.failed += 1
-        continue
-      }
-      if (outcome.status === 'accepted' || outcome.status === 'duplicate') {
-        await markSynced(transaction.plan_id, transaction.transaction_id)
-        if (outcome.status === 'accepted') result.accepted += 1
-        else result.duplicate += 1
-        continue
-      }
-      await markRejected(transaction.plan_id, transaction.transaction_id, {
-        code: outcome.code,
-        message: outcome.message,
-      })
-      result.rejected += 1
-    }
-
-    return result
-  })()
-
-  activeFlush = run
-  try {
-    return await run
-  } finally {
-    activeFlush = null
+export async function diligentReplayPolicy(body: unknown): Promise<ReplayOutcome> {
+  const result = firstResult(body)
+  if (!result) {
+    // Without a per-item verdict there is nothing to record: keep the operation
+    // rather than dropping the learner's work.
+    return { action: 'keep', reason: 'no-result' }
   }
+  if (result.status === 'accepted' || result.status === 'duplicate') {
+    if (result.transaction_id) await markSynced(result.transaction_id)
+    return { action: 'done' }
+  }
+  if (result.transaction_id) {
+    await markRejected(result.transaction_id, { code: result.code, message: result.message })
+  }
+  return { action: 'reject', reason: result.message ?? result.code ?? 'rejected' }
 }
 
-/** Test hook: forget the in-flight drain. */
-export function resetDiligentQueueForTests(): void {
-  activeFlush = null
+/** Registers the policy once per tab (idempotent: same prefix, same function). */
+export function registerDiligentReplay(): void {
+  registerReplayPolicy(DILIGENT_ENTRIES_URL, diligentReplayPolicy)
 }
+
+/** Queues one operation for the next drain of the shared queue. */
+export async function queueDiligentTransaction(transaction: StoredTransaction): Promise<void> {
+  registerDiligentReplay()
+  await enqueueSubmission(DILIGENT_ENTRIES_URL, { items: [transaction] })
+}
+
+// Importing this module is enough: the component does not have to remember it.
+registerDiligentReplay()

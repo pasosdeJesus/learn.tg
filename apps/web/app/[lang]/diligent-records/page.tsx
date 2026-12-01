@@ -1,290 +1,127 @@
-'use client';
+'use client'
 
-import { useEffect, useState, use } from 'react';
-import { useSession } from 'next-auth/react';
-import { useAuthAddress } from '@/lib/hooks/useAuthAddress';
-import Link from 'next/link';
+import { use, useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
+import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
+import { useOfflineStatus } from '@/lib/hooks/useOfflineStatus'
+import { usePwaInstall } from '@/lib/hooks/usePwaInstall'
+import { DiligentRecords } from '@/components/diligent/DiligentRecords'
+import { createComponentT } from '@/lib/hooks/useTranslation'
 
-const translations = {
-  en: {
-    title: "✝️ Diligent Records",
-    status: "Status",
-    installed: "✅ Installed as app",
-    browser: "🌐 Browser view",
-    wallet: "Wallet",
-    notFound: "❌ Not found",
-    signed: "🔐 (signed)",
-    connected: "⚠️ (only connected)",
-    securityWarning: "⚠️ For better security, sign the session using the 'Connect Wallet' button",
-    daily: "📅 Daily Record (demo)",
-    weekly: "📊 Weekly Record (demo)",
-    monthly: "📈 Monthly Record (demo)",
-    install: "📲 Install App",
-    alreadyInstalled: "📱 The app is already installed",
-    openFromApps: "To open as a standalone app, visit",
-    chromeApps: "chrome://apps",
-    footer: "\"The plans of the diligent lead to abundance\"",
-    proverbs: "Proverbs 21:5",
-    loading: "Cargando sesión...",
-    noWallet: "🔌 Conecta y firma",
-    noWalletInstructions: "Para usar Diligent Records, necesitas:",
-    step1: "Conectar tu wallet",
-    step2: "Firmar el mensaje de autenticación",
-    connectButton: "Usa el botón 'Connect Wallet' en la esquina superior derecha",
-  }
-};
+// /[lang]/diligent-records — the shell of the tool (R-#258).
+//
+// It keeps what the demo already did well: the signed-session check (the session
+// cookie is the only credential, R-#233), the wallet remembered in
+// localStorage so the page opens offline, the install prompt and learn.tg's
+// manifest. The three placeholder buttons are replaced by the real book of
+// accounts (`components/diligent/DiligentRecords.tsx`). There is no separate
+// PWA manifest: the route lives inside learn.tg (§2).
 
 export default function DiligentRecordsPage({ params }: { params: Promise<{ lang: string }> }) {
-  const resolvedParams = use(params);
-  const { lang } = resolvedParams;
-  const t = translations[lang as keyof typeof translations] || translations.en;
-  
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [wallet, setWallet] = useState<string | null>(null);
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  
-  // Usar sesión (requiere haber firmado)
-  const { data: session, status } = useSession();
-  const { address } = useAuthAddress();
+  const { lang } = use(params)
+  const t = createComponentT(lang, {
+    en: {
+      loading: 'Loading session…',
+      noWallet: 'Connect and sign to use Diligent Records',
+      needWallet: 'To use Diligent Records you need to:',
+      step1: 'Connect your wallet',
+      step2: 'Sign the authentication message',
+      where: 'Use the Connect Wallet button in the top right corner',
+      installed: 'Installed as an app',
+      browser: 'Browser view',
+      wallet: 'Wallet',
+      signed: '(signed)',
+      onlyConnected: '(only connected)',
+      security: 'For better security, sign the session using the Connect Wallet button',
+      install: 'Install app',
+      offline: 'Offline: you can keep recording entries',
+      verse: 'The plans of the diligent lead to abundance',
+      source: 'Proverbs 21:5',
+    },
+    es: {
+      loading: 'Cargando sesión…',
+      noWallet: 'Conecta y firma para usar Registros Diligentes',
+      needWallet: 'Para usar Registros Diligentes necesitas:',
+      step1: 'Conectar tu billetera',
+      step2: 'Firmar el mensaje de autenticación',
+      where: 'Usa el botón Connect Wallet en la esquina superior derecha',
+      installed: 'Instalada como aplicación',
+      browser: 'Vista del navegador',
+      wallet: 'Billetera',
+      signed: '(firmada)',
+      onlyConnected: '(sólo conectada)',
+      security: 'Por más seguridad, firma la sesión con el botón Connect Wallet',
+      install: 'Instalar aplicación',
+      offline: 'Sin conexión: puedes seguir registrando asientos',
+      verse: 'Los planes del diligente llevan a la abundancia',
+      source: 'Proverbios 21:5',
+    },
+  })
+
+  const [wallet, setWallet] = useState<string | null>(null)
+  // PWA e instalación son de toda la app (R-#258 §2): la ruta sólo usa el hook.
+  const { canInstall, install } = usePwaInstall()
+  const { isOffline } = useOfflineStatus()
+  const { data: session, status } = useSession()
+  const { address } = useAuthAddress()
 
   useEffect(() => {
-    // Detectar si está instalada como PWA
-    if (window.matchMedia('(display-mode: standalone)').matches) {
-      setIsInstalled(true);
-    }
-    
-    // Prioridad 1: Usar la dirección de la sesión (ya firmó)
     if (session?.address) {
-      localStorage.setItem('wallet_address', session.address);
-      setWallet(session.address);
-      console.log('✅ Wallet desde sesión (firmada):', session.address);
+      localStorage.setItem('wallet_address', session.address)
+      setWallet(session.address)
+    } else if (address) {
+      localStorage.setItem('wallet_address', address)
+      setWallet(address)
+    } else {
+      const saved = localStorage.getItem('wallet_address')
+      if (saved) setWallet(saved)
     }
-    // Prioridad 2: Si no hay sesión pero hay cuenta conectada
-    else if (address) {
-      localStorage.setItem('wallet_address', address);
-      setWallet(address);
-      console.log('⚠️ Wallet desde cuenta (sin firma):', address);
-    }
-    // Prioridad 3: Intentar leer del localStorage (para offline)
-    else {
-      const savedWallet = localStorage.getItem('wallet_address');
-      if (savedWallet) {
-        setWallet(savedWallet);
-        console.log('📴 Wallet desde localStorage (offline):', savedWallet);
-      }
-    }
+  }, [session, address])
 
-    // Capturar evento de instalación
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-    });
-
-    // Agregar link al manifest en el head
-    const link = document.createElement('link');
-    link.rel = 'manifest';
-    link.href = '/manifest.json';
-    document.head.appendChild(link);
-  }, [session, address]);
-  
-  const handleInstallClick = async () => {
-    if (!deferredPrompt) return;
-    
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    
-    if (outcome === 'accepted') {
-      setDeferredPrompt(null);
-    }
-  };
-  
-  // Mostrar estado de carga mientras verifica sesión
   if (status === 'loading') {
-    return (
-      <div style={{ textAlign: 'center', padding: '50px' }}>
-        <p>{t.loading}</p>
-      </div>
-    );
+    return <p className="p-8 text-center text-sm text-muted-foreground">{t('loading')}</p>
   }
-  
-  // Si no hay wallet, mostrar mensaje para conectar/firmar
+
   if (!wallet) {
     return (
-      <div style={{ textAlign: 'center', padding: '50px', maxWidth: '600px', margin: '0 auto' }}>
-        <h2>{t.noWallet}</h2>
-        <p>{t.noWalletInstructions}</p>
-        <ol style={{ textAlign: 'left', margin: '20px auto', display: 'inline-block' }}>
-          <li>{t.step1}</li>
-          <li>{t.step2}</li>
+      <div className="mx-auto max-w-xl p-6 text-center">
+        <h2 className="text-xl font-semibold">{t('noWallet')}</h2>
+        <p className="mt-3 text-sm">{t('needWallet')}</p>
+        <ol className="mx-auto mt-3 inline-block list-decimal space-y-1 text-left text-sm">
+          <li>{t('step1')}</li>
+          <li>{t('step2')}</li>
         </ol>
-        <p>{t.connectButton}</p>
+        <p className="mt-3 text-sm text-muted-foreground">{t('where')}</p>
       </div>
-    );
+    )
   }
-  
-  // Determinar si la wallet es "firmada" o solo conectada
-  const isSigned = session?.address === wallet;
-  
-  return (
-    <div style={{ 
-      maxWidth: '600px', 
-      margin: '0 auto', 
-      padding: '20px',
-      fontFamily: 'system-ui, sans-serif',
-      textAlign: 'center',
-      backgroundColor: '#ffffff',
-      minHeight: '100vh'
-    }}>
-      <h1 style={{ color: '#2B6B4E' }}>{t.title}</h1>
-      
-      <div style={{ 
-        background: '#f0f0f0', 
-        padding: '20px', 
-        borderRadius: '10px',
-        margin: '20px 0'
-      }}>
-        <p><strong>{t.status}:</strong> {isInstalled ? t.installed : t.browser}</p>
-        <p>
-          <strong>{t.wallet}:</strong> ✅ {wallet.slice(0,6)}...{wallet.slice(-4)}
-          {isSigned ? ` ${t.signed}` : ` ${t.connected}`}
-        </p>
-        {!isSigned && (
-          <p style={{ color: '#856404', background: '#fff3cd', padding: '10px', borderRadius: '5px' }}>
-            {t.securityWarning}
-          </p>
-        )}
-      </div>
-      
-      <div style={{ 
-        display: 'flex', 
-        flexDirection: 'column', 
-        gap: '10px',
-        maxWidth: '300px',
-        margin: '0 auto'
-      }}>
-        <button 
-          onClick={() => alert('Coming soon')}
-          style={{
-            padding: '15px',
-            background: '#2B6B4E',
-            color: 'white',
-            border: 'none',
-            borderRadius: '5px',
-            fontSize: '16px',
-            cursor: 'pointer'
-          }}
-        >
-          {t.daily}
-        </button>
-        
-        <button 
-          onClick={() => alert('Coming soon')}
-          style={{
-            padding: '15px',
-            background: '#4a6fa5',
-            color: 'white',
-            border: 'none',
-            borderRadius: '5px',
-            fontSize: '16px',
-            cursor: 'pointer'
-          }}
-        >
-          {t.weekly}
-        </button>
 
-        <button 
-          onClick={() => alert('Coming soon')}
-          style={{
-            padding: '15px',
-            background: '#8B4513',
-            color: 'white',
-            border: 'none',
-            borderRadius: '5px',
-            fontSize: '16px',
-            cursor: 'pointer'
-          }}
+  const isSigned = session?.address === wallet
+
+  return (
+    <div className="mx-auto max-w-3xl p-4 md:p-6">
+      {canInstall && (
+        <button
+          type="button"
+          className="mb-4 rounded border px-2 py-1 text-xs underline"
+          onClick={() => void install()}
         >
-          {t.monthly}
+          {t('install')}
         </button>
-      </div>
-      
-      {/* CASO 1: App NO instalada, vista en navegador */}
-      {!isInstalled && !window.matchMedia('(display-mode: standalone)').matches && (
-        <div style={{ 
-          marginTop: '30px',
-          padding: '15px',
-          background: '#fff3cd',
-          borderRadius: '5px'
-        }}>
-          {deferredPrompt ? (
-            <button
-              onClick={handleInstallClick}
-              style={{
-                padding: '10px 20px',
-                background: '#2B6B4E',
-                color: 'white',
-                border: 'none',
-                borderRadius: '5px',
-                fontSize: '16px',
-                cursor: 'pointer',
-                width: '100%'
-              }}
-            >
-              {t.install}
-            </button>
-          ) : (
-            <div style={{ 
-              marginTop: '30px',
-              padding: '15px',
-              background: '#e8f5e9',
-              borderRadius: '5px',
-              color: '#2e7d32'
-            }}>
-              <p>📱 <strong>{t.alreadyInstalled}</strong></p>
-              <p>{t.openFromApps}</p>
-              <p style={{ 
-                fontFamily: 'monospace', 
-                background: '#fff', 
-                padding: '8px', 
-                borderRadius: '4px',
-                display: 'inline-block'
-              }}>
-                chrome://apps
-              </p>
-            </div>
-          )}
-        </div>
       )}
-      
-      {/* CASO 2: App SÍ instalada, pero vista en navegador */}
-      {isInstalled && window.matchMedia('(display-mode: browser)').matches && (
-        <div style={{ 
-          marginTop: '30px',
-          padding: '15px',
-          background: '#e8f5e9',
-          borderRadius: '5px',
-          color: '#2e7d32'
-        }}>
-          <p>📱 <strong>{t.alreadyInstalled}</strong></p>
-          <p>{t.openFromApps}</p>
-          <p style={{ 
-            fontFamily: 'monospace', 
-            background: '#fff', 
-            padding: '8px', 
-            borderRadius: '4px',
-            display: 'inline-block'
-          }}>
-            chrome://apps
-          </p>
-        </div>
+
+      {!isSigned && (
+        <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">{t('security')}</p>
       )}
-      
-      {/* CASO 3: App abierta desde chrome://apps - NO mostrar mensaje de instalación */}
-      
-      <footer style={{ marginTop: '40px', color: '#666' }}>
-        <p>{t.footer}</p>
-        <small>{t.proverbs}</small>
-      </footer>
+      {isOffline && (
+        <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">{t('offline')}</p>
+      )}
+
+      <DiligentRecords lang={lang} wallet={wallet} />
+
+      <p className="mt-8 text-center text-xs text-muted-foreground">
+        “{t('verse')}” — {t('source')}
+      </p>
     </div>
-  );
+  )
 }

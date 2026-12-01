@@ -106,7 +106,7 @@ describe('diligent-store — operaciones del dispositivo', () => {
 
   it('marca sincronizada y la saca de la cola sin perder el registro', async () => {
     await addLocalTransaction(SALE)
-    await markSynced(7, SALE.transaction_id)
+    await markSynced(SALE.transaction_id)
 
     expect(await pendingDiligent()).toHaveLength(0)
     expect((await listLocalTransactions(7))[0].state).toBe('synced')
@@ -114,7 +114,7 @@ describe('diligent-store — operaciones del dispositivo', () => {
 
   it('conserva el motivo del rechazo para el panel de rechazadas', async () => {
     await addLocalTransaction(SALE)
-    await markRejected(7, SALE.transaction_id, { code: 'unbalanced', message: 'No cuadra' })
+    await markRejected(SALE.transaction_id, { code: 'unbalanced', message: 'No cuadra' })
 
     const [record] = await listLocalTransactions(7)
     expect(record.state).toBe('rejected')
