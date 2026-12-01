@@ -9,6 +9,7 @@ import { useParams } from 'next/navigation'
 
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 import { createComponentT } from '@/lib/hooks/useTranslation'
+import { showDiligentEntry } from '@/lib/diligent-access'
 import { WalletSelector } from '@/components/WalletSelector'
 import { NotificationsBell } from '@/components/NotificationsBell'
 import { UserLanguageSync } from '@/components/UserLanguageSync'
@@ -152,7 +153,13 @@ export default function Header({ lang: langProp = 'en' }) {
     id: 'courses',
     key: 'navCourses',
     emoji: '📚',
-    items: [{ key: 'navCourseList', href: `/${lang}`, emoji: '📚' }],
+    items: [
+      { key: 'navCourseList', href: `/${lang}`, emoji: '📚' },
+      // Piloto de Diligent Records (R-#258): sólo para las billeteras de la lista.
+      ...(showDiligentEntry(sessionAddress)
+        ? [{ key: 'navDiligent', href: `/${lang}/diligent-records`, emoji: '📒' }]
+        : []),
+    ],
   })
 
   if (gdOfferable) {
