@@ -8,6 +8,9 @@ import { useOfflineQueue } from '@/lib/hooks/useOfflineQueue'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { queueDiligentTransaction } from '@/lib/diligent-queue'
 import { plansErrorMessage, plansView } from '@/lib/diligent-view'
+import { MONEDAS, type Moneda } from '@/lib/diligent'
+import { jrsActivityOptions, jrsFrameOf } from '@/lib/jrs'
+import { JrsView } from '@/components/diligent/JrsView'
 import {
   addLocalTransaction,
   getAccounts,
@@ -103,11 +106,13 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
   const [descripcion, setDescripcion] = useState('')
   const [receiptId, setReceiptId] = useState<number | null>(null)
   const [receiptName, setReceiptName] = useState<string | null>(null)
+  // R-#308: actividad del marco lógico del proyecto (sólo si el plan trae `metadata.jrs`).
+  const [jrsActividad, setJrsActividad] = useState('')
 
   // new project / account / budget forms
   const [showNewProject, setShowNewProject] = useState(false)
   const [planNombre, setPlanNombre] = useState('')
-  const [planMoneda, setPlanMoneda] = useState<'SLE' | 'USD'>('SLE')
+  const [planMoneda, setPlanMoneda] = useState<Moneda>('SLE')
   const [planInicio, setPlanInicio] = useState(today())
   const [showAccounts, setShowAccounts] = useState(false)
   const [accountCode, setAccountCode] = useState('')
@@ -145,6 +150,7 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       category: 'Category',
       date: 'Date',
       description: 'Description (no names of people)',
+      jrsActivity: 'Logical framework activity',
       save: 'Save',
       noProjects: 'Create your first project to start keeping the accounts of the business.',
       loadingProjects: 'Loading your projects…',
@@ -205,6 +211,7 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       category: 'Categoría',
       date: 'Fecha',
       description: 'Descripción (sin nombres de personas)',
+      jrsActivity: 'Actividad del marco lógico',
       save: 'Guardar',
       noProjects: 'Crea tu primer proyecto para empezar a llevar las cuentas del negocio.',
       loadingProjects: 'Cargando tus proyectos…',
@@ -254,6 +261,18 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
   }), [lang])
 
   const cash = useMemo(() => cashAccountOf(accounts), [accounts])
+  // R-#308: la vista de proyecto aparece sólo si el plan trae el marco lógico; los
+  // demás libros (el demo de Mama Grace) siguen con la pantalla genérica.
+  const selectedPlan = plans.find((plan) => plan.id === planId) ?? null
+  const jrsFrame = jrsFrameOf(selectedPlan?.metadata ?? null)
+  const jrsOptions = useMemo(() => (jrsFrame ? jrsActivityOptions(jrsFrame) : []), [jrsFrame])
+  const jrsReferenceTotal = jrsFrame?.presupuesto_total
+    ? Math.round(Number(jrsFrame.presupuesto_total) * 100)
+    : null
+  const reportEntries = useMemo(
+    () => [...cached, ...local.filter((item) => item.state !== 'synced')],
+    [cached, local],
+  )
   const categories = useMemo(() => categoryAccountsOf(accounts, kind), [accounts, kind])
 
   const loadLocal = useCallback(async () => {
@@ -288,7 +307,8 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
         `/api/diligent/summary${query}`,
         wallet,
       ),
-      api<{ transactions: StoredTransaction[] }>(`/api/diligent/entries${query}&limit=50`, wallet),
+      // R-#308: el informe por actividad necesita todos los asientos del proyecto.
+      api<{ transactions: StoredTransaction[] }>(`/api/diligent/entries${query}&limit=500`, wallet),
     ])
 
     if (accountsReply?.accounts) {
@@ -437,6 +457,9 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       transactionId: newTransactionId(),
       source: isOffline ? 'offline' : 'online',
       receiptId,
+      metadata: jrsActividad
+        ? { jrs: { actividad: jrsActividad, resultado: jrsOptions.find((option) => option.value === jrsActividad)?.resultado } }
+        : undefined,
     })
     if (!built.ok) {
       setMessage(built.message)
@@ -448,9 +471,10 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
     setReceiptId(null)
     setReceiptName(null)
     setDescripcion('')
+    setJrsActividad('')
     await refreshAfterWrite()
     setMessage(isOffline ? t('savedOffline') : t('saved'))
-  }, [amount, cash, categoryId, descripcion, fecha, isOffline, kind, planId, receiptId, refreshAfterWrite, t])
+  }, [amount, cash, categoryId, descripcion, fecha, isOffline, jrsActividad, jrsOptions, kind, planId, receiptId, refreshAfterWrite, t])
 
   const addAccount = useCallback(async () => {
     if (planId === null || !accountCode.trim() || !accountName.trim()) return
@@ -597,10 +621,11 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
               aria-label={t('currency')}
               className="rounded border px-2 py-1 text-base"
               value={planMoneda}
-              onChange={(event) => setPlanMoneda(event.target.value as 'SLE' | 'USD')}
+              onChange={(event) => setPlanMoneda(event.target.value as Moneda)}
             >
-              <option value="SLE">SLE</option>
-              <option value="USD">USD</option>
+              {MONEDAS.map((moneda) => (
+                <option key={moneda} value={moneda}>{moneda}</option>
+              ))}
             </select>
             <Button size="sm" onClick={() => void createProject()} disabled={busy}>
               {t('create')}
@@ -660,6 +685,15 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
             )}
           </section>
 
+          {jrsFrame && (
+            <JrsView
+              frame={jrsFrame}
+              transactions={reportEntries}
+              rubroBudgetTotal={jrsReferenceTotal}
+              lang={lang}
+            />
+          )}
+
           <section className="rounded-xl border bg-card p-4">
             <div className="mb-3 flex flex-wrap gap-2">
               <Button
@@ -694,6 +728,19 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
                   <option key={account.id} value={account.id}>{account.nombre}</option>
                 ))}
               </select>
+              {jrsFrame && (
+                <select
+                  aria-label={t('jrsActivity')}
+                  className="max-w-[16rem] rounded border px-2 py-1 text-base"
+                  value={jrsActividad}
+                  onChange={(event) => setJrsActividad(event.target.value)}
+                >
+                  <option value="">{t('jrsActivity')}</option>
+                  {jrsOptions.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              )}
               <Input
                 aria-label={t('date')}
                 type="date"

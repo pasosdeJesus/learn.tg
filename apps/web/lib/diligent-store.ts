@@ -19,7 +19,7 @@ import { DILIGENT_STORE, hasIndexedDB, withStore } from '@/lib/offline-db'
 // When IndexedDB is unavailable (SSR, private mode, tests) an in-memory map
 // takes over, like `offline-queue-db.ts` does.
 
-export type Moneda = 'SLE' | 'USD'
+export type Moneda = 'SLE' | 'USD' | 'EUR' | 'COP'
 export type SyncState = 'pending' | 'rejected' | 'synced'
 
 export interface StoredPlan {

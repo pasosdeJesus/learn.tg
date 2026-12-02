@@ -4,6 +4,9 @@ R-#258 dejó el tool funcionando de punta a punta (modelo, rutas, store offline,
 UI, exportación y recibos). Esto es lo que hay que hacer para enseñarlo y lo que
 conviene mostrar en cinco minutos.
 
+> Segundo demo, con los proyectos de JRS-Colombia y su marco lógico: [jrs-demo.md](jrs-demo.md).
+> Son libros distintos del mismo motor; este recorrido no cambia.
+
 ## 1. Antes (una sola vez)
 
 1. **Lista del piloto en el build.** `NEXT_PUBLIC_DILIGENT_WALLET` se incrusta al

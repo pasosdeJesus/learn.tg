@@ -28,6 +28,8 @@ export interface SimpleEntryInput {
   source?: 'online' | 'offline'
   /** The attachment (receipt) of this operation (R-#306), if any. */
   receiptId?: number | null
+  /** Free-form data for the operation (R-#308: `{ jrs: { actividad, resultado } }`). */
+  metadata?: Record<string, unknown> | null
 }
 
 export type SimpleEntryResult =
@@ -82,6 +84,7 @@ export function buildSimpleTransaction(input: SimpleEntryInput): SimpleEntryResu
       tipo: input.kind,
       source: input.source ?? 'offline',
       receipt_id: input.receiptId ?? null,
+      metadata: input.metadata ?? undefined,
       entries,
     },
   }

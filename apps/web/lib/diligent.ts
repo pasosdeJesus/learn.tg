@@ -11,7 +11,7 @@ import type { DB } from '@/db/db.d'
 // - amounts are text with two decimals and are compared in cents, never as
 //   floats (REQ/258 §3.10, §3.9).
 
-export const MONEDAS = ['SLE', 'USD'] as const
+export const MONEDAS = ['SLE', 'USD', 'EUR', 'COP'] as const
 export type Moneda = (typeof MONEDAS)[number]
 
 export const PLAN_TIPOS = ['business', 'ministry', 'personal'] as const
@@ -123,7 +123,7 @@ export function validateTransaction(input: unknown): ValidationResult<Transactio
       return { ok: false, code: 'invalid-account', message: 'Each line needs account_id.' }
     }
     if (!MONEDAS.includes(line.currency as Moneda)) {
-      return { ok: false, code: 'invalid-currency', message: 'currency must be SLE or USD.' }
+      return { ok: false, code: 'invalid-currency', message: `currency must be one of ${MONEDAS.join(', ')}.` }
     }
     const cents = toCents(String(line.amount ?? ''))
     if (cents === null) {

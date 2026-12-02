@@ -101,12 +101,25 @@ describe('validateTransaction (partida doble, R-#258 §4.2)', () => {
       validateTransaction(
         tx({
           entries: [
-            { account_id: CASH, amount: '10.00', currency: 'EUR' },
-            { account_id: SALES, amount: '-10.00', currency: 'EUR' },
+            { account_id: CASH, amount: '10.00', currency: 'GBP' },
+            { account_id: SALES, amount: '-10.00', currency: 'GBP' },
           ],
         }),
       ),
     ).toMatchObject({ ok: false, code: 'invalid-currency' })
+    // R-#308: EUR y COP son monedas válidas (proyectos de JRS-Colombia).
+    for (const currency of ['EUR', 'COP']) {
+      expect(
+        validateTransaction(
+          tx({
+            entries: [
+              { account_id: CASH, amount: '10.00', currency },
+              { account_id: SALES, amount: '-10.00', currency },
+            ],
+          }),
+        ),
+      ).toMatchObject({ ok: true })
+    }
     expect(
       validateTransaction(
         tx({

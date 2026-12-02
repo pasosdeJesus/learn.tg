@@ -3524,7 +3524,7 @@ CREATE TABLE public.diligent_account (
     is_active boolean DEFAULT true NOT NULL,
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
-    CONSTRAINT diligent_account_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying])::text[]))),
+    CONSTRAINT diligent_account_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying, 'EUR'::character varying, 'COP'::character varying])::text[]))),
     CONSTRAINT diligent_account_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['asset'::character varying, 'liability'::character varying, 'equity'::character varying, 'revenue'::character varying, 'expense'::character varying])::text[])))
 );
 
@@ -3564,7 +3564,7 @@ CREATE TABLE public.diligent_budget (
     moneda character varying(3) NOT NULL,
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
-    CONSTRAINT diligent_budget_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying])::text[]))),
+    CONSTRAINT diligent_budget_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying, 'EUR'::character varying, 'COP'::character varying])::text[]))),
     CONSTRAINT diligent_budget_periodo_check CHECK (((periodo)::text = ANY ((ARRAY['mensual'::character varying, 'trimestral'::character varying, 'anual'::character varying, 'unico'::character varying])::text[])))
 );
 
@@ -3599,7 +3599,7 @@ CREATE TABLE public.diligent_budget_line (
     account_id integer NOT NULL,
     monto_presupuestado numeric(14,2) NOT NULL,
     moneda character varying(3) NOT NULL,
-    CONSTRAINT diligent_budget_line_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying])::text[])))
+    CONSTRAINT diligent_budget_line_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying, 'EUR'::character varying, 'COP'::character varying])::text[])))
 );
 
 
@@ -3684,7 +3684,7 @@ CREATE TABLE public.diligent_plan (
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     CONSTRAINT diligent_plan_estado_check CHECK (((estado)::text = ANY ((ARRAY['planificado'::character varying, 'en_curso'::character varying, 'cerrado'::character varying])::text[]))),
-    CONSTRAINT diligent_plan_moneda_check CHECK (((moneda_principal)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying])::text[]))),
+    CONSTRAINT diligent_plan_moneda_check CHECK (((moneda_principal)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying, 'EUR'::character varying, 'COP'::character varying])::text[]))),
     CONSTRAINT diligent_plan_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['business'::character varying, 'ministry'::character varying, 'personal'::character varying])::text[])))
 );
 
@@ -3743,7 +3743,7 @@ CREATE TABLE public.diligent_transaction_entry (
     amount numeric(14,2) NOT NULL,
     currency character varying(3) NOT NULL,
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
-    CONSTRAINT diligent_transaction_entry_currency_check CHECK (((currency)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying])::text[])))
+    CONSTRAINT diligent_transaction_entry_currency_check CHECK (((currency)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying, 'EUR'::character varying, 'COP'::character varying])::text[])))
 );
 
 

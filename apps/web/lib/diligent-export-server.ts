@@ -5,6 +5,7 @@ import type { Kysely } from 'kysely'
 import type { DB } from '@/db/db.d'
 import { uploadRoot } from '@/lib/anexos'
 import { buildBusinessExport, entriesToCsv } from '@/lib/diligent-export'
+import type { Moneda } from '@/lib/diligent-store'
 
 // Server side of the exports (R-#258 §3.7, §4.9): read one project from the
 // database and produce the CSV of its entries or the JSON of the whole business.
@@ -107,7 +108,7 @@ export async function buildExportFile(
         fecha_inicio: String(plan.fecha_inicio),
         fecha_fin: plan.fecha_fin ? String(plan.fecha_fin) : null,
         pais: plan.pais,
-        moneda_principal: plan.moneda_principal as 'SLE' | 'USD',
+        moneda_principal: plan.moneda_principal as Moneda,
         estado: plan.estado,
         metadata: (plan.metadata ?? {}) as Record<string, unknown>,
       },
@@ -117,7 +118,7 @@ export async function buildExportFile(
         codigo: account.codigo,
         nombre: account.nombre,
         tipo: account.tipo as 'asset' | 'liability' | 'equity' | 'revenue' | 'expense',
-        moneda: account.moneda as 'SLE' | 'USD',
+        moneda: account.moneda as Moneda,
         is_active: account.is_active,
       })),
       budgets: budgets.map((budget) => ({
@@ -127,7 +128,7 @@ export async function buildExportFile(
         periodo: budget.periodo,
         fecha_inicio: String(budget.fecha_inicio),
         fecha_fin: String(budget.fecha_fin),
-        moneda: budget.moneda as 'SLE' | 'USD',
+        moneda: budget.moneda as Moneda,
       })),
       transactions: transactions.map((transaction) => ({
         transaction_id: transaction.transaction_id,
@@ -144,7 +145,7 @@ export async function buildExportFile(
           .map((entry) => ({
             account_id: entry.account_id,
             amount: String(entry.amount),
-            currency: entry.currency as 'SLE' | 'USD',
+            currency: entry.currency as Moneda,
           })),
       })),
     })
