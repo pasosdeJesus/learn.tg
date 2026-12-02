@@ -37,6 +37,7 @@ const args = process.argv.slice(2)
 const wallet = (args[args.indexOf('--wallet') + 1] || '').toLowerCase()
 const reset = args.includes('--reset')
 const dryRun = args.includes('--dry-run')
+const whereOnly = args.includes('--where')
 
 if (!wallet || !/^0x[0-9a-f]{40}$/.test(wallet)) {
   console.error('Uso: node bin/diligent-demo.mjs --wallet 0x... [--reset] [--dry-run]')
@@ -118,7 +119,22 @@ async function main() {
     process.exit(1)
   }
   const usuarioId = billeteras[0].usuario_id
+  console.log(`[demo] base ${pgHost}:${pgPort}/${pgDatabase} (usuario ${pgUser})`)
   console.log(`[demo] usuario ${usuarioId} para ${wallet.slice(0, 10)}…`)
+
+  if (whereOnly) {
+    const { rows: proyectos } = await q(
+      `select p.id, p.nombre, p.estado,
+              (select count(*) from diligent_transaction t where t.plan_id = p.id) as asientos
+       from diligent_plan p where p.usuario_id = $1 order by p.id`,
+      [usuarioId],
+    )
+    if (proyectos.length === 0) console.log('[demo] este usuario no tiene proyectos')
+    for (const proyecto of proyectos) {
+      console.log(`[demo] plan ${proyecto.id} «${proyecto.nombre}» (${proyecto.estado}), ${proyecto.asientos} asientos`)
+    }
+    return
+  }
 
   const { rows: anteriores } = await q(
     `select id, nombre from diligent_plan

@@ -367,6 +367,11 @@ test-e2e-biometric:
 test-e2e-collectibles:
 	$(MAKE) test-e2e-spec SPEC=wallet-panel-collectibles
 
+# R-#258/R-#307: Diligent Records — proyecto listado, ingreso, gasto offline y
+# envío al reconectar. Usa la billetera de `apps/.env` (sesión SIWE desde Node).
+test-e2e-diligent:
+	$(MAKE) test-e2e-spec SPEC=diligent-records
+
 # R-#275: una dirección NO verificada debe resolver a `verify` (abrir GoodID) y no
 # enviar un `claim()` condenado. Corre contra producción (Celo mainnet) y por defecto
 # usa la billetera de `apps/.env`. NO envía transacciones. Override con

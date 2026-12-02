@@ -7,6 +7,7 @@ import { useOfflineStatus } from '@/lib/hooks/useOfflineStatus'
 import { useOfflineQueue } from '@/lib/hooks/useOfflineQueue'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { queueDiligentTransaction } from '@/lib/diligent-queue'
+import { plansErrorMessage, plansView } from '@/lib/diligent-view'
 import {
   addLocalTransaction,
   getAccounts,
@@ -51,6 +52,19 @@ function today(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+async function request<T>(path: string, wallet: string, init?: RequestInit): Promise<{ status: number; data: T | null }> {
+  try {
+    const response = await fetch(path, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    })
+    if (!response.ok) return { status: response.status, data: null }
+    return { status: response.status, data: (await response.json()) as T }
+  } catch {
+    return { status: 0, data: null }
+  }
+}
+
 async function api<T>(path: string, wallet: string, init?: RequestInit): Promise<T | null> {
   try {
     const response = await fetch(path, {
@@ -69,6 +83,9 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
   // La cola es la global de learn.tg; Diligent sólo aporta su política de replay.
   const { flush } = useOfflineQueue()
   const [plans, setPlans] = useState<StoredPlan[]>([])
+  const [plansLoading, setPlansLoading] = useState(true)
+  const [plansError, setPlansError] = useState<number | null>(null)
+  const [plansNonce, setPlansNonce] = useState(0)
   const [planId, setPlanId] = useState<number | null>(null)
   const [accounts, setAccounts] = useState<StoredAccount[]>([])
   const [budgets, setBudgets] = useState<StoredBudget[]>([])
@@ -130,6 +147,11 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       description: 'Description (no names of people)',
       save: 'Save',
       noProjects: 'Create your first project to start keeping the accounts of the business.',
+      loadingProjects: 'Loading your projects…',
+      notEnabled: 'Diligent Records is not enabled for this wallet (pilot list).',
+      signInAgain: 'Your session expired. Sign in again with your wallet.',
+      loadFailed: 'Your projects could not be loaded.',
+      retry: 'Retry',
       summary: 'Summary',
       totals: 'From the server',
       totalsOffline: 'Computed on this device (offline)',
@@ -185,6 +207,11 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       description: 'Descripción (sin nombres de personas)',
       save: 'Guardar',
       noProjects: 'Crea tu primer proyecto para empezar a llevar las cuentas del negocio.',
+      loadingProjects: 'Cargando tus proyectos…',
+      notEnabled: 'Diligent Records no está habilitado para esta billetera (lista del piloto).',
+      signInAgain: 'Tu sesión venció. Vuelve a firmar con tu billetera.',
+      loadFailed: 'No se pudieron cargar tus proyectos.',
+      retry: 'Reintentar',
       summary: 'Resumen',
       totals: 'Del servidor',
       totalsOffline: 'Calculado en este dispositivo (sin conexión)',
@@ -235,12 +262,16 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
   }, [])
 
   const loadPlans = useCallback(async () => {
-    const remote = await api<{ plans: StoredPlan[] }>(
+    setPlansLoading(true)
+    const { status, data } = await request<{ plans: StoredPlan[] }>(
       `/api/diligent/plans?walletAddress=${encodeURIComponent(wallet)}`,
       wallet,
     )
-    const list = remote?.plans ?? (await listPlans())
+    // Con la API caída, la caché del dispositivo sigue sirviendo el proyecto.
+    const list = data?.plans ?? (await listPlans())
     setPlans(list)
+    setPlansError(data ? null : status)
+    setPlansLoading(false)
     if (planId === null && list.length > 0) {
       const stored = typeof window !== 'undefined' ? Number(localStorage.getItem('learn.tg.diligent.plan')) : 0
       const preferred = list.find((plan) => plan.id === stored)
@@ -282,7 +313,7 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
     }
   }, [wallet])
 
-  useEffect(() => { void loadPlans() }, [loadPlans])
+  useEffect(() => { void loadPlans() }, [loadPlans, plansNonce])
   useEffect(() => { void loadLocal() }, [loadLocal])
   useEffect(() => {
     if (planId === null) return
@@ -577,7 +608,30 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
           </div>
         )}
 
-        {plans.length === 0 && <p className="mt-3 text-sm text-muted-foreground">{t('noProjects')}</p>}
+        {(() => {
+          const view = plansView({ loading: plansLoading, error: plansError, count: plans.length })
+          if (view === 'loading' && plans.length === 0) {
+            return <p className="mt-3 text-sm text-muted-foreground">{t('loadingProjects')}</p>
+          }
+          if (view === 'error' && plans.length === 0) {
+            return (
+              <div className="mt-3 text-sm">
+                <p className="text-red-700">{t(plansErrorMessage(plansError))}</p>
+                <button
+                  type="button"
+                  className="mt-1 text-xs underline"
+                  onClick={() => setPlansNonce((value) => value + 1)}
+                >
+                  {t('retry')}
+                </button>
+              </div>
+            )
+          }
+          if (view === 'empty') {
+            return <p className="mt-3 text-sm text-muted-foreground">{t('noProjects')}</p>
+          }
+          return null
+        })()}
       </section>
 
       {planId !== null && (

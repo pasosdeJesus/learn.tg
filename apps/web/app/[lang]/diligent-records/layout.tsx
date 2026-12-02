@@ -1,109 +1,63 @@
 // apps/web/app/[lang]/diligent-records/layout.tsx
-'use client';
+'use client'
 
-import { useSession } from 'next-auth/react';
-import { useAuthAddress } from '@/lib/hooks/useAuthAddress';
-import { ConnectWalletButton } from '@/components/ConnectWalletButton';
-import { useState, useEffect, use, useMemo } from 'react';
-import { createComponentT } from '@/lib/hooks/useTranslation';
+import { useSession } from 'next-auth/react'
+import { useState, useEffect, use, useMemo } from 'react'
+import { WalletSelector } from '@/components/WalletSelector'
+import { useOfflineStatus } from '@/lib/hooks/useOfflineStatus'
+import { createComponentT } from '@/lib/hooks/useTranslation'
+
+// Header propio de la ruta (R-#307 F1): conserva la identidad verde, pero la
+// billetera es la de **toda** la app — `WalletSelector`, que ofrece la in-app y la
+// externa y abre el diálogo al pulsar la dirección. Antes se usaba
+// `ConnectWalletButton` (sólo externa) y por eso el demo no permitía la in-app.
 
 export default function DiligentRecordsLayout({
   children,
-  params
+  params,
 }: {
-  children: React.ReactNode;
-  params: Promise<{ lang: string }>;
+  children: React.ReactNode
+  params: Promise<{ lang: string }>
 }) {
-  const resolvedParams = use(params);
-  const { lang } = resolvedParams;
-  const [isOnline, setIsOnline] = useState(true);
-  const { status } = useSession();
-  const { address, isAuthenticated } = useAuthAddress();
+  const { lang } = use(params)
+  const { isOffline } = useOfflineStatus()
+  const { status } = useSession()
   const t = useMemo(() => createComponentT(lang, {
-    en: { online: 'Online', offline: 'Offline', connectWallet: 'Connect Wallet', signedSession: 'Signed session' },
-    es: { online: 'En línea', offline: 'Fuera de línea', connectWallet: 'Conectar Wallet', signedSession: 'Sesión firmada' },
-  }), [lang]);
-  
-  useEffect(() => {
-    setIsOnline(navigator.onLine);
-    
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-    
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-  
+    en: { online: 'Online', offline: 'Offline', signedSession: 'Signed session' },
+    es: { online: 'En línea', offline: 'Fuera de línea', signedSession: 'Sesión firmada' },
+  }), [lang])
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+
   return (
-    <div style={{ 
-      minHeight: '100vh',
-      backgroundColor: '#f5f5f5'
-    }}>
-      <header style={{
-        backgroundColor: '#2B6B4E',
-        color: 'white',
-        padding: '12px 20px',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ fontSize: '24px' }}>📋</span>
-          <span style={{ fontWeight: 'bold' }}>Diligent Records</span>
+    <div className="min-h-screen bg-muted/20">
+      <header className="flex items-center justify-between gap-3 bg-[#2B6B4E] px-4 py-3 text-white">
+        <div className="flex items-center gap-2">
+          <span className="text-xl" aria-hidden="true">📋</span>
+          <span className="font-bold">Diligent Records</span>
         </div>
-        
-        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '5px',
-            fontSize: '14px',
-            backgroundColor: 'rgba(255,255,255,0.2)',
-            padding: '4px 10px',
-            borderRadius: '20px'
-          }}>
-            <span style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              backgroundColor: isOnline ? '#4CAF50' : '#f44336',
-              display: 'inline-block'
-            }} />
-            <span>{isOnline ? t('online') : t('offline')}</span>
-          </div>
-          
-          {isOnline && !isAuthenticated && (
-            <ConnectWalletButton lang={lang} />
-          )}
-          
-          {isAuthenticated && address && (
-            <div style={{
-              backgroundColor: 'rgba(255,255,255,0.2)',
-              padding: '4px 12px',
-              borderRadius: '20px',
-              fontSize: '14px',
-              fontFamily: 'monospace'
-            }}>
-              {address.slice(0,6)}...{address.slice(-4)}
-            </div>
-          )}
-          
+
+        <div className="flex items-center gap-3">
+          <span
+            className="flex items-center gap-1 rounded-full bg-white/20 px-2 py-1 text-xs"
+            aria-live="polite"
+          >
+            <span
+              className={`inline-block h-2 w-2 rounded-full ${isOffline ? 'bg-red-500' : 'bg-emerald-400'}`}
+              aria-hidden="true"
+            />
+            {isOffline ? t('offline') : t('online')}
+          </span>
+          {mounted && <WalletSelector lang={lang} />}
           {status === 'authenticated' && (
-            <span style={{ fontSize: '18px' }} title={t('signedSession')}>
-              🔐
+            <span className="text-base" title={t('signedSession')} aria-label={t('signedSession')}>
+              🔒
             </span>
           )}
         </div>
       </header>
-      
-      <main>
-        {children}
-      </main>
+
+      <main>{children}</main>
     </div>
-  );
+  )
 }
