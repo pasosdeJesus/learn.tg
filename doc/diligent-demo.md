@@ -67,3 +67,4 @@ conviene mostrar en cinco minutos.
 | El resumen está en blanco | el proyecto no tiene asientos (corre el script o registra uno) |
 | “Recibo no se pudo subir” | archivo que no es foto/PDF (magic bytes), más de 5 MB o cuota de 500 MB agotada |
 | Sin conexión no abre la página | primera visita con conexión: la ruta es dinámica y entra en la caché del service worker al visitarla |
+| Un asiento sigue «en este dispositivo» al reconectar | la cola devuelve 401: la pista `walletAddress` del ítem encolado no coincide con la sesión (cierra sesión y entra de nuevo); desde el arreglo de R-#307 F8 el ítem lleva la pista en el cuerpo |

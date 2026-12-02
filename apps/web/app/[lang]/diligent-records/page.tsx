@@ -117,7 +117,10 @@ export default function DiligentRecordsPage({ params }: { params: Promise<{ lang
         <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">{t('offline')}</p>
       )}
 
-      <DiligentRecords lang={lang} wallet={wallet} />
+      {/* R-#307 D3: firmar desde la cabecera de la ruta no recarga la página, así que
+          el libro se vuelve a montar cuando la sesión aparece; si no, se queda con el
+          401 de la primera consulta hasta que el alumno recargue a mano. */}
+      <DiligentRecords key={isSigned ? 'signed' : 'anonymous'} lang={lang} wallet={wallet} />
 
       <p className="mt-8 text-center text-xs text-muted-foreground">
         “{t('verse')}” — {t('source')}
