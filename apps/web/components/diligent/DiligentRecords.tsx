@@ -84,6 +84,8 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
   const [categoryId, setCategoryId] = useState<number | null>(null)
   const [fecha, setFecha] = useState(today())
   const [descripcion, setDescripcion] = useState('')
+  const [receiptId, setReceiptId] = useState<number | null>(null)
+  const [receiptName, setReceiptName] = useState<string | null>(null)
 
   // new project / account / budget forms
   const [showNewProject, setShowNewProject] = useState(false)
@@ -154,6 +156,12 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       from: 'From',
       to: 'To',
       recent: 'Recent entries',
+      exportCsv: 'Export CSV',
+      exportJson: 'Export JSON',
+      exportZip: 'Backup (ZIP)',
+      receipt: 'Attach receipt',
+      receiptAttached: 'Receipt attached',
+      receiptRemove: 'Remove',
       compare: 'Compare',
       budgeted: 'Budgeted',
       actual: 'Actual',
@@ -203,6 +211,12 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       from: 'Desde',
       to: 'Hasta',
       recent: 'Asientos recientes',
+      exportCsv: 'Exportar CSV',
+      exportJson: 'Exportar JSON',
+      exportZip: 'Respaldo (ZIP)',
+      receipt: 'Adjuntar recibo',
+      receiptAttached: 'Recibo adjunto',
+      receiptRemove: 'Quitar',
       compare: 'Comparar',
       budgeted: 'Presupuestado',
       actual: 'Real',
@@ -324,6 +338,60 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
     }
   }, [planInicio, planMoneda, planNombre, t, wallet])
 
+  const attachReceipt = useCallback(async (file: File) => {
+    if (planId === null) return
+    const form = new FormData()
+    form.set('file', file)
+    form.set('scope', 'diligent')
+    form.set('scope_id', String(planId))
+    form.set('walletAddress', wallet)
+    try {
+      const response = await fetch('/api/anexos', { method: 'POST', body: form })
+      const body = await response.json().catch(() => null)
+      if (!response.ok) {
+        setMessage(body?.error ?? 'The receipt could not be uploaded.')
+        return
+      }
+      setReceiptId(Number(body?.anexo?.id ?? 0) || null)
+      setReceiptName(file.name)
+      if (body?.quota?.warning) setMessage(`${t('receiptAttached')} · ${body.quota.percent}%`)
+    } catch {
+      setMessage('The receipt could not be uploaded.')
+    }
+  }, [planId, t, wallet])
+
+  const exportAs = useCallback(async (format: 'csv' | 'json' | 'zip') => {
+    if (planId === null) return
+    try {
+      const response = await fetch('/api/diligent/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ walletAddress: wallet, plan_id: planId, format }),
+      })
+      if (!response.ok) {
+        setMessage('The export could not be generated.')
+        return
+      }
+      let blob: Blob
+      let filename = `diligent-${planId}.${format}`
+      if (format === 'zip') {
+        blob = await response.blob()
+      } else {
+        const body = await response.json()
+        blob = new Blob([body.content], { type: format === 'csv' ? 'text/csv' : 'application/json' })
+        filename = body.filename ?? filename
+      }
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      anchor.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      setMessage('The export could not be generated.')
+    }
+  }, [planId, wallet])
+
   const record = useCallback(async () => {
     if (planId === null || !cash || categoryId === null) return
     const built = buildSimpleTransaction({
@@ -337,6 +405,7 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       descripcion: descripcion.trim() || null,
       transactionId: newTransactionId(),
       source: isOffline ? 'offline' : 'online',
+      receiptId,
     })
     if (!built.ok) {
       setMessage(built.message)
@@ -345,10 +414,12 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
     await addLocalTransaction(built.transaction)
     await queueDiligentTransaction(built.transaction)
     setAmount('')
+    setReceiptId(null)
+    setReceiptName(null)
     setDescripcion('')
     await refreshAfterWrite()
     setMessage(isOffline ? t('savedOffline') : t('saved'))
-  }, [amount, cash, categoryId, descripcion, fecha, isOffline, kind, planId, refreshAfterWrite, t])
+  }, [amount, cash, categoryId, descripcion, fecha, isOffline, kind, planId, receiptId, refreshAfterWrite, t])
 
   const addAccount = useCallback(async () => {
     if (planId === null || !accountCode.trim() || !accountName.trim()) return
@@ -511,6 +582,12 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
 
       {planId !== null && (
         <>
+          <section className="flex flex-wrap gap-2" aria-label={t('summary')}>
+            <Button variant="outline" size="sm" onClick={() => void exportAs('csv')}>{t('exportCsv')}</Button>
+            <Button variant="outline" size="sm" onClick={() => void exportAs('json')}>{t('exportJson')}</Button>
+            <Button variant="outline" size="sm" onClick={() => void exportAs('zip')}>{t('exportZip')}</Button>
+          </section>
+
           <section className="rounded-xl border bg-card p-4" aria-label={t('summary')}>
             <h2 className="mb-1 text-lg font-semibold">{t('summary')}</h2>
             <p className="mb-3 text-xs text-muted-foreground">{totals.source}</p>
@@ -575,6 +652,27 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
                 value={descripcion}
                 onChange={(event) => setDescripcion(event.target.value)}
               />
+              <label className="text-xs underline">
+                {receiptName ? t('receiptAttached') : t('receipt')}
+                <input
+                  type="file"
+                  className="hidden"
+                  accept="image/*,application/pdf"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    if (file) void attachReceipt(file)
+                  }}
+                />
+              </label>
+              {receiptName && (
+                <button
+                  type="button"
+                  className="text-xs underline"
+                  onClick={() => { setReceiptId(null); setReceiptName(null) }}
+                >
+                  {t('receiptRemove')}
+                </button>
+              )}
               <Button onClick={() => void record()} disabled={!cash || categoryId === null}>
                 {t('save')}
               </Button>

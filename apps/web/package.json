@@ -54,6 +54,8 @@
     "crossword-layout-generator-with-isolated": "github:vtamara/crossword-layout-generator#withIsolated",
     "dotenv": "catalog:",
     "ethers": "catalog:",
+    "fflate": "^0.8.3",
+    "file-type": "^22.3.0",
     "generated-msip": "workspace:*",
     "generated-wallet": "workspace:*",
     "kysely": "^0.28.17",

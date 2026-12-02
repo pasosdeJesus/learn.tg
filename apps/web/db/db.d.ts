@@ -38,6 +38,20 @@ export interface AdminSolves {
   updated_at: Generated<Timestamp>;
 }
 
+export interface Anexo {
+  created_at: Generated<Timestamp>;
+  descripcion: string | null;
+  file_name: string;
+  file_path: string;
+  file_size: Int8;
+  id: Generated<number>;
+  mime: string;
+  scope: string;
+  scope_id: number;
+  sha256: string;
+  usuario_id: number;
+}
+
 export interface ArInternalMetadata {
   created_at: Timestamp;
   key: string;
@@ -791,7 +805,7 @@ export interface DiligentTransaction {
   id: Generated<number>;
   metadata: Generated<Json>;
   plan_id: number;
-  receipt_url: string | null;
+  receipt_id: number | null;
   source: Generated<string>;
   tipo: string;
   transaction_id: string;
@@ -806,14 +820,6 @@ export interface DiligentTransactionEntry {
   currency: string;
   id: Generated<number>;
   transaction_id: number;
-}
-
-export interface DiligentUpload {
-  created_at: Generated<Timestamp>;
-  file_path: string;
-  file_size: Int8;
-  id: Generated<number>;
-  usuario_id: number;
 }
 
 export interface Gdcontact {
@@ -1741,6 +1747,7 @@ export interface ViewUserScores {
 
 export interface DB {
   admin_solves: AdminSolves;
+  anexo: Anexo;
   ar_internal_metadata: ArInternalMetadata;
   billetera_invitada: BilleteraInvitada;
   billetera_usuario: BilleteraUsuario;
@@ -1811,7 +1818,6 @@ export interface DB {
   diligent_plan: DiligentPlan;
   diligent_transaction: DiligentTransaction;
   diligent_transaction_entry: DiligentTransactionEntry;
-  diligent_upload: DiligentUpload;
   gdcontact: Gdcontact;
   guide_usuario: GuideUsuario;
   heb412_gen_campohc: Heb412GenCampohc;

@@ -26,6 +26,8 @@ export interface SimpleEntryInput {
   budgetId?: number | null
   /** Where it was recorded (§4.2). Defaults to `offline`. */
   source?: 'online' | 'offline'
+  /** The attachment (receipt) of this operation (R-#306), if any. */
+  receiptId?: number | null
 }
 
 export type SimpleEntryResult =
@@ -79,6 +81,7 @@ export function buildSimpleTransaction(input: SimpleEntryInput): SimpleEntryResu
       descripcion: input.descripcion ?? null,
       tipo: input.kind,
       source: input.source ?? 'offline',
+      receipt_id: input.receiptId ?? null,
       entries,
     },
   }

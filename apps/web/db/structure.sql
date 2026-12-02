@@ -1669,6 +1669,45 @@ ALTER SEQUENCE public.admin_solves_id_seq OWNED BY public.admin_solves.id;
 
 
 --
+-- Name: anexo; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.anexo (
+    id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    scope character varying(20) NOT NULL,
+    scope_id integer NOT NULL,
+    file_path character varying(500) NOT NULL,
+    file_name character varying(255) NOT NULL,
+    mime character varying(255) NOT NULL,
+    file_size bigint NOT NULL,
+    sha256 character(64) NOT NULL,
+    descripcion character varying(1500),
+    created_at timestamp without time zone DEFAULT '2026-12-01 13:17:29.136767'::timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: anexo_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.anexo_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: anexo_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.anexo_id_seq OWNED BY public.anexo.id;
+
+
+--
 -- Name: ar_internal_metadata; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3599,7 +3638,7 @@ CREATE TABLE public.diligent_export (
     date_to date,
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     CONSTRAINT diligent_export_entity_check CHECK (((entity)::text = ANY ((ARRAY['entries'::character varying, 'budget'::character varying, 'plan'::character varying])::text[]))),
-    CONSTRAINT diligent_export_format_check CHECK (((format)::text = ANY ((ARRAY['csv'::character varying, 'json'::character varying, 'pdf'::character varying])::text[])))
+    CONSTRAINT diligent_export_format_check CHECK (((format)::text = ANY ((ARRAY['csv'::character varying, 'json'::character varying, 'pdf'::character varying, 'zip'::character varying])::text[])))
 );
 
 
@@ -3684,10 +3723,10 @@ CREATE TABLE public.diligent_transaction (
     descripcion character varying(255),
     tipo character varying(20) NOT NULL,
     source character varying(10) DEFAULT 'online'::character varying NOT NULL,
-    receipt_url text,
     metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
+    receipt_id integer,
     CONSTRAINT diligent_transaction_source_check CHECK (((source)::text = ANY ((ARRAY['online'::character varying, 'offline'::character varying])::text[]))),
     CONSTRAINT diligent_transaction_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['income'::character varying, 'expense'::character varying, 'transfer'::character varying, 'loan'::character varying, 'repayment'::character varying])::text[])))
 );
@@ -3746,39 +3785,6 @@ CREATE SEQUENCE public.diligent_transaction_id_seq
 --
 
 ALTER SEQUENCE public.diligent_transaction_id_seq OWNED BY public.diligent_transaction.id;
-
-
---
--- Name: diligent_upload; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.diligent_upload (
-    id integer NOT NULL,
-    usuario_id integer NOT NULL,
-    file_path character varying(255) NOT NULL,
-    file_size bigint NOT NULL,
-    created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL
-);
-
-
---
--- Name: diligent_upload_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.diligent_upload_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: diligent_upload_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.diligent_upload_id_seq OWNED BY public.diligent_upload.id;
 
 
 --
@@ -6326,6 +6332,13 @@ ALTER TABLE ONLY public.admin_solves ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
+-- Name: anexo id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anexo ALTER COLUMN id SET DEFAULT nextval('public.anexo_id_seq'::regclass);
+
+
+--
 -- Name: billetera_usuario id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -6652,13 +6665,6 @@ ALTER TABLE ONLY public.diligent_transaction ALTER COLUMN id SET DEFAULT nextval
 --
 
 ALTER TABLE ONLY public.diligent_transaction_entry ALTER COLUMN id SET DEFAULT nextval('public.diligent_transaction_entry_id_seq'::regclass);
-
-
---
--- Name: diligent_upload id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.diligent_upload ALTER COLUMN id SET DEFAULT nextval('public.diligent_upload_id_seq'::regclass);
 
 
 --
@@ -7076,6 +7082,22 @@ ALTER TABLE ONLY public.cor1440_gen_actividadareas_actividad
 
 ALTER TABLE ONLY public.admin_solves
     ADD CONSTRAINT admin_solves_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: anexo anexo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anexo
+    ADD CONSTRAINT anexo_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: anexo anexo_usuario_scope_sha256_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anexo
+    ADD CONSTRAINT anexo_usuario_scope_sha256_key UNIQUE (usuario_id, scope, scope_id, sha256);
 
 
 --
@@ -7548,14 +7570,6 @@ ALTER TABLE ONLY public.diligent_transaction
 
 ALTER TABLE ONLY public.diligent_transaction
     ADD CONSTRAINT diligent_transaction_transaction_id_key UNIQUE (transaction_id);
-
-
---
--- Name: diligent_upload diligent_upload_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.diligent_upload
-    ADD CONSTRAINT diligent_upload_pkey PRIMARY KEY (id);
 
 
 --
@@ -8295,6 +8309,20 @@ ALTER TABLE ONLY public.verification_log
 
 
 --
+-- Name: anexo_scope_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX anexo_scope_idx ON public.anexo USING btree (scope, scope_id);
+
+
+--
+-- Name: anexo_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX anexo_usuario_idx ON public.anexo USING btree (usuario_id);
+
+
+--
 -- Name: billetera_invitada_pendiente_direccion_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8446,13 +8474,6 @@ CREATE INDEX diligent_transaction_plan_fecha_idx ON public.diligent_transaction 
 --
 
 CREATE INDEX diligent_transaction_usuario_idx ON public.diligent_transaction USING btree (usuario_id);
-
-
---
--- Name: diligent_upload_usuario_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX diligent_upload_usuario_idx ON public.diligent_upload USING btree (usuario_id);
 
 
 --
@@ -9102,6 +9123,14 @@ ALTER TABLE ONLY public.admin_solves
 
 
 --
+-- Name: anexo anexo_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anexo
+    ADD CONSTRAINT anexo_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
 -- Name: billetera_invitada billetera_invitada_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9398,19 +9427,19 @@ ALTER TABLE ONLY public.diligent_transaction
 
 
 --
+-- Name: diligent_transaction diligent_transaction_receipt_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_transaction
+    ADD CONSTRAINT diligent_transaction_receipt_id_fkey FOREIGN KEY (receipt_id) REFERENCES public.anexo(id) ON DELETE SET NULL;
+
+
+--
 -- Name: diligent_transaction diligent_transaction_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.diligent_transaction
     ADD CONSTRAINT diligent_transaction_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
-
-
---
--- Name: diligent_upload diligent_upload_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.diligent_upload
-    ADD CONSTRAINT diligent_upload_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
 
 
 --

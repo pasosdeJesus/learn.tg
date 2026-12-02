@@ -69,7 +69,7 @@ export interface StoredTransaction {
   descripcion?: string | null
   tipo: 'income' | 'expense' | 'transfer' | 'loan' | 'repayment'
   source: 'online' | 'offline'
-  receipt_url?: string | null
+  receipt_id?: number | null
   metadata?: Record<string, unknown>
   entries: StoredEntry[]
 }

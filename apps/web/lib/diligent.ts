@@ -39,7 +39,7 @@ export interface TransactionInput {
   descripcion?: string | null
   tipo: (typeof TX_TIPOS)[number]
   source?: (typeof TX_SOURCES)[number]
-  receipt_url?: string | null
+  receipt_id?: number | null
   metadata?: Record<string, unknown>
   entries: EntryInput[]
 }
@@ -99,6 +99,9 @@ export function validateTransaction(input: unknown): ValidationResult<Transactio
   }
   if (raw.descripcion != null && typeof raw.descripcion !== 'string') {
     return { ok: false, code: 'invalid-description', message: 'descripcion must be text.' }
+  }
+  if (raw.receipt_id != null && !isPositiveInt(raw.receipt_id)) {
+    return { ok: false, code: 'invalid-receipt', message: 'receipt_id must be the id of an anexo.' }
   }
   const entries = raw.entries
   if (!Array.isArray(entries) || entries.length < 2) {
@@ -168,7 +171,7 @@ export function validateTransaction(input: unknown): ValidationResult<Transactio
       descripcion: (raw.descripcion as string | null | undefined) ?? null,
       tipo: raw.tipo as TransactionInput['tipo'],
       source: (raw.source as TransactionInput['source'] | undefined) ?? 'online',
-      receipt_url: (raw.receipt_url as string | null | undefined) ?? null,
+      receipt_id: (raw.receipt_id as number | null | undefined) ?? null,
       metadata: (raw.metadata as Record<string, unknown> | undefined) ?? {},
       entries: normalized,
     },
