@@ -239,7 +239,6 @@ export default function ProfileForm({ params }: PageProps) {
     logger.info('Browser: ' + (navigator.userAgent.match(/(Chrome|Firefox|Safari|Edg|OPR|Brave)\/([\d.]+)/)?.[0] || 'N/A'), 'SelfVerify')
     const walletName = ['okx', 'onekey', 'metamask', 'trust wallet', 'brave'].find(w => navigator.userAgent.toLowerCase().includes(w))
       || ((window as any).ethereum?.isOneKey === true ? 'oneKey(eth)' : '')
-      || ((window as any).ethereum?.isMiniPay === true ? 'miniPay' : '')
       || ((window as any).ethereum?.isMetaMask === true ? 'metamask(eth)' : '')
       || ((window as any).ethereum?.isOkxWallet === true ? 'okx(eth)' : '')
       || 'unknown'

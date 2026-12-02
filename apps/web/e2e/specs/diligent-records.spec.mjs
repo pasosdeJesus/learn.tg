@@ -5,8 +5,8 @@
 // botones de exportación y de recibo están.
 //
 // Se entra sin tocar la UI de la billetera (`signInWithCoreWallet` firma el SIWE
-// en Node y deja la cookie): la ruta todavía ofrece sólo billetera externa, lo que
-// es el hallazgo F1 de R-#307.
+// en Node y deja la cookie); después se comprueba que la cabecera de la ruta
+// ofrece `WalletSelector` (R-#307 D1).
 //
 // Run: CHROME_PATH=/usr/local/bin/chrome make test-e2e-spec SPEC=diligent-records
 
@@ -88,7 +88,7 @@ async function main() {
   page.on('response', (response) => {
     const url = response.url()
     if (url.includes('/api/diligent/') || url.includes('/api/anexos')) {
-      apiLog.push({ path: url.split('/api/')[1], status: response.status() })
+      apiLog.push({ path: url.split('/api/')[1], status: response.status(), method: response.request().method() })
     }
   })
 
@@ -106,7 +106,35 @@ async function main() {
     }
     ok('La ruta de Diligent Records abre')
 
+    // R-#307 F1/F2: la cabecera de la ruta usa `WalletSelector` (billetera in-app +
+    // externa) y la dirección abre el diálogo, como en learn.tg.
+    const walletEntry = (await page.$('[data-testid="wallet-open-dialog"]'))
+      || (await page.$('[data-testid="connect-wallet"]'))
+    if (walletEntry) ok('La cabecera ofrece la entrada de billetera compartida (WalletSelector)')
+    else fail('La cabecera de la ruta no ofrece WalletSelector')
+
+    const pill = await page.$('[data-testid="wallet-open-dialog"]')
+    if (pill) {
+      await pill.click().catch(() => {})
+      const opened = await page
+        .waitForSelector('[data-testid="wallet-panel"], [data-testid="wallet-dialog"], [role="dialog"]', { timeout: 15000 })
+        .catch(() => null)
+      if (opened) ok('Pulsar la dirección abre la billetera (panel o diálogo)')
+      else fail('Pulsar la dirección no abrió nada')
+      await page.keyboard.press('Escape').catch(() => {})
+      await sleep(800)
+    } else {
+      fail('Con sesión, la cabecera no muestra la píldora que abre la billetera')
+    }
+
     await sleep(4000)
+    // En esta VM el servidor local compila las rutas en varios segundos: se espera a
+    // que el selector se llene en vez de leerlo en un instante fijo.
+    await page.waitForFunction(
+      () => [...document.querySelectorAll('#diligent-plan option')]
+        .some((option) => (option.textContent || '').trim() && (option.textContent || '').trim() !== '—'),
+      { timeout: 30000 },
+    ).catch(() => null)
     const options = await page.evaluate(() =>
       [...document.querySelectorAll('#diligent-plan option')]
         .map((option) => option.textContent?.trim())
@@ -135,6 +163,10 @@ async function main() {
     if (!(await clickByText(page, '^Record income$'))) fail('No encontré «Record income»')
     await page.waitForSelector('input[aria-label="Amount"]', { timeout: 10000 }).catch(() => null)
     await page.type('input[aria-label="Amount"]', '12.34', { delay: 30 })
+    await page.waitForFunction(
+      () => document.querySelectorAll('select[aria-label="Category"] option').length > 0,
+      { timeout: 15000 },
+    ).catch(() => null)
     const categories = await page.evaluate(() =>
       [...document.querySelectorAll('select[aria-label="Category"] option')].map((option) => option.textContent?.trim()),
     )
@@ -180,11 +212,16 @@ async function main() {
     const afterReconnect = await text(page)
     if (afterReconnect.includes('4.50')) ok('Al reconectar el gasto quedó registrado')
     else fail('El gasto sin conexión no apareció tras reconectar')
-    const sent = apiLog.filter((entry) => entry.path.startsWith('diligent/entries'))
-    if (sent.some((entry) => entry.status === 200 || entry.status === 201)) {
-      ok(`El lote se envió al reconectar (${sent.map((entry) => entry.status).join(', ')})`)
+    // R-#307 F8: sólo los POST del lote; los GET de `diligent/entries` también
+    // empiezan por esa ruta y su 200 no dice nada del envío.
+    const postBatch = () => apiLog.filter((entry) => entry.method === 'POST' && entry.path.startsWith('diligent/entries'))
+    for (let attempt = 0; attempt < 30 && postBatch().length === 0; attempt += 1) await sleep(1000)
+    const sent = postBatch()
+    const statuses = sent.map((entry) => entry.status).join(', ')
+    if (sent.length > 0 && sent.every((entry) => entry.status === 200 || entry.status === 201)) {
+      ok(`El lote se envió al reconectar (${statuses})`)
     } else {
-      fail(`No se vio el envío del lote (${sent.map((entry) => entry.status).join(', ') || 'sin llamada'})`)
+      fail(`El lote no se envió limpio (${statuses || 'sin llamada'})`)
     }
   } catch (error) {
     if (!String(error?.message || '').includes('page did not render')) {

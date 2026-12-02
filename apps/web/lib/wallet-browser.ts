@@ -12,7 +12,9 @@
  * y la marca en el user agent.
  *
  * Brave se revisa primero: su billetera inyecta `isMetaMask = true` por compatibilidad.
- * MiniPay queda fuera de alcance (no buscamos aparecer en su catálogo).
+ * MiniPay no es un objetivo del proyecto (no se busca aparecer en su catálogo ni adaptar
+ * el flujo a su billetera); si alguien llega desde él, se atiende como cualquier
+ * navegador integrado.
  */
 export function detectWalletBrowser(ua: string, ethereum: unknown, isBrave: boolean): boolean {
   if (isBrave) return false

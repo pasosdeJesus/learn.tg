@@ -9,6 +9,10 @@ learn.tg after removing RainbowKit + wagmi (R-#186).
 > `@pasosdejesus/m/wallet/next` (`m/REQ/37`); its architecture and package READMEs
 > live in the `m` repo (`m/doc/identidad-multibilletera.md`).
 > For the end user, see [pdJ-wallet.md](pdJ-wallet.md).
+>
+> **Out of scope:** MiniPay (decision of 2026-11-20). The project does not seek to
+> appear in its catalog nor to adapt the flows to its wallet; wallet-browser
+> detection covers Rabby/MetaMask/OKX/OneKey and generic embedded webviews.
 
 > **Agent checklist:** the non-negotiables (credential, invites, handover, key handling and
 > troubleshooting) are in [auth-wallet-invariants.md](auth-wallet-invariants.md).
@@ -113,7 +117,6 @@ Custom connect/disconnect button. Replaces RainbowKit's `ConnectButton`.
 
 **Features:**
 - i18n support (en/es)
-- MiniPay auto-connect (detects `window.ethereum.isMiniPay`)
 - EIP-55 address normalization (OneKey returns lowercase)
 - Hydration-safe localStorage (useState + useEffect, no SSR mismatch)
 - Chain detection + auto-switch with fallback to `wallet_addEthereumChain`

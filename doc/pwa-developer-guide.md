@@ -248,7 +248,7 @@ Rules that must stay true when touching it:
 
 The manifest, the install prompt, the service worker, the offline database and the
 replay queue are **learn.tg's**, not a route's. A tool that needs offline support
-adds two things and reuses the rest:
+adds three things and reuses the rest:
 
 1. **A store** in `learn-tg-offline` (`lib/offline-db.ts`: bump
    `OFFLINE_DB_VERSION` and create the store inside `onupgradeneeded` — never
@@ -260,6 +260,13 @@ adds two things and reuses the rest:
    `POST /api/diligent/entries` is the case that needed it (it answers 200 even
    when it rejects an entry, R-#258 §4.2); the crossword and the guide submissions
    keep the default.
+
+3. **The wallet hint travels in the queued body**, not in the page state: an item
+   only keeps its URL and body, and `authenticateUser` needs the hint to match the
+   cookie with the account (R-#233 Fase 2). `queueDiligentTransaction` enqueues
+   `{ walletAddress, items }` for that reason; without it every replay answered
+   401 and the learner's work never left the device (R-#307 F8, found on
+   2026-12-02).
 
 Do **not** add a second manifest (Diligent Records had `public/manifest.json` and
 it was removed: the route uses `manifest.webmanifest`), a second service worker, or

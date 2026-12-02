@@ -28,6 +28,8 @@ const SALE: StoredTransaction = {
   ],
 }
 
+const WALLET = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
+
 const results = (result: Record<string, unknown>) => ({ results: [result] })
 
 beforeEach(() => {
@@ -95,13 +97,15 @@ describe('diligentReplayPolicy', () => {
 })
 
 describe('queueDiligentTransaction', () => {
-  it('encola en la cola global con la URL y el lote del contrato', async () => {
-    await queueDiligentTransaction(SALE)
+  it('encola en la cola global con la URL, la pista de billetera y el lote del contrato', async () => {
+    await queueDiligentTransaction(WALLET, SALE)
 
     const pending = await listPending()
     expect(pending).toHaveLength(1)
     expect(pending[0].url).toBe(DILIGENT_ENTRIES_URL)
-    expect(pending[0].body).toEqual({ items: [SALE] })
+    // R-#307 F8: sin `walletAddress` en el cuerpo, `authenticateUser` no puede
+    // empatar la sesión y el reintento contesta 401.
+    expect(pending[0].body).toEqual({ walletAddress: WALLET, items: [SALE] })
     // Importar el módulo deja la política registrada para el drenado global.
     expect(replayPolicyFor(DILIGENT_ENTRIES_URL)).toBeTypeOf('function')
   })

@@ -443,7 +443,7 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       return
     }
     await addLocalTransaction(built.transaction)
-    await queueDiligentTransaction(built.transaction)
+    await queueDiligentTransaction(wallet, built.transaction)
     setAmount('')
     setReceiptId(null)
     setReceiptName(null)

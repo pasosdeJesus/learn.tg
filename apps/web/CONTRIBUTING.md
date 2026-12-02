@@ -28,7 +28,7 @@ This document defines the documentation and testing policies for the Next.js app
 | Criterion | Where | Example |
 |-----------|-------|---------|
 | Cross-system protocol or cross-project reusable design | `doc/<feature>.md` | Crossword reward flow (check-crossword ↔ scores ↔ contract), SIWE auth flow |
-| Internal module decision — *why* this implementation, not another | Comment at top of `.ts` file | Nonce retry in `crypto.ts`, MiniPay detection in `Header.tsx` |
+| Internal module decision — *why* this implementation, not another | Comment at top of `.ts` file | Nonce retry in `crypto.ts`, wallet-browser detection in `wallet-browser.ts` |
 | What the code does, how it behaves | **Test** | `crypto.test.ts` documents every retry and error case |
 
 ### What We Don't Document

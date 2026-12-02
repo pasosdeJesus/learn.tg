@@ -58,9 +58,16 @@ export function registerDiligentReplay(): void {
 }
 
 /** Queues one operation for the next drain of the shared queue. */
-export async function queueDiligentTransaction(transaction: StoredTransaction): Promise<void> {
+export async function queueDiligentTransaction(
+  wallet: string,
+  transaction: StoredTransaction,
+): Promise<void> {
   registerDiligentReplay()
-  await enqueueSubmission(DILIGENT_ENTRIES_URL, { items: [transaction] })
+  // La billetera viaja **en el cuerpo** (`walletAddress`): `authenticateUser` la
+  // necesita como pista para empatarla con la sesión (R-#233 Fase 2) y un ítem
+  // encolado sólo guarda URL y cuerpo, no el estado del componente. Sin ella cada
+  // reintento contestaba 401 y la operación nunca llegaba al servidor (R-#307 F8).
+  await enqueueSubmission(DILIGENT_ENTRIES_URL, { walletAddress: wallet, items: [transaction] })
 }
 
 // Importing this module is enough: the component does not have to remember it.
