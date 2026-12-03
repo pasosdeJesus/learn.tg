@@ -13,7 +13,10 @@
     "./export": "./dist/export.js",
     "./jrs": "./dist/jrs.js",
     "./package.json": "./package.json",
-    "./ui/jrs-view": "./dist/ui/JrsView.js"
+    "./ui/jrs-view": "./dist/ui/JrsView.js",
+    "./ui/diligent-records": "./dist/ui/DiligentRecords.js",
+    "./view": "./dist/view.js",
+    "./summary": "./dist/summary.js"
   },
   "scripts": {
     "build": "test -f dist/index.js || rm -f dist/tsconfig.tsbuildinfo; tsc -b",
@@ -29,10 +32,14 @@
     "@types/react-dom": "catalog:"
   },
   "peerDependencies": {
-    "react": ">=18.0.0"
+    "react": ">=18.0.0",
+    "@pasosdejesus/m": ">=0.41.0"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": false
+    },
+    "@pasosdejesus/m": {
       "optional": false
     }
   }

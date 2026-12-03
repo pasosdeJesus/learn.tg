@@ -1,9 +1,12 @@
 {
   "compilerOptions": {
     "target": "es2022",
-    "lib": ["esnext", "dom"],
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
+    "lib": [
+      "esnext",
+      "dom"
+    ],
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "strict": true,
     "skipLibCheck": true,
@@ -16,9 +19,40 @@
     "sourceMap": true,
     "composite": true,
     "tsBuildInfoFile": "./dist/tsconfig.tsbuildinfo",
-    "types": ["node"],
-    "typeRoots": ["../../apps/web/node_modules/@types"]
+    "types": [
+      "node"
+    ],
+    "typeRoots": [
+      "../../apps/web/node_modules/@types"
+    ],
+    "baseUrl": ".",
+    "paths": {
+      "@pasosdejesus/m/shadcn-components/*": [
+        "../../apps/web/node_modules/@pasosdejesus/m/dist/shadcn_components/*"
+      ],
+      "@pasosdejesus/m/*": [
+        "../../apps/web/node_modules/@pasosdejesus/m/dist/*"
+      ],
+      "react": [
+        "../../apps/web/node_modules/@types/react"
+      ],
+      "react/*": [
+        "../../apps/web/node_modules/@types/react/*"
+      ],
+      "react-dom": [
+        "../../apps/web/node_modules/@types/react-dom"
+      ],
+      "react-dom/*": [
+        "../../apps/web/node_modules/@types/react-dom/*"
+      ]
+    }
   },
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "**/__tests__/**"]
+  "include": [
+    "src/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/__tests__/**"
+  ]
 }
