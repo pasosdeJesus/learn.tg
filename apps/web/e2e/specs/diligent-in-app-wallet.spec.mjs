@@ -104,7 +104,7 @@ async function main() {
     //    la cabecera ofrece la entrada de billetera compartida.
     await page.goto(`${base}/en/diligent-records`, { waitUntil: 'domcontentloaded' })
     let shell = ''
-    for (let attempt = 0; attempt < 30 && !shell; attempt += 1) {
+    for (let attempt = 0; attempt < 30; attempt += 1) {
       shell = await text(page)
       if (/connect and sign|conecta y firma/i.test(shell)) break
       await sleep(1000)

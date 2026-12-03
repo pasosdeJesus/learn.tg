@@ -29,6 +29,14 @@ export interface ExportFile {
   filename: string
 }
 
+/** `metadata.jrs` de un asiento, sin pelearse con el tipo JSON de Kysely. */
+function jrsOf(transaction: { metadata?: unknown }): Record<string, unknown> {
+  const metadata = transaction.metadata
+  if (!metadata || typeof metadata !== 'object') return {}
+  const jrs = (metadata as Record<string, unknown>).jrs
+  return jrs && typeof jrs === 'object' ? (jrs as Record<string, unknown>) : {}
+}
+
 export async function buildExportFile(
   db: Kysely<DB>,
   request: ExportRequest,
@@ -86,6 +94,10 @@ export async function buildExportFile(
               amount: String(entry.amount),
               currency: entry.currency,
               transaction_id: transaction.transaction_id,
+              // R-#309: la imputación al marco viaja también en el CSV.
+              actividad: jrsOf(transaction).actividad as string | undefined,
+              version_marco: jrsOf(transaction).version_marco as number | undefined,
+              responsable: jrsOf(transaction).responsable as string | undefined,
             }
           }),
       ),
@@ -196,6 +208,19 @@ export async function buildExportFile(
       })
     }
   }
+  // R-#309 §3.1: el paquete de auditoría lleva la bitácora del proyecto; es lo que
+  // un auditor externo revisa junto con los hashes de los recibos.
+  const audit = await db
+    .selectFrom('diligent_audit')
+    .selectAll()
+    .where('plan_id', '=', plan.id)
+    .orderBy('created_at', 'asc')
+    .orderBy('id', 'asc')
+    .execute()
+  files['auditoria.json'] = strToU8(
+    JSON.stringify({ version: 1, plan_id: plan.id, exportedAt: business.exportedAt, audit }, null, 2),
+  )
+
   files['MANIFEST.json'] = strToU8(
     JSON.stringify({ version: 1, exportedAt: business.exportedAt, plan_id: plan.id, receipts: manifest }, null, 2),
   )

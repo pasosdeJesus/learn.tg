@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useMemo } from 'react'
-import { jrsConsistency, jrsReport, type JrsFrame } from '@/lib/jrs'
+import { jrsConsistency, jrsReport, type JrsFrame, type JrsReport } from '@/lib/jrs'
 import type { StoredTransaction } from '@/lib/diligent-store'
 
 // R-#308 P0: the JRS view of a project. It appears only when the plan carries
@@ -15,6 +15,8 @@ interface JrsViewProps {
   transactions: StoredTransaction[]
   /** Rubro budget total in cents, or null when the project has no budget yet. */
   rubroBudgetTotal: number | null
+  /** Informe calculado en el servidor (`summary?by=activity`); si falta, se calcula aquí. */
+  report?: JrsReport | null
   lang?: string
 }
 
@@ -60,9 +62,10 @@ function money(cents: number, currency: string): string {
   return `${currency} ${cents < 0 ? '-' : ''}${value}`
 }
 
-export function JrsView({ frame, transactions, rubroBudgetTotal, lang = 'en' }: JrsViewProps) {
+export function JrsView({ frame, transactions, rubroBudgetTotal, report: serverReport, lang = 'en' }: JrsViewProps) {
   const t = lang === 'es' ? copy.es : copy.en
-  const report = useMemo(() => jrsReport(frame, transactions), [frame, transactions])
+  const computed = useMemo(() => jrsReport(frame, transactions), [frame, transactions])
+  const report = serverReport ?? computed
   const consistency = useMemo(() => jrsConsistency(frame, rubroBudgetTotal), [frame, rubroBudgetTotal])
   const currency = frame.moneda
 

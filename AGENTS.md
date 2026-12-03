@@ -62,7 +62,10 @@ Jesus is God incarnated, the Truth and the Logos.
 29. **`resources/{en,es}/gdcluster/guide6.md`**: the presentation to Global Disciples lives in the course itself — the five conditions (active cluster with 3+ churches, every lead pastor finished the 6 guides, profile > 90, one invited pastor and one member of the same church, cluster wallet set) and the initiator's request. pdJ's side (on-screen email proposal, sent/response fields, the answer the initiator sees) is in [doc/admin-guide.md] and in `packages/gdcluster` (no separate doc).
 30. **R-#293 (LearnTGVaultsV6)** — https://github.com/pasosdeJesus/learn.tg/issues/293: what the scholarship vault V6 adds (written in `apps/contracts/contracts/next/LearnTGVaultsV6.sol` with its tests in `apps/contracts/test/next/`, not deployed) — the global `totalRecordedUsdt/Slearn` guard that `setVaultBalance`, `recordCourseFunds`, `payScholarship`, `retireCourse` and `emergencyWithdraw*` respect, the `accountingState()` view, the test cases and the migration rule (journal in `db/chain-state/`, runnable only when the operator moves the file). Read it, and **R-#292** (protocol to retire a course), before a vault migration, an emergency withdrawal or a retirement, and run `make vault-check` afterwards.
 31. Read the structure and key files of this project
-32. **[.crushrules]** (repository root): **local and gitignored — never commit it.** The
+32. **[doc/scholarship-reconcile.md]**: how to reconcile guide scholarships with the chain
+    (R-#303) — `scripts/reconcile-scholarships.ts` (`--fix`, idempotent), the cron entry,
+    the log and why the contract does not change.
+33. **[.crushrules]** (repository root): **local and gitignored — never commit it.** The
     private domain context and the only place where the neutral vocabulary of the
     sensitive features is explained (`contenido_sensible`/category B,
     `tipo_region`/region 1-2). Consult it before renaming, adding or documenting those

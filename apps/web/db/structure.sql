@@ -210,6 +210,19 @@ CREATE PROCEDURE public.cor1440_gen_recalcular_poblacion_actividad(IN par_activi
 
 
 --
+-- Name: diligent_audit_inmutable(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.diligent_audit_inmutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    begin
+      raise exception 'diligent_audit es append-only (R-#309)';
+    end;
+    $$;
+
+
+--
 -- Name: f_unaccent(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3550,6 +3563,44 @@ ALTER SEQUENCE public.diligent_account_id_seq OWNED BY public.diligent_account.i
 
 
 --
+-- Name: diligent_audit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.diligent_audit (
+    id integer NOT NULL,
+    usuario_id integer NOT NULL,
+    plan_id integer,
+    accion character varying(20) NOT NULL,
+    entidad character varying(20) NOT NULL,
+    entidad_id integer,
+    datos jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-12-02 18:07:55.389353'::timestamp without time zone NOT NULL,
+    CONSTRAINT diligent_audit_accion_check CHECK (((accion)::text = ANY ((ARRAY['created'::character varying, 'updated'::character varying, 'deleted'::character varying, 'frame'::character varying])::text[]))),
+    CONSTRAINT diligent_audit_entidad_check CHECK (((entidad)::text = ANY ((ARRAY['transaction'::character varying, 'plan'::character varying, 'account'::character varying, 'budget'::character varying, 'frame'::character varying])::text[])))
+);
+
+
+--
+-- Name: diligent_audit_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.diligent_audit_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: diligent_audit_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.diligent_audit_id_seq OWNED BY public.diligent_audit.id;
+
+
+--
 -- Name: diligent_budget; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6626,6 +6677,13 @@ ALTER TABLE ONLY public.diligent_account ALTER COLUMN id SET DEFAULT nextval('pu
 
 
 --
+-- Name: diligent_audit id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_audit ALTER COLUMN id SET DEFAULT nextval('public.diligent_audit_id_seq'::regclass);
+
+
+--
 -- Name: diligent_budget id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -7506,6 +7564,14 @@ ALTER TABLE ONLY public.diligent_account
 
 ALTER TABLE ONLY public.diligent_account
     ADD CONSTRAINT diligent_account_plan_codigo_moneda_key UNIQUE (plan_id, codigo, moneda);
+
+
+--
+-- Name: diligent_audit diligent_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_audit
+    ADD CONSTRAINT diligent_audit_pkey PRIMARY KEY (id);
 
 
 --
@@ -8435,6 +8501,20 @@ CREATE INDEX diligent_account_plan_idx ON public.diligent_account USING btree (p
 
 
 --
+-- Name: diligent_audit_plan_fecha_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diligent_audit_plan_fecha_idx ON public.diligent_audit USING btree (plan_id, created_at);
+
+
+--
+-- Name: diligent_audit_usuario_fecha_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diligent_audit_usuario_fecha_idx ON public.diligent_audit USING btree (usuario_id, created_at);
+
+
+--
 -- Name: diligent_budget_plan_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8897,6 +8977,13 @@ CREATE TRIGGER cor1440_gen_recalcular_tras_cambiar_persona AFTER UPDATE ON publi
 
 
 --
+-- Name: diligent_audit diligent_audit_no_update_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER diligent_audit_no_update_delete BEFORE DELETE OR UPDATE ON public.diligent_audit FOR EACH ROW EXECUTE FUNCTION public.diligent_audit_inmutable();
+
+
+--
 -- Name: guide_usuario guide_usuario_timestamps_trigger; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -9336,6 +9423,22 @@ ALTER TABLE ONLY public.diligent_account
 
 ALTER TABLE ONLY public.diligent_account
     ADD CONSTRAINT diligent_account_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: diligent_audit diligent_audit_plan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_audit
+    ADD CONSTRAINT diligent_audit_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.diligent_plan(id) ON DELETE SET NULL;
+
+
+--
+-- Name: diligent_audit diligent_audit_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diligent_audit
+    ADD CONSTRAINT diligent_audit_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
 
 
 --

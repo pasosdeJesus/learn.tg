@@ -7,6 +7,11 @@ import {
   jrsFrameOf,
   jrsReport,
   jrsSpendingByActivity,
+  jrsPeriodClosed,
+  jrsVersionAt,
+  jrsVersionByNumber,
+  validateFrameVersions,
+  validateJrsEntry,
 } from '../jrs'
 import type { StoredTransaction } from '../diligent-store'
 
@@ -158,5 +163,244 @@ describe('consistencia y opciones', () => {
     expect(jrsActivityOf({ metadata: { jrs: { actividad: 'A1.1' } } })).toBe('A1.1')
     expect(jrsActivityOf({ metadata: {} })).toBeNull()
     expect(jrsActivityOf({})).toBeNull()
+  })
+})
+
+// R-#309: marco versionado, equipo interno y validación del asiento.
+
+const VERSIONED = {
+  jrs: {
+    proyecto_id: 329,
+    nombre: 'Paz-cificos AECID (JRS)',
+    moneda: 'EUR',
+    periodo: { desde: '2026-01-01', hasta: '2027-12-31' },
+    presupuesto_total: '1000.00',
+    equipo: [
+      { id: 'mlopez', nombre: 'M. López', rol: 'financiero' },
+      { id: 'jdoe', nombre: 'J. Doe' },
+      { id: 'mlopez', nombre: 'repetido' },
+    ],
+    frame_versions: [
+      {
+        version: 1,
+        vigente_desde: '2026-01-01',
+        motivo: 'Marco aprobado',
+        presupuesto_total: '1000.00',
+        resultados: [
+          { codigo: 'R1', actividades: [{ codigo: 'A1.1', presupuesto: '600.00' }, { codigo: 'A1.2', presupuesto: '400.00' }] },
+        ],
+      },
+      {
+        version: 2,
+        vigente_desde: '2026-06-01',
+        motivo: 'Prórroga',
+        presupuesto_total: '1500.00',
+        resultados: [
+          { codigo: 'R1', actividades: [{ codigo: 'A1.1', presupuesto: '900.00' }] },
+          { codigo: 'R2', actividades: [{ codigo: 'A2.1', presupuesto: '600.00' }] },
+        ],
+      },
+    ],
+    resultados: [{ codigo: 'IGNORADA', actividades: [] }],
+  },
+}
+
+describe('marco versionado (R-#309)', () => {
+  const frame = jrsFrameOf(VERSIONED)!
+
+  it('lee las versiones, la vigente y el equipo sin duplicados', () => {
+    expect(frame.versions.map((version) => version.version)).toEqual([1, 2])
+    expect(frame.resultados.map((result) => result.codigo)).toEqual(['R1', 'R2'])
+    expect(frame.presupuesto_total).toBe('1500.00')
+    expect(frame.equipo.map((member) => member.id)).toEqual(['mlopez', 'jdoe'])
+  })
+
+  it('elige la versión por la fecha del asiento', () => {
+    expect(jrsVersionAt(frame, '2026-03-01').version).toBe(1)
+    expect(jrsVersionAt(frame, '2026-06-01').version).toBe(2)
+    expect(jrsVersionAt(frame, '2026-07-15').version).toBe(2)
+    expect(jrsVersionAt(frame, '2025-12-31').version).toBe(1)
+    expect(jrsVersionAt(frame, null).version).toBe(2)
+  })
+
+  it('busca por número', () => {
+    expect(jrsVersionByNumber(frame, 1)?.vigente_desde).toBe('2026-01-01')
+    expect(jrsVersionByNumber(frame, 9)).toBeNull()
+    expect(jrsVersionByNumber(frame, null)).toBeNull()
+  })
+
+  it('un marco plano (demo de R-#308) es la versión 1', () => {
+    const flat = jrsFrameOf(FRAME)!
+    expect(flat.versions).toHaveLength(1)
+    expect(flat.versions[0].version).toBe(1)
+    expect(flat.versions[0].vigente_desde).toBe('2026-02-16')
+    expect(flat.versions[0].motivo).toBe('Marco inicial')
+  })
+
+  it('las opciones del formulario salen de la versión pedida', () => {
+    expect(jrsActivityOptions(frame, jrsVersionByNumber(frame, 1)!).map((option) => option.value)).toEqual(['A1.1', 'A1.2'])
+    expect(jrsActivityOptions(frame, jrsVersionByNumber(frame, 2)!).map((option) => option.value)).toEqual(['A1.1', 'A2.1'])
+  })
+
+  it('el informe usa los presupuestos de la versión que se le pase', () => {
+    const report = jrsReport(frame, [], jrsVersionByNumber(frame, 1)!)
+    expect(report.presupuesto).toBe(100000)
+    expect(report.resultados).toHaveLength(1)
+  })
+})
+
+describe('validateFrameVersions', () => {
+  it('acepta el marco bien formado', () => {
+    expect(validateFrameVersions(jrsFrameOf(VERSIONED)!)).toEqual({ ok: true, problems: [] })
+  })
+
+  it('acumula los problemas: repetida, fecha, motivo, suma y negativos', () => {
+    const frame = jrsFrameOf({
+      jrs: {
+        ...VERSIONED.jrs,
+        frame_versions: [
+          { version: 1, vigente_desde: '2026-06-01', motivo: '', presupuesto_total: '100.00',
+            resultados: [{ codigo: 'R1', actividades: [{ codigo: 'A1.1', presupuesto: '60.00' }, { codigo: 'A1.1', presupuesto: '50.00' }] }] },
+          { version: 2, vigente_desde: '2026-01-01', motivo: '', presupuesto_total: '10.00',
+            resultados: [{ codigo: 'R1', actividades: [{ codigo: 'A1.1', presupuesto: '-1.00' }] }] },
+        ],
+      },
+    })!
+    const result = validateFrameVersions(frame)
+    expect(result.ok).toBe(false)
+    const text = result.problems.join(' | ')
+    expect(text).toContain('actividad repetida A1.1')
+    expect(text).toContain('el número no crece con la fecha')
+    expect(text).toContain('falta el motivo')
+    expect(text).toContain('presupuesto negativo en A1.1')
+  })
+})
+
+describe('validateJrsEntry', () => {
+  const frame = jrsFrameOf(VERSIONED)!
+
+  it('un egreso exige actividad', () => {
+    expect(validateJrsEntry(frame, {}, '2026-07-01', 'expense')).toMatchObject({
+      ok: false, code: 'missing-activity',
+    })
+  })
+
+  it('un ingreso puede no llevar actividad', () => {
+    expect(validateJrsEntry(frame, {}, '2026-07-01', 'income')).toMatchObject({
+      ok: true,
+      value: { actividad: '', version: 2, responsable: null },
+    })
+  })
+
+  it('la actividad debe existir en la versión del asiento', () => {
+    expect(validateJrsEntry(frame, { jrs: { actividad: 'A2.1' } }, '2026-03-01', 'expense')).toMatchObject({
+      ok: false, code: 'unknown-activity',
+    })
+    expect(validateJrsEntry(frame, { jrs: { actividad: 'A2.1' } }, '2026-07-01', 'expense')).toMatchObject({
+      ok: true,
+      value: { actividad: 'A2.1', resultado: 'R2', version: 2 },
+    })
+  })
+
+  it('rechaza una versión que no existe y acepta la indicada', () => {
+    expect(validateJrsEntry(frame, { jrs: { actividad: 'A1.1', version_marco: 9 } }, '2026-07-01', 'expense')).toMatchObject({
+      ok: false, code: 'unknown-frame-version',
+    })
+    expect(validateJrsEntry(frame, { jrs: { actividad: 'A1.1', version_marco: 1 } }, '2026-07-01', 'expense')).toMatchObject({
+      ok: true,
+      value: { version: 1 },
+    })
+  })
+
+  it('el responsable debe estar en el equipo', () => {
+    expect(validateJrsEntry(frame, { jrs: { actividad: 'A1.1', responsable: 'nadie' } }, '2026-07-01', 'expense')).toMatchObject({
+      ok: false, code: 'unknown-responsable',
+    })
+    expect(validateJrsEntry(frame, { jrs: { actividad: 'A1.1', responsable: 'mlopez' } }, '2026-07-01', 'expense')).toMatchObject({
+      ok: true,
+      value: { responsable: 'mlopez', resultado: 'R1', version: 2 },
+    })
+  })
+
+  it('respeta un resultado explícito del asiento', () => {
+    expect(
+      validateJrsEntry(frame, { jrs: { actividad: 'A1.1', resultado: 'R2' } }, '2026-07-01', 'expense'),
+    ).toMatchObject({ ok: true, value: { resultado: 'R2' } })
+  })
+})
+
+// R-#309 §1.1 (revisión de si-jrscol2): los ids son `usuario.id` numéricos y el
+// marco puede traer periodos cerrados.
+
+describe('ids de usuario de si-jrscol2 y periodos cerrados', () => {
+  const NUMERIC = {
+    jrs: {
+      proyecto_id: 329,
+      nombre: 'Paz-cificos',
+      moneda: 'EUR',
+      periodo: { desde: '2026-01-01', hasta: '2027-12-31' },
+      equipo: [
+        { id: 615, nombre: 'J. Doe', rol: 'coordinador' },
+        { id: 616, nombre: 'M. López', rol: 'financiero' },
+      ],
+      periodos_cerrados: [
+        { desde: '2026-02-01', hasta: '2026-02-28', cerrado_por: 615, fecha: '2026-03-01' },
+        { desde: '2026-04-01', hasta: '2026-03-31' },
+      ],
+      frame_versions: [
+        {
+          version: 1,
+          vigente_desde: '2026-01-01',
+          motivo: 'Marco aprobado',
+          presupuesto_total: '100.00',
+          resultados: [{ codigo: 'R1', actividades: [{ codigo: 'A1.1', presupuesto: '100.00' }] }],
+        },
+      ],
+    },
+  }
+
+  const frame = jrsFrameOf(NUMERIC)!
+
+  it('normaliza el equipo a texto y descarta el periodo inválido', () => {
+    expect(frame.equipo.map((member) => member.id)).toEqual(['615', '616'])
+    expect(frame.closedPeriods).toHaveLength(1)
+    expect(frame.closedPeriods[0]).toMatchObject({ desde: '2026-02-01', hasta: '2026-02-28', cerradoPor: '615' })
+  })
+
+  it('acepta un responsable numérico que está en el equipo', () => {
+    expect(
+      validateJrsEntry(frame, { jrs: { actividad: 'A1.1', responsable: 616 } }, '2026-03-15', 'expense'),
+    ).toMatchObject({ ok: true, value: { responsable: '616' } })
+  })
+
+  it('rechaza asientos con fecha dentro de un periodo cerrado', () => {
+    expect(
+      validateJrsEntry(frame, { jrs: { actividad: 'A1.1' } }, '2026-02-15', 'expense'),
+    ).toMatchObject({ ok: false, code: 'period-closed' })
+    expect(
+      validateJrsEntry(frame, { jrs: { actividad: 'A1.1' } }, '2026-03-15', 'expense'),
+    ).toMatchObject({ ok: true })
+  })
+
+  it('jrsPeriodClosed devuelve el periodo que contiene la fecha', () => {
+    expect(jrsPeriodClosed(frame, '2026-02-01')?.desde).toBe('2026-02-01')
+    expect(jrsPeriodClosed(frame, '2026-02-28')?.hasta).toBe('2026-02-28')
+    expect(jrsPeriodClosed(frame, '2026-03-01')).toBeNull()
+    expect(jrsPeriodClosed(frame, 'no-es-fecha')).toBeNull()
+  })
+})
+
+// R-#309 §5: el plan declara de dónde sale su marco; esta build sólo lee `metadata`.
+describe('provider del marco', () => {
+  it('sin provider se asume metadata', () => {
+    expect(jrsFrameOf({ jrs: { ...VERSIONED.jrs, provider: undefined } })!.provider).toBe('metadata')
+  })
+
+  it('con provider cor1440 este módulo no lee el marco (lo aporta el host)', () => {
+    expect(jrsFrameOf({ jrs: { ...VERSIONED.jrs, provider: 'cor1440' } })).toBeNull()
+  })
+
+  it('un provider desconocido no se interpreta', () => {
+    expect(jrsFrameOf({ jrs: { ...VERSIONED.jrs, provider: 'otro' } })).toBeNull()
   })
 })

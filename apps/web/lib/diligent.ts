@@ -183,14 +183,25 @@ export async function requirePlan(
   db: Kysely<DB>,
   usuarioId: number,
   planId: number,
-): Promise<{ id: number; usuario_id: number; estado: string } | null> {
+): Promise<{
+  id: number
+  usuario_id: number
+  estado: string
+  metadata: Record<string, unknown>
+} | null> {
   const plan = await db
     .selectFrom('diligent_plan')
-    .select(['id', 'usuario_id', 'estado'])
+    .select(['id', 'usuario_id', 'estado', 'metadata'])
     .where('id', '=', planId)
     .where('usuario_id', '=', usuarioId)
     .executeTakeFirst()
-  return plan ?? null
+  if (!plan) return null
+  return {
+    id: plan.id,
+    usuario_id: plan.usuario_id,
+    estado: plan.estado,
+    metadata: (plan.metadata ?? {}) as Record<string, unknown>,
+  }
 }
 
 /** An account of the given plan (cross-plan accounts are rejected, §3.10). */

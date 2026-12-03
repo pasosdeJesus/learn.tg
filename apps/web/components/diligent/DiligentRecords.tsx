@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 import { Input } from '@pasosdejesus/m/shadcn-components/ui/input'
 import { useOfflineStatus } from '@/lib/hooks/useOfflineStatus'
@@ -9,7 +9,7 @@ import { createComponentT } from '@/lib/hooks/useTranslation'
 import { queueDiligentTransaction } from '@/lib/diligent-queue'
 import { plansErrorMessage, plansView } from '@/lib/diligent-view'
 import { MONEDAS, type Moneda } from '@/lib/diligent'
-import { jrsActivityOptions, jrsFrameOf } from '@/lib/jrs'
+import { jrsActivityOptions, jrsFrameOf, jrsVersionAt, type JrsReport } from '@/lib/jrs'
 import { JrsView } from '@/components/diligent/JrsView'
 import {
   addLocalTransaction,
@@ -95,6 +95,12 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
   const [cached, setCached] = useState<StoredTransaction[]>([])
   const [local, setLocal] = useState<LocalTransaction[]>([])
   const [serverTotals, setServerTotals] = useState<Array<{ currency: string; income: number; expenses: number; result: number }> | null>(null)
+  // R-#309: informe por actividad calculado en el servidor (no la lista paginada).
+  const [jrsServerReport, setJrsServerReport] = useState<JrsReport | null>(null)
+  // Los planes llegan en otra petición: el ref evita recrear `loadProject` por cada
+  // cambio del selector (y el bucle de recarga que eso provocaría).
+  const plansRef = useRef<StoredPlan[]>([])
+  useEffect(() => { plansRef.current = plans }, [plans])
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -106,8 +112,9 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
   const [descripcion, setDescripcion] = useState('')
   const [receiptId, setReceiptId] = useState<number | null>(null)
   const [receiptName, setReceiptName] = useState<string | null>(null)
-  // R-#308: actividad del marco lógico del proyecto (sólo si el plan trae `metadata.jrs`).
+  // R-#308/R-#309: actividad y responsable del marco lógico (sólo si el plan trae `metadata.jrs`).
   const [jrsActividad, setJrsActividad] = useState('')
+  const [jrsResponsable, setJrsResponsable] = useState('')
 
   // new project / account / budget forms
   const [showNewProject, setShowNewProject] = useState(false)
@@ -151,6 +158,9 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       date: 'Date',
       description: 'Description (no names of people)',
       jrsActivity: 'Logical framework activity',
+      jrsResponsable: 'Responsible (internal user)',
+      jrsActivityRequired: 'Choose the activity of the logical framework for the expense.',
+      jrsVersion: 'Framework version',
       save: 'Save',
       noProjects: 'Create your first project to start keeping the accounts of the business.',
       loadingProjects: 'Loading your projects…',
@@ -212,6 +222,9 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       date: 'Fecha',
       description: 'Descripción (sin nombres de personas)',
       jrsActivity: 'Actividad del marco lógico',
+      jrsResponsable: 'Responsable (usuario interno)',
+      jrsActivityRequired: 'Elige la actividad del marco lógico para el gasto.',
+      jrsVersion: 'Versión del marco',
       save: 'Guardar',
       noProjects: 'Crea tu primer proyecto para empezar a llevar las cuentas del negocio.',
       loadingProjects: 'Cargando tus proyectos…',
@@ -265,7 +278,15 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
   // demás libros (el demo de Mama Grace) siguen con la pantalla genérica.
   const selectedPlan = plans.find((plan) => plan.id === planId) ?? null
   const jrsFrame = jrsFrameOf(selectedPlan?.metadata ?? null)
-  const jrsOptions = useMemo(() => (jrsFrame ? jrsActivityOptions(jrsFrame) : []), [jrsFrame])
+  // La versión que rige en la fecha del asiento decide las actividades ofrecidas.
+  const jrsVersion = useMemo(
+    () => (jrsFrame ? jrsVersionAt(jrsFrame, fecha) : null),
+    [jrsFrame, fecha],
+  )
+  const jrsOptions = useMemo(
+    () => (jrsFrame ? jrsActivityOptions(jrsFrame, jrsVersion ?? undefined) : []),
+    [jrsFrame, jrsVersion],
+  )
   const jrsReferenceTotal = jrsFrame?.presupuesto_total
     ? Math.round(Number(jrsFrame.presupuesto_total) * 100)
     : null
@@ -331,6 +352,19 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
     } else {
       setCached(await getTransactions(id))
     }
+
+    // R-#309 §3: si el plan tiene marco lógico, el informe por actividad lo calcula
+    // el servidor; la vista cae al cálculo local sólo si esa llamada falla.
+    const frame = jrsFrameOf(plansRef.current.find((plan) => plan.id === id)?.metadata ?? null)
+    if (!frame) {
+      setJrsServerReport(null)
+      return
+    }
+    const reportReply = await api<{ jrs: JrsReport }>(
+      `/api/diligent/summary${query}&by=activity`,
+      wallet,
+    )
+    setJrsServerReport(reportReply?.jrs ?? null)
   }, [wallet])
 
   useEffect(() => { void loadPlans() }, [loadPlans, plansNonce])
@@ -445,6 +479,11 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
 
   const record = useCallback(async () => {
     if (planId === null || !cash || categoryId === null) return
+    // R-#309: en un proyecto con marco lógico, el egreso se imputa a una actividad.
+    if (jrsFrame && kind === 'expense' && !jrsActividad) {
+      setMessage(t('jrsActivityRequired'))
+      return
+    }
     const built = buildSimpleTransaction({
       planId,
       kind,
@@ -457,8 +496,15 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
       transactionId: newTransactionId(),
       source: isOffline ? 'offline' : 'online',
       receiptId,
-      metadata: jrsActividad
-        ? { jrs: { actividad: jrsActividad, resultado: jrsOptions.find((option) => option.value === jrsActividad)?.resultado } }
+      metadata: jrsFrame
+        ? {
+            jrs: {
+              actividad: jrsActividad,
+              resultado: jrsOptions.find((option) => option.value === jrsActividad)?.resultado,
+              version_marco: jrsVersion?.version,
+              responsable: jrsResponsable || null,
+            },
+          }
         : undefined,
     })
     if (!built.ok) {
@@ -472,9 +518,10 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
     setReceiptName(null)
     setDescripcion('')
     setJrsActividad('')
+    setJrsResponsable('')
     await refreshAfterWrite()
     setMessage(isOffline ? t('savedOffline') : t('saved'))
-  }, [amount, cash, categoryId, descripcion, fecha, isOffline, jrsActividad, jrsOptions, kind, planId, receiptId, refreshAfterWrite, t])
+  }, [amount, cash, categoryId, descripcion, fecha, isOffline, jrsActividad, jrsFrame, jrsOptions, jrsResponsable, jrsVersion, kind, planId, receiptId, refreshAfterWrite, t])
 
   const addAccount = useCallback(async () => {
     if (planId === null || !accountCode.trim() || !accountName.trim()) return
@@ -690,6 +737,7 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
               frame={jrsFrame}
               transactions={reportEntries}
               rubroBudgetTotal={jrsReferenceTotal}
+              report={jrsServerReport}
               lang={lang}
             />
           )}
@@ -735,9 +783,24 @@ export function DiligentRecords({ lang = 'en', wallet }: DiligentRecordsProps) {
                   value={jrsActividad}
                   onChange={(event) => setJrsActividad(event.target.value)}
                 >
-                  <option value="">{t('jrsActivity')}</option>
+                  <option value="">{kind === 'expense' ? t('jrsActivity') : `${t('jrsActivity')} (—)`}</option>
                   {jrsOptions.map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              )}
+              {jrsFrame && jrsFrame.equipo.length > 0 && (
+                <select
+                  aria-label={t('jrsResponsable')}
+                  className="max-w-[14rem] rounded border px-2 py-1 text-base"
+                  value={jrsResponsable}
+                  onChange={(event) => setJrsResponsable(event.target.value)}
+                >
+                  <option value="">{t('jrsResponsable')}</option>
+                  {jrsFrame.equipo.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.nombre ? `${member.nombre} (${member.id})` : member.id}
+                    </option>
                   ))}
                 </select>
               )}

@@ -16,10 +16,10 @@
 // No imprime secretos. No toca `transaction`: esto es el libro del proyecto, no el
 // movimiento de la plataforma (R-#258 §9.1).
 
-import { readFileSync, unlinkSync } from 'node:fs'
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { dirname, join, resolve } from 'node:path'
+import { createHash, randomUUID } from 'node:crypto'
 import pg from 'pg'
 
 function loadEnv(path = '../../.env') {
@@ -100,6 +100,10 @@ const PROJECTS = [
     moneda: 'EUR',
     total: '244078.34',
     ilustrativo: false,
+    equipo: [
+      { id: 'jdoe', nombre: 'J. Doe', rol: 'coordinador' },
+      { id: 'mlopez', nombre: 'M. López', rol: 'financiero' },
+    ],
     objetivos: [
       { codigo: 'OG', texto: 'Contribuir a la construcción de paz, la memoria histórica y la cohesión social.' },
       { codigo: 'OE', texto: 'Personas, colectivos y comunidades educativas de Buenaventura y Pasto fortalecidas en sus apuestas locales por la paz y la memoria.' },
@@ -161,6 +165,10 @@ const PROJECTS = [
     moneda: 'COP',
     total: '180000000.00',
     ilustrativo: true,
+    equipo: [
+      { id: 'jdoe', nombre: 'J. Doe', rol: 'coordinador' },
+      { id: 'mlopez', nombre: 'M. López', rol: 'financiero' },
+    ],
     objetivos: [
       { codigo: 'OE', texto: 'Garantizar acceso a derechos y servicios básicos a la población en movilidad humana forzada afectada por el terremoto.' },
     ],
@@ -231,6 +239,18 @@ function frameOf(project) {
   )
   const amounts = split(cents(project.total), activities.map((_, index) => (index % 3) + 3))
   const byCode = new Map(activities.map((activity, index) => [activity.codigo, money(amounts[index])]))
+  const resultados = project.resultados.map((result) => ({
+    codigo: result.codigo,
+    texto: result.texto,
+    actividades: result.actividades.map(([codigo, titulo]) => ({
+      codigo,
+      titulo,
+      presupuesto: byCode.get(codigo),
+    })),
+  }))
+
+  // R-#309: el marco se publica como **versión 1** (append-only); `resultados` se
+  // mantiene plano para los consumidores del demo de R-#308.
   return {
     proyecto_id: project.proyectoId,
     nombre: project.nombre,
@@ -240,15 +260,17 @@ function frameOf(project) {
     presupuesto_total: project.total,
     ilustrativo: project.ilustrativo,
     objetivos: project.objetivos,
-    resultados: project.resultados.map((result) => ({
-      codigo: result.codigo,
-      texto: result.texto,
-      actividades: result.actividades.map(([codigo, titulo]) => ({
-        codigo,
-        titulo,
-        presupuesto: byCode.get(codigo),
-      })),
-    })),
+    equipo: project.equipo,
+    frame_versions: [
+      {
+        version: 1,
+        vigente_desde: project.periodo.desde,
+        motivo: 'Marco aprobado',
+        presupuesto_total: project.total,
+        resultados,
+      },
+    ],
+    resultados,
   }
 }
 
@@ -266,6 +288,35 @@ function frameProblems(frame) {
     if (cents(activity.presupuesto) < 0) problems.push(`presupuesto negativo en ${activity.codigo}`)
   }
   return problems
+}
+
+/** PNG 1×1 válido: el recibo de ejemplo del demo (no es una foto de nadie). */
+const SAMPLE_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+/**
+ * Adjunta un recibo de ejemplo al primer gasto del proyecto: mismo camino y misma
+ * tabla que `POST /api/anexos` (R-#306), para que el demo muestre el recibo, el
+ * respaldo ZIP y la limpieza de `--reset` sin subir nada por la UI.
+ */
+async function attachReceipt(usuarioId, planId, transactionId) {
+  const sha256 = createHash('sha256').update(SAMPLE_PNG).digest('hex')
+  const root = resolve(process.cwd(), process.env.NEXT_PUBLIC_UPLOAD_PATH || 'uploads')
+  const relative = ['usuario', String(usuarioId), 'diligent', String(planId), String(new Date().getUTCFullYear()), `${sha256}.png`].join('/')
+  mkdirSync(dirname(resolve(root, relative)), { recursive: true })
+  writeFileSync(resolve(root, relative), SAMPLE_PNG)
+  const { rows } = await q(
+    `insert into anexo (usuario_id, scope, scope_id, file_path, file_name, mime, file_size, sha256, descripcion)
+     values ($1, 'diligent', $2, $3, $4, 'image/png', $5, $6, $7)
+     on conflict (usuario_id, scope, scope_id, sha256)
+     do update set file_path = excluded.file_path, file_name = excluded.file_name
+     returning id`,
+    [usuarioId, planId, relative, 'recibo-ejemplo.png', SAMPLE_PNG.length, sha256, `Recibo de ejemplo del proyecto ${planId}`],
+  )
+  await q('update diligent_transaction set receipt_id = $1 where id = $2', [rows[0].id, transactionId])
+  return rows[0].id
 }
 
 async function anexosOf(planIds) {
@@ -375,6 +426,7 @@ async function seedProject(usuarioId, project, frame) {
        values ($1, $2, $3, $4), ($1, $5, $6, $4)`,
       [rows[0].id, accountId[sumAccount], amount, project.moneda, accountId[subAccount], (-Number(amount)).toFixed(2)],
     )
+    return rows[0].id
   }
 
   for (const [daysAgo, descripcion, percent] of project.desembolsos) {
@@ -387,13 +439,32 @@ async function seedProject(usuarioId, project, frame) {
   const resultByActivity = new Map(
     frame.resultados.flatMap((result) => result.actividades.map((activity) => [activity.codigo, result.codigo])),
   )
-  for (const [daysAgo, actividad, rubro, amount] of project.gastos) {
-    await insertTransaction('expense', isoDate(daysAgo), `${rubro} · ${actividad}`, rubro, 'cash', amount, {
-      jrs: { actividad, resultado: resultByActivity.get(actividad) ?? null, rubro, producto: rubro.toUpperCase() },
+  let firstExpense = null
+  for (const [index, move] of project.gastos.entries()) {
+    const [daysAgo, actividad, rubro, amount] = move
+    const responsable = project.equipo[index % project.equipo.length].id
+    const id = await insertTransaction('expense', isoDate(daysAgo), `${rubro} · ${actividad}`, rubro, 'cash', amount, {
+      jrs: {
+        actividad,
+        resultado: resultByActivity.get(actividad) ?? null,
+        version_marco: 1,
+        responsable,
+        rubro,
+        producto: rubro.toUpperCase(),
+      },
     })
+    if (firstExpense === null) firstExpense = id
   }
 
-  return { planId, budgetId, accounts: chart.length, entries: project.gastos.length + project.desembolsos.length }
+  const receiptId = firstExpense === null ? null : await attachReceipt(usuarioId, planId, firstExpense)
+
+  return {
+    planId,
+    budgetId,
+    receiptId,
+    accounts: chart.length,
+    entries: project.gastos.length + project.desembolsos.length,
+  }
 }
 
 async function main() {
@@ -458,6 +529,7 @@ async function main() {
       console.log(
         `[jrs] plan ${project.proyectoId} «${project.nombre}» ${project.moneda} ${project.total} · ` +
         `${frame.resultados.length} resultados, ${activities.length} actividades, ` +
+        `${frame.frame_versions.length} versión(es) del marco, ${project.equipo.length} usuarios internos, ` +
         `${project.gastos.length} gastos, ${project.desembolsos.length} desembolso(s)` +
         `${project.ilustrativo ? ' · montos de ejemplo' : ''}`,
       )
@@ -485,6 +557,7 @@ async function main() {
     console.log(
       `[jrs] plan ${created.planId} «${project.nombre}»: ${created.entries} asientos, ` +
       `${created.accounts} cuentas, presupuesto ${created.budgetId}` +
+      `${created.receiptId ? `, recibo ${created.receiptId}` : ''}` +
       `${project.ilustrativo ? ' (montos de ejemplo)' : ''}`,
     )
   }

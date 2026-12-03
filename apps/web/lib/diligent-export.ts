@@ -26,6 +26,10 @@ export interface EntryRow {
   amount: string
   currency: string
   transaction_id: string
+  /** R-#309: imputación al marco lógico (vacío en los libros sin marco). */
+  actividad?: string | null
+  version_marco?: number | null
+  responsable?: string | null
 }
 
 export interface BusinessExport {
@@ -45,7 +49,10 @@ export function csvField(value: unknown): string {
 }
 
 export function entriesToCsv(rows: EntryRow[]): string {
-  const header = ['date', 'type', 'description', 'account_code', 'account_name', 'amount', 'currency', 'transaction_id']
+  const header = [
+    'date', 'type', 'description', 'account_code', 'account_name', 'amount', 'currency',
+    'transaction_id', 'activity', 'framework_version', 'responsible',
+  ]
   const lines = [
     `# ${PRIVACY_WARNING}`,
     header.join(','),
@@ -59,6 +66,9 @@ export function entriesToCsv(rows: EntryRow[]): string {
         row.amount,
         row.currency,
         row.transaction_id,
+        row.actividad ?? '',
+        row.version_marco ?? '',
+        row.responsable ?? '',
       ]
         .map(csvField)
         .join(','),

@@ -61,7 +61,17 @@ conviene mostrar en cinco minutos.
 - **Respaldo por negocio**: ZIP con JSON + recibos + hashes; migrar a la edición
   completa será importar ese mismo JSON.
 
-## 4. Si algo falla
+## 4. El selector de proyectos: qué esperar
+
+| Estado | Qué se ve | Qué significa |
+|---|---|---|
+| Cargando | «Cargando tus proyectos…» | la primera consulta está en vuelo (sin conexión tarda más: `GET /plans` falla y manda la caché del dispositivo) |
+| Error 403 | «Diligent Records no está habilitado para esta billetera (lista del piloto)» | la billetera no está en `NEXT_PUBLIC_DILIGENT_WALLET`; la lista se incrusta **al compilar** |
+| Error 401 | «Tu sesión venció. Vuelve a firmar con tu billetera» | la cookie de sesión no llegó al servidor (cierra sesión y entra de nuevo) |
+| Otro error | «No se pudieron cargar tus proyectos» + reintentar | red caída o servidor sin responder; el botón reintenta sin recargar |
+| Vacío | «Crea tu primer proyecto para empezar a llevar las cuentas del negocio» | la cuenta no tiene proyectos: es el único caso en que se ofrece crearlo |
+
+## 5. Si algo falla
 
 | Síntoma | Causa probable |
 |---|---|

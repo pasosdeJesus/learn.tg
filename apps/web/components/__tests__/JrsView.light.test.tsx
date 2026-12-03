@@ -72,3 +72,39 @@ describe('JrsView', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 })
+
+// R-#309: el informe del servidor tiene precedencia; el cálculo local es el respaldo.
+describe('JrsView con informe del servidor', () => {
+  it('usa el informe recibido aunque los asientos digan otra cosa', () => {
+    const serverReport = {
+      moneda: 'EUR' as const,
+      presupuesto: 100000,
+      ejecutado: 90000,
+      diferencia: 10000,
+      resultados: [
+        {
+          codigo: 'R1',
+          texto: 'Memoria histórica',
+          presupuesto: 100000,
+          ejecutado: 90000,
+          diferencia: 10000,
+          porcentaje: 90,
+          actividades: [
+            {
+              codigo: 'A1.1',
+              titulo: 'Formación',
+              resultado: 'R1',
+              presupuesto: 100000,
+              ejecutado: 90000,
+              diferencia: 10000,
+              porcentaje: 90,
+            },
+          ],
+        },
+      ],
+    }
+    render(<JrsView frame={FRAME} transactions={[]} rubroBudgetTotal={100000} report={serverReport} />)
+    expect(screen.getAllByText('90%').length).toBeGreaterThan(0)
+    expect(screen.queryByText('0%')).toBeNull()
+  })
+})

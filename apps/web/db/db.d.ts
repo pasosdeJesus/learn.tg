@@ -745,6 +745,17 @@ export interface DiligentAccount {
   usuario_id: number;
 }
 
+export interface DiligentAudit {
+  accion: string;
+  created_at: Generated<Timestamp>;
+  datos: Generated<Json>;
+  entidad: string;
+  entidad_id: number | null;
+  id: Generated<number>;
+  plan_id: number | null;
+  usuario_id: number;
+}
+
 export interface DiligentBudget {
   created_at: Generated<Timestamp>;
   fecha_fin: Timestamp;
@@ -1812,6 +1823,7 @@ export interface DB {
   credential_emission: CredentialEmission;
   credential_metadata: CredentialMetadata;
   diligent_account: DiligentAccount;
+  diligent_audit: DiligentAudit;
   diligent_budget: DiligentBudget;
   diligent_budget_line: DiligentBudgetLine;
   diligent_export: DiligentExport;
