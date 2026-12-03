@@ -30,6 +30,7 @@
     "@types/react": "catalog:"
   },
   "scripts": {
-    "test": "cd ../../apps/web && pnpm vitest run --root ../../packages/rewards --config \"$(pwd)/vitest.config.ts\""
+    "test": "cd ../../apps/web && pnpm vitest run --root ../../packages/rewards --config \"$(pwd)/vitest.config.ts\"",
+    "prepare": "npx tsc -b --force"
   }
 }

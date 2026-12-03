@@ -14,6 +14,11 @@
         "billetera_usuario",
         "billetera_invitada"
       ]
+    },
+    "@learn-tg/diligent": {
+      "tables": [
+        "anexo"
+      ]
     }
   }
 }

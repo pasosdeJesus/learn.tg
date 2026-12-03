@@ -66,7 +66,7 @@ before the server starts.
 / `make prod` run `pnpm i` and then `engines-dist` before the build, and a build that
 skips it serves stale engine
 code with the new app (or vice versa). `engines-dist` compiles the app's engines
-(`rewards`, `gdcluster`) **and** the copies vendored from `m` (`generated/msip`,
+(`diligent`, `rewards`, `gdcluster`) **and** the copies vendored from `m` (`generated/msip`,
 `generated/wallet`, R-#285/R-#265) — a fresh checkout fails to resolve
 `generated-msip` / `generated-wallet` without it. **`pnpm i` must run before
 `engines-dist`**: `generated-wallet` imports `generated-msip`, which only resolves
@@ -83,6 +83,14 @@ the wallet React layer still passed `pin` to the renamed core
 (`@pasosdejesus/m/wallet`), which expects
 `password`; rebuilding the engines fixed it. If a wallet spec fails right after a
 deploy, check `engines-dist` before the code.
+
+**Every engine served from `dist/` declares `prepare`.** Each `packages/*` (and
+`packages/generated/*`) whose `exports` point at `dist/` carries
+`"prepare": "npx tsc -b --force"`, so `pnpm install` already compiles it. The rule
+exists because of the 2026-12-03 outage: `diligent` ran the migrations but the
+package had no `prepare`, so on the dev checkout `bin/m db:migrate` (which imports
+the engine's migration factory) failed right after a `pnpm install` with no build.
+A unit test guards it (`apps/web/lib/__tests__/engine-prepare.test.ts`).
 
 ## Wallets
 

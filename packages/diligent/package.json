@@ -9,6 +9,7 @@
     "./money": "./dist/money.js",
     "./validate": "./dist/validate.js",
     "./types": "./dist/types.js",
+    "./model": "./dist/model.js",
     "./entry": "./dist/entry.js",
     "./export": "./dist/export.js",
     "./jrs": "./dist/jrs.js",
