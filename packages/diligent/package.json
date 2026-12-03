@@ -22,12 +22,17 @@
     "./server/repo": "./dist/server/repo.js",
     "./next": "./dist/next/index.js",
     "./next/routes/*": "./dist/next/routes/*.js",
-    "./seed": "./dist/seed.js"
+    "./seed": "./dist/seed.js",
+    "./server/anexos": "./dist/server/anexos.js",
+    "./server/export": "./dist/server/export.js",
+    "./server/*": "./dist/server/*.js",
+    "./migrations": "./dist/migrations/index.js",
+    "./migrations/*": "./dist/migrations/*.js"
   },
   "scripts": {
     "build": "test -f dist/index.js || rm -f dist/tsconfig.tsbuildinfo; tsc -b",
     "typecheck": "tsc -b --pretty false",
-    "test": "cd ../../apps/web && pnpm vitest run --root ../../packages/diligent"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^20.19.41",
@@ -35,7 +40,8 @@
     "react": "catalog:",
     "@types/react": "catalog:",
     "react-dom": "catalog:",
-    "@types/react-dom": "catalog:"
+    "@types/react-dom": "catalog:",
+    "vitest": "^3.2.7"
   },
   "peerDependencies": {
     "react": ">=18.0.0",
@@ -50,5 +56,9 @@
     "@pasosdejesus/m": {
       "optional": false
     }
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "file-type": "^22.3.0"
   }
 }

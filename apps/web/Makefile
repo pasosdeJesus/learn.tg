@@ -152,6 +152,8 @@ test:
 
 test-lib:
 	pnpm vitest run lib/__tests__
+	@# R-#258 P6: el dominio del motor se prueba en su paquete.
+	(cd ../../packages/diligent && ../../apps/web/node_modules/.bin/vitest run)
 
 test-hooks:
 	pnpm vitest run lib/hooks/__tests__

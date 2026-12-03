@@ -2,8 +2,8 @@
 // Sólo lectura: la tabla es append-only por trigger, así que no hay POST/PATCH/DELETE.
 
 import { NextRequest, NextResponse } from 'next/server'
-import { diligentDeps, walletHintOf } from '../config.js'
 import { requirePlan } from '../../server/repo.js'
+import { diligentDeps, walletHintOf } from '../config.js'
 
 export async function GET(req: NextRequest) {
   try {
