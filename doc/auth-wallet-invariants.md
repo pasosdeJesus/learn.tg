@@ -15,6 +15,12 @@ not break.
   must be a wallet of the token's account and the epoch must still match
   (`lib/authenticateUser.ts`). A legacy token without those claims keeps the old rule
   (`sub` == hint).
+- **The hint is required** (decision of 2026-12-03): `authenticateUser` answers **401 without
+  it**, even when the token carries `usuarioId`. Authentication is wallet-based and stays that
+  way — do not "fix" a 401 by dropping the hint. Every authenticated Diligent call sends
+  `walletAddress` (query on GET, body on POST; the offline queue includes it in the item so a
+  replay still carries it, R-#307 F8). The engine adapter for a host (`/next`, R-#258 P6) receives
+  the hint from the request and never falls back to session-only.
 - **There is no API token.** No `billetera_usuario.token`, no `/api/auth/token`, no token
   in `localStorage`. Do not reintroduce one.
 - **CSRF is only the SIWE nonce** (the NextAuth CSRF token of the handshake). Mutations

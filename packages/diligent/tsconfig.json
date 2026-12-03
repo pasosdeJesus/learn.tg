@@ -44,6 +44,15 @@
       ],
       "react-dom/*": [
         "../../apps/web/node_modules/@types/react-dom/*"
+      ],
+      "kysely": [
+        "../../apps/web/node_modules/kysely"
+      ],
+      "next": [
+        "../../apps/web/node_modules/next"
+      ],
+      "next/*": [
+        "../../apps/web/node_modules/next/*"
       ]
     }
   },

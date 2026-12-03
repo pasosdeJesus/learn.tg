@@ -280,6 +280,19 @@ async function main() {
     }
 
     // --- Proyecto 338 (COP, montos de ejemplo) ---
+    // --- Bitácora: el alta quedó en `diligent_audit` (R-#309 §3.1) ---
+    const audit = await page.evaluate(async ({ id, wallet }) => {
+      const response = await fetch(`/api/diligent/audit?plan_id=${id}&walletAddress=${encodeURIComponent(wallet)}`)
+      if (!response.ok) return { status: response.status, rows: [] }
+      const body = await response.json().catch(() => ({}))
+      return { status: response.status, rows: body.audit ?? [] }
+    }, { id: selected?.value, wallet: creds.addr ?? '' }).catch(() => ({ status: 0, rows: [] }))
+    if (audit.status === 200 && audit.rows.some((row) => row.accion === 'created')) {
+      ok(`La bitácora registró el alta (${audit.rows.length} fila(s) en diligent_audit)`)
+    } else {
+      fail(`La bitácora no registró el alta (${audit.status}, ${audit.rows.length} fila(s))`)
+    }
+
     // --- Respaldo ZIP: incluye el JSON del negocio, los recibos y el manifiesto ---
     if (await clickByText(page, '^Backup')) {
       let zip = null

@@ -16,7 +16,13 @@
     "./ui/jrs-view": "./dist/ui/JrsView.js",
     "./ui/diligent-records": "./dist/ui/DiligentRecords.js",
     "./view": "./dist/view.js",
-    "./summary": "./dist/summary.js"
+    "./summary": "./dist/summary.js",
+    "./access": "./dist/access.js",
+    "./audit": "./dist/audit.js",
+    "./server/repo": "./dist/server/repo.js",
+    "./next": "./dist/next/index.js",
+    "./next/routes/*": "./dist/next/routes/*.js",
+    "./seed": "./dist/seed.js"
   },
   "scripts": {
     "build": "test -f dist/index.js || rm -f dist/tsconfig.tsbuildinfo; tsc -b",
@@ -33,7 +39,9 @@
   },
   "peerDependencies": {
     "react": ">=18.0.0",
-    "@pasosdejesus/m": ">=0.41.0"
+    "@pasosdejesus/m": ">=0.41.0",
+    "kysely": ">=0.28.0",
+    "next": ">=15.0.0"
   },
   "peerDependenciesMeta": {
     "react": {
