@@ -19,6 +19,7 @@
     "@casl/react": "^5.0.1",
     "@goodsdks/citizen-sdk": "1.2.7",
     "@goodsdks/engagement-sdk": "^1.0.4",
+    "@learn-tg/diligent": "workspace:*",
     "@learn-tg/gdcluster": "workspace:*",
     "@learn-tg/rewards": "workspace:*",
     "@pasosdejesus/m": "catalog:",

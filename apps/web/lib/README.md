@@ -50,7 +50,8 @@ On-chain business logic lives in the engines (`packages/rewards`, `packages/gdcl
 | `donations-explorer.ts` | Donation ledger summary for the public API/page (R-#223) |
 | `verifier-alerts.ts` | In-app alerts to verifiers (R-#223) |
 | `migration-guide.ts` | Serves `doc/migration-in-app-wallet/{en,es}.md` at `/en/migration-in-app-wallet` and `/es/migracion-billetera-app` (R-#270) |
-| `jrs.ts` | R-#308: parses `plan.metadata.jrs` (logical framework) and aggregates budget vs executed per activity/result from the movements |
+| `jrs.ts` | **Puente** del motor `@learn-tg/diligent/jrs` (R-#258 P6): marco lógico y ejecución por actividad/resultado |
+| `diligent-entry.ts`, `diligent-export.ts`, `diligent.ts` | **Puentes** del motor `@learn-tg/diligent` (dominio puro); `diligent.ts` conserva lo que depende de Kysely (`requirePlan`, pertenencia de cuentas/presupuestos, `SEED_ACCOUNTS`) |
 | `wallet-amounts.ts` | Panel format/parse/send-validation helpers |
 | `wallet-browser.ts` | Wallet-browser (Rabby/MetaMask/OKX/OneKey…) detection |
 | `external-provider.ts` | EIP-6963 external wallet provider resolution |

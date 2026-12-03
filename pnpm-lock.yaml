@@ -152,6 +152,9 @@ importers:
       '@goodsdks/engagement-sdk':
         specifier: ^1.0.4
         version: 1.0.4(jiti@2.7.0)(postcss@8.5.31)(react@19.3.1)(supports-color@8.1.1)(tsx@4.23.15)(typescript@5.9.3)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7))(wagmi@3.7.7(@tanstack/query-core@5.104.5)(@tanstack/react-query@5.104.5(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(immer@10.0.2)(react@19.3.1)(typescript@5.9.3)(viem@2.55.11(typescript@5.9.3)(zod@4.6.7)))
+      '@learn-tg/diligent':
+        specifier: workspace:*
+        version: link:../../packages/diligent
       '@learn-tg/gdcluster':
         specifier: workspace:*
         version: link:../../packages/gdcluster
@@ -426,6 +429,15 @@ importers:
       vitest:
         specifier: ^3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@24.19.2)(jiti@2.7.0)(jsdom@27.4.0(@noble/hashes@2.4.0)(supports-color@8.1.1))(supports-color@8.1.1)(terser@5.51.2)(tsx@4.23.15)
+
+  packages/diligent:
+    devDependencies:
+      '@types/node':
+        specifier: ^20.19.41
+        version: 20.19.43
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
 
   packages/gdcluster:
     dependencies:
@@ -2950,8 +2962,8 @@ packages:
     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
     hasBin: true
 
-  '@rollup/wasm-node@4.68.8':
-    resolution: {integrity: sha512-39BR4/biVVB+lCsv0VAMkQUA3sc285ZhE5Eypd7Xu5f1VYMmlpPqbBNOI4XUtQATc4C6E3fXaVeE8l7DCe1TLA==}
+  '@rollup/wasm-node@4.69.2':
+    resolution: {integrity: sha512-w/BYGJDrKd9p+Xi8gkOnzbisLk8xd26OWrvMTc9DCXLO8p0S/30JtRmGrF71bHTtwIUJNKBDh+iQUNdAf9ZeYQ==}
     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
     hasBin: true
 
@@ -10981,7 +10993,7 @@ snapshots:
       '@napi-rs/lzma-linux-x64-gnu': 1.5.1
       fsevents: 2.3.3
 
-  '@rollup/wasm-node@4.68.8':
+  '@rollup/wasm-node@4.69.2':
     dependencies:
       '@types/estree': 1.0.10
     optionalDependencies:
@@ -17002,7 +17014,7 @@ snapshots:
       lightningcss: lightningcss-wasm@1.33.0
       picomatch: 4.0.7
       postcss: 8.5.31
-      rollup: '@rollup/wasm-node@4.68.8'
+      rollup: '@rollup/wasm-node@4.69.2'
       tinyglobby: 0.2.17
     optionalDependencies:
       '@types/node': 20.19.43
@@ -17018,7 +17030,7 @@ snapshots:
       lightningcss: lightningcss-wasm@1.33.0
       picomatch: 4.0.7
       postcss: 8.5.31
-      rollup: '@rollup/wasm-node@4.68.8'
+      rollup: '@rollup/wasm-node@4.69.2'
       tinyglobby: 0.2.17
     optionalDependencies:
       '@types/node': 24.19.2

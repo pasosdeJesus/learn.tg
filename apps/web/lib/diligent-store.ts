@@ -19,60 +19,25 @@ import { DILIGENT_STORE, hasIndexedDB, withStore } from '@/lib/offline-db'
 // When IndexedDB is unavailable (SSR, private mode, tests) an in-memory map
 // takes over, like `offline-queue-db.ts` does.
 
-export type Moneda = 'SLE' | 'USD' | 'EUR' | 'COP'
+// R-#258 P6: el catálogo de monedas es del motor (`@learn-tg/diligent/money`).
+import type { Moneda } from '@learn-tg/diligent/money'
+export type { Moneda }
 export type SyncState = 'pending' | 'rejected' | 'synced'
 
-export interface StoredPlan {
-  id: number
-  usuario_id: number
-  nombre: string
-  tipo: string
-  fecha_inicio: string
-  fecha_fin?: string | null
-  pais: string
-  moneda_principal: Moneda
-  estado: string
-  metadata?: Record<string, unknown> | null
-}
-
-export interface StoredAccount {
-  id: number
-  plan_id: number
-  codigo: string
-  nombre: string
-  tipo: 'asset' | 'liability' | 'equity' | 'revenue' | 'expense'
-  moneda: Moneda
-  is_active: boolean
-}
-
-export interface StoredBudget {
-  id: number
-  plan_id: number
-  nombre: string
-  periodo: string
-  fecha_inicio: string
-  fecha_fin: string
-  moneda: Moneda
-}
-
-export interface StoredEntry {
-  account_id: number
-  amount: string
-  currency: Moneda
-}
-
-export interface StoredTransaction {
-  transaction_id: string
-  plan_id: number
-  budget_id?: number | null
-  fecha: string
-  descripcion?: string | null
-  tipo: 'income' | 'expense' | 'transfer' | 'loan' | 'repayment'
-  source: 'online' | 'offline'
-  receipt_id?: number | null
-  metadata?: Record<string, unknown>
-  entries: StoredEntry[]
-}
+// R-#258 P6: las formas del dominio son las del motor (una sola definición).
+import type {
+  StoredAccount,
+  StoredBudget,
+  StoredPlan,
+  StoredTransaction,
+} from '@learn-tg/diligent/types'
+export type {
+  StoredAccount,
+  StoredBudget,
+  StoredEntry,
+  StoredPlan,
+  StoredTransaction,
+} from '@learn-tg/diligent/types'
 
 export interface LocalTransaction extends StoredTransaction {
   state: SyncState

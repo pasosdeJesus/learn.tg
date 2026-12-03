@@ -56,7 +56,7 @@ credential-icons:
 # git. Compilar antes del build — un checkout fresco no resuelve
 # @learn-tg/{rewards,gdcluster} sin esto. Orden: rewards antes que gdcluster.
 engines-dist:
-	@for e in rewards gdcluster; do \
+	@for e in diligent rewards gdcluster; do \
 	  if [ -d "../../packages/$$e" ]; then \
 	    echo "[engines-dist] compilando packages/$$e"; \
 	    (cd "../../packages/$$e" && ../../node_modules/.bin/tsc -b) || exit 1; \

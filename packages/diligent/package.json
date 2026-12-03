@@ -1,0 +1,26 @@
+{
+  "name": "@learn-tg/diligent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Motor de Diligent Records (R-#258/R-#309): dominio contable, marco lógico, exportación. Sin React ni next/*.",
+  "exports": {
+    ".": "./dist/index.js",
+    "./money": "./dist/money.js",
+    "./validate": "./dist/validate.js",
+    "./types": "./dist/types.js",
+    "./entry": "./dist/entry.js",
+    "./export": "./dist/export.js",
+    "./jrs": "./dist/jrs.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "test -f dist/index.js || rm -f dist/tsconfig.tsbuildinfo; tsc -b",
+    "typecheck": "tsc -b --pretty false",
+    "test": "cd ../../apps/web && pnpm vitest run --root ../../packages/diligent"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.41",
+    "typescript": "catalog:"
+  }
+}

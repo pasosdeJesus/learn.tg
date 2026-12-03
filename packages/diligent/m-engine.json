@@ -1,0 +1,13 @@
+{
+  "role": "motor",
+  "provides": ["accounts", "entries", "budgets", "exports", "jrs-frame", "audit"],
+  "types": true,
+  "engines": {
+    "generated-msip": {
+      "tables": ["usuario"]
+    },
+    "generated-wallet": {
+      "tables": ["billetera_usuario"]
+    }
+  }
+}
