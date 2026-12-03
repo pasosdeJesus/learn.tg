@@ -12,7 +12,8 @@
     "./entry": "./dist/entry.js",
     "./export": "./dist/export.js",
     "./jrs": "./dist/jrs.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./ui/jrs-view": "./dist/ui/JrsView.js"
   },
   "scripts": {
     "build": "test -f dist/index.js || rm -f dist/tsconfig.tsbuildinfo; tsc -b",
@@ -21,6 +22,18 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.41",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "react": "catalog:",
+    "@types/react": "catalog:",
+    "react-dom": "catalog:",
+    "@types/react-dom": "catalog:"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": false
+    }
   }
 }
