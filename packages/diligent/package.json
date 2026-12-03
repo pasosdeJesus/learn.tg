@@ -32,7 +32,8 @@
   "scripts": {
     "build": "test -f dist/index.js || rm -f dist/tsconfig.tsbuildinfo; tsc -b",
     "typecheck": "tsc -b --pretty false",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepare": "npx tsc -b --force"
   },
   "devDependencies": {
     "@types/node": "^20.19.41",
