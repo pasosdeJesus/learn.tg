@@ -8,12 +8,13 @@
 // Qué comprueba:
 //   1. la ruta abre sin sesión y ofrece la entrada de billetera compartida;
 //   2. el alta en el diálogo (password, protección, 12 palabras) firma el SIWE;
-//   3. `GET /api/diligent/plans` sale **con la billetera de la sesión como pista**
-//      y contesta 200 (API abierta) o 403 (lista del piloto), nunca 401;
-//   4. con la API abierta: el estado vacío es el que se muestra, se crea el primer
+//   3. tras la firma: o se monta el libro (billetera en la lista del piloto) o se
+//      explica que la billetera no está en la lista (compuerta cerrada, R-#258 §4.2);
+//   4. con el libro montado: el estado vacío es el que se muestra, se crea el primer
 //      proyecto y se registra un gasto, que aparece en los asientos recientes;
-//   5. con la lista del piloto: se explica el 403 y no se ofrece «crea tu primer
-//      proyecto».
+//   5. con la compuerta cerrada: `GET /api/diligent/plans` con la billetera de la
+//      sesión como pista contesta 403 `not-allowlisted` (nunca 401) y la página no
+//      ofrece «crea tu primer proyecto».
 //
 // Run: CHROME_PATH=/usr/local/bin/chrome make test-e2e-spec SPEC=diligent-in-app-wallet
 
@@ -150,45 +151,57 @@ async function main() {
     if (address) ok(`La billetera in-app quedó con sesión (${address.slice(0, 10)}…)`)
     else fail('La billetera recién creada no inició sesión')
 
-    // 4. Tras la firma, la ruta se monta sola (sin recargar) y reconoce la billetera:
-    //    la petición lleva su dirección como pista.
+    // 4. Tras la firma la ruta se monta sola (sin recargar) y reconoce la billetera.
+    //    La compuerta del piloto falla cerrada (R-#258 §4.2), así que una billetera
+    //    recién creada —que nadie puso en la lista— ve la pantalla «en piloto» y la
+    //    API contesta 403 `not-allowlisted`; si estuviera en la lista, el libro se
+    //    monta y se recorren el alta del proyecto y un gasto.
     const planSelector = await page.waitForSelector('#diligent-plan', { timeout: 60000 }).catch(() => null)
-    if (planSelector) ok('Tras la firma, la ruta muestra el libro sin recargar')
-    else fail('Tras la firma, la ruta no mostró el libro (¿sigue con el 401?)')
-    let plansCall = null
-    for (let attempt = 0; attempt < 30 && !plansCall; attempt += 1) {
-      plansCall = plansCalls.filter((call) => call.status === 200 || call.status === 403).pop() || null
-      if (!plansCall) await sleep(2000)
-    }
-    if (!plansCall) {
-      fail(`La ruta no pidió los proyectos con la sesión nueva (${plansCalls.map((call) => call.status).join(', ') || 'sin llamada'})`)
-    } else {
-      if (plansCall.status === 401) fail('La ruta contestó 401 con la billetera nueva (la sesión no se reconoció)')
-      else if (address && plansCall.hint.toLowerCase() === address.toLowerCase()) {
-        ok(`GET diligent/plans llevó la billetera de la sesión como pista (${plansCall.status})`)
-      } else {
-        fail(`La pista de la petición no coincide con la sesión (${plansCall.hint.slice(0, 10)}… vs ${address?.slice(0, 10)}…)`)
-      }
-    }
-
     const bodyText = await text(page)
+    const gated = !planSelector && /in pilot|en piloto/i.test(bodyText)
+
     if (/one ?key/i.test(bodyText)) fail('La ruta pide OneKey (no debe)')
     else ok('La ruta no pide ninguna billetera externa')
 
-    if (plansCall?.status === 403) {
-      // Lista del piloto: se explica el 403 y **no** se ofrece crear el primer proyecto.
-      if (/not enabled for this wallet|no está habilitado para esta billetera/i.test(bodyText)) {
-        ok('El 403 del piloto se explica en la página')
+    if (gated) {
+      ok('Tras la firma, la ruta explica que la billetera no está en la lista del piloto')
+      const reply = await page.evaluate(async (addr) => {
+        const response = await fetch(`/api/diligent/plans?walletAddress=${addr}`)
+        const payload = await response.json().catch(() => null)
+        return { status: response.status, code: payload?.code || null }
+      }, address)
+      if (reply.status === 403 && reply.code === 'not-allowlisted') {
+        ok('La API contesta 403 not-allowlisted con la billetera de la sesión como pista')
       } else {
-        fail('El 403 del piloto no se explica')
+        fail(`La API no cerró el paso (${reply.status} ${reply.code || ''})`.trim())
+      }
+      if (plansCalls.some((call) => call.status === 401)) {
+        fail('Hubo un 401 con la billetera nueva (la sesión no se reconoció)')
+      } else {
+        ok('Ninguna llamada contestó 401 con la billetera nueva')
       }
       if (/create your first project|crea tu primer proyecto/i.test(bodyText)) {
         fail('La página pide crear un proyecto aunque el piloto la bloqueó')
       } else {
         ok('No se ofrece «crea tu primer proyecto» cuando el piloto bloquea')
       }
-    } else {
-      // API abierta: estado vacío real, alta del proyecto y un gasto.
+    } else if (planSelector) {
+      ok('Tras la firma, la ruta muestra el libro sin recargar')
+      let plansCall = null
+      for (let attempt = 0; attempt < 30 && !plansCall; attempt += 1) {
+        plansCall = plansCalls.filter((call) => call.status === 200 || call.status === 403).pop() || null
+        if (!plansCall) await sleep(2000)
+      }
+      if (!plansCall) {
+        fail(`La ruta no pidió los proyectos con la sesión nueva (${plansCalls.map((call) => call.status).join(', ') || 'sin llamada'})`)
+      } else if (plansCall.status === 401) {
+        fail('La ruta contestó 401 con la billetera nueva (la sesión no se reconoció)')
+      } else if (address && plansCall.hint.toLowerCase() === address.toLowerCase()) {
+        ok(`GET diligent/plans llevó la billetera de la sesión como pista (${plansCall.status})`)
+      } else {
+        fail(`La pista de la petición no coincide con la sesión (${plansCall.hint.slice(0, 10)}… vs ${address?.slice(0, 10)}…)`)
+      }
+
       if (/create your first project|crea tu primer proyecto/i.test(bodyText)) {
         ok('Con la cuenta nueva vacía, se ofrece crear el primer proyecto')
       } else {
@@ -232,6 +245,8 @@ async function main() {
         .catch(() => null)
       if (shown) ok('El gasto aparece en los asientos recientes')
       else fail('El gasto no apareció en los asientos recientes')
+    } else {
+      fail('Tras la firma, la ruta no montó el libro ni explicó el piloto')
     }
   } catch (error) {
     if (!String(error?.message || '').includes('no wallet dialog') && !String(error?.message || '').includes('no create form')) {
