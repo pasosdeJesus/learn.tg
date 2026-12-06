@@ -15,6 +15,8 @@ export default {
       { find: 'viem', replacement: `${appModules}viem` },
       { find: '@learn-tg/rewards/lib/donate-utils', replacement: `${appModules}@learn-tg/rewards/dist/lib/donate-utils.js` },
       { find: '@learn-tg/rewards/lib/verify-transfer', replacement: `${appModules}@learn-tg/rewards/dist/lib/verify-transfer.js` },
+      { find: '@learn-tg/rewards/lib/deployments', replacement: `${appModules}@learn-tg/rewards/dist/lib/deployments.js` },
+      { find: '@pasosdejesus/mpdj/blockchain/ecosystem-addresses', replacement: `${appModules}@pasosdejesus/mpdj/dist/blockchain/ecosystem-addresses.js` },
       { find: '@pasosdejesus/usdt/lib/donate-utils', replacement: `${appModules}@pasosdejesus/usdt/dist/lib/donate-utils.js` },
       { find: '@pasosdejesus/usdt/lib/parse-wallet-error', replacement: `${appModules}@pasosdejesus/usdt/dist/lib/parse-wallet-error.js` },
       { find: '@pasosdejesus/usdt/hooks/useContractPayment', replacement: `${appModules}@pasosdejesus/usdt/dist/hooks/useContractPayment.js` },

@@ -18,7 +18,8 @@
     "@pasosdejesus/m": ">=0.31.1",
     "@learn-tg/rewards": "workspace:*",
     "axios": ">=1.0.0",
-    "lucide-react": ">=0.400.0"
+    "lucide-react": ">=0.400.0",
+    "@pasosdejesus/mpdj": ">=0.2.15"
   },
   "devDependencies": {
     "@types/node": "^20.19.41",

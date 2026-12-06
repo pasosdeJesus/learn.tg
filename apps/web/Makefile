@@ -1,5 +1,6 @@
 
 # ── Build ──────────────────────────────────────────────────────────────
+
 # La máquina real es compartida (prod learn.tg + dev learn.tg:9001, 16G RAM +
 # 16G swap). NO compilar mientras el sitio de desarrollo sirve requests o se
 # está ejecutando la suite E2E: 8 workers × 2048 MB todavía compiten con el
@@ -120,8 +121,12 @@ all: build-guard engines-assets pwa-clean
 	$(MAKE) engines-dist diagrams credential-icons
 	$(MAKE) next-patch-check swc-wasm
 	# Máquina real: 16G RAM + swap, otras apps. 15 workers × heap grande = OOM.
-	# 8 workers × 2048 MB (webpack.parallelism en next.config.ts, https://gitlab.com/pasosdeJesus/m/-/work_items/35 gate).
-	NODE_OPTIONS="--max-old-space-size=2048" WEBPACK_PARALLELISM=8 sh bin/build
+	# R-#258 P7 midió el 2026-12-04 que NO conviene bajar a un worker por CPU en
+	# esta VM (1 CPU): 106 min con 1 worker contra 95 min con 8. Los 8 workers
+	# siguen siendo lo más rápido; next.config.ts recorta a 1..8 y la variable
+	# permite ajustar en otras máquinas:
+	#   WEBPACK_PARALLELISM=4 make all
+	NODE_OPTIONS="--max-old-space-size=2048" WEBPACK_PARALLELISM="$${WEBPACK_PARALLELISM:-8}" sh bin/build
 
 type-source:
 	pnpm tsc --noEmit
@@ -241,7 +246,7 @@ dev:
 prod: build-guard engines-assets pwa-clean
 	(cd ../.. && pnpm i)
 	$(MAKE) engines-dist diagrams credential-icons next-patch-check swc-wasm
-	NODE_OPTIONS="--max-old-space-size=2048" WEBPACK_PARALLELISM=8 sh bin/build
+	NODE_OPTIONS="--max-old-space-size=2048" WEBPACK_PARALLELISM="$${WEBPACK_PARALLELISM:-8}" sh bin/build
 	./bin/start > prod.log 2>&1 &
 
 # Next.js 16 SWC wasm fallback: OpenBSD has no native bindings and the

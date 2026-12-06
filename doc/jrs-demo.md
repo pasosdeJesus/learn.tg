@@ -23,22 +23,26 @@ financiador y gastos repartidos en las actividades, con el rubro y el producto e
 
 ## 2. Preparar (una sola vez)
 
-1. La billetera tiene que existir en la cuenta: entra una vez en learn.tg y firma.
-2. Comprueba dónde escribe el script (no imprime credenciales):
+1. La billetera tiene que estar en la lista del piloto (`NEXT_PUBLIC_DILIGENT_WALLETS`):
+   la compuerta falla cerrada, así que una billetera ausente ve
+   «Diligent Records está en piloto» y la API contesta 403 `not-allowlisted` aunque
+   los datos estén sembrados.
+2. La billetera tiene que existir en la cuenta: entra una vez en learn.tg y firma.
+3. Comprueba dónde escribe el script (no imprime credenciales):
 
    ```sh
    cd apps/web
    node bin/jrs-demo.mjs --wallet 0x… --where
    ```
 
-3. Ensaya sin escribir y revisa que los presupuestos cuadren (el script **falla** si
+4. Ensaya sin escribir y revisa que los presupuestos cuadren (el script **falla** si
    la suma por actividad no coincide con el total del proyecto):
 
    ```sh
    node bin/jrs-demo.mjs --wallet 0x… --dry-run
    ```
 
-4. Siembra:
+5. Siembra:
 
    ```sh
    node bin/jrs-demo.mjs --wallet 0x…
@@ -48,8 +52,8 @@ financiador y gastos repartidos en las actividades, con el rubro y el producto e
    dice. `--reset` los borra (con sus recibos y archivos) y los recrea; no toca otros
    proyectos, como el de Mama Grace.
 
-5. Si la lista del piloto está definida (`NEXT_PUBLIC_DILIGENT_WALLET`), esa billetera
-   debe estar incluida **antes de compilar**.
+6. La lista del piloto se incrusta al compilar: la billetera debe estar en
+   `NEXT_PUBLIC_DILIGENT_WALLETS` **antes del build** del sitio.
 
 ## 3. El recorrido (5 minutos)
 

@@ -5,6 +5,7 @@ import ClusterFundsV2Abi from '../abis/ClusterFundsV2.json'
 import SLEARNAbi from '../abis/SLEARN.json'
 import { erc20Abi } from '@learn-tg/rewards/lib/donate-utils'
 import { verifyTransfer } from '@learn-tg/rewards/lib/verify-transfer'
+import { getSlearnAddress } from '@learn-tg/rewards/lib/deployments'
 import {
   getCampaignConfig,
   getCampaignDonationToken,
@@ -42,7 +43,37 @@ function pendingForwardAlertCopy(slug: string, detail?: string): { title: string
   }
 }
 
-async function extractAmountsFromReceipt(deps: GdclusterDeps, txHash: string, backendWallet: string) {
+/**
+ * Direcciones de los tokens de la donación **según la red**. Leer sólo
+ * `NEXT_PUBLIC_USDT_TESTNET`/`NEXT_PUBLIC_SLEARN_TESTNET` funcionaba en el sitio
+ * de desarrollo (Sepolia, donde existen) y rompía en producción: en mainnet esas
+ * variables no están y `getUsdtAddress()` las ignora a propósito, así que las dos
+ * rutas quedaban en `''`, ninguna transferencia coincidía y una donación a un
+ * fondo de país contestaba 500 «No USDT or SLEARN transfer to backend wallet
+ * found» (medido 2026-12-04).
+ */
+export async function donationTokenAddresses(): Promise<{ usdt?: Address; slearn?: Address }> {
+  const mainnet = process.env.NEXT_PUBLIC_NETWORK === 'celo'
+  const network = mainnet ? 'celo' : 'celoSepolia'
+  const { USDT_ADDRESSES } = await import('@pasosdejesus/mpdj/blockchain/ecosystem-addresses')
+  const usdtOverride = mainnet ? undefined : process.env.NEXT_PUBLIC_USDT_TESTNET
+  let slearn = (mainnet ? undefined : process.env.NEXT_PUBLIC_SLEARN_TESTNET) as Address | undefined
+  if (!slearn) {
+    try {
+      slearn = (await getSlearnAddress()) as Address
+    } catch {
+      slearn = undefined
+    }
+  }
+  return { usdt: (usdtOverride || USDT_ADDRESSES[network]) as Address | undefined, slearn }
+}
+
+async function extractAmountsFromReceipt(
+  deps: GdclusterDeps,
+  txHash: string,
+  backendWallet: string,
+  tokens: { usdt?: Address; slearn?: Address },
+) {
   // Poll across several RPCs: forno can lag indexing freshly-mined receipts
   // while mirrors (ankr/drpc/publicnode) return them immediately.
   const { receipt } = await deps.backend.fetchTxWithReceipt(txHash as `0x${string}`)
@@ -50,8 +81,8 @@ async function extractAmountsFromReceipt(deps: GdclusterDeps, txHash: string, ba
     throw new Error('Transaction not found or failed')
   }
 
-  const usdtAddr = (process.env.NEXT_PUBLIC_USDT_TESTNET || '').toLowerCase()
-  const slearnAddr = (process.env.NEXT_PUBLIC_SLEARN_TESTNET || '').toLowerCase()
+  const usdtAddr = (tokens.usdt || '').toLowerCase()
+  const slearnAddr = (tokens.slearn || '').toLowerCase()
 
   let usdtAmount = 0n
   let slearnAmount = 0n
@@ -109,7 +140,8 @@ export async function verifyDonation(deps: GdclusterDeps, req: NextRequest) {
       return NextResponse.json({ error: 'No transaction hash provided' }, { status: 400 })
     }
 
-    const { usdtAmount, slearnAmount } = await extractAmountsFromReceipt(deps, txHash, backendWallet)
+    const tokens = await donationTokenAddresses()
+    const { usdtAmount, slearnAmount } = await extractAmountsFromReceipt(deps, txHash, backendWallet, tokens)
 
     const cfAddress = await getClusterFundsAddress()
     const wallet = deps.backend.getWalletClient()
@@ -124,10 +156,10 @@ export async function verifyDonation(deps: GdclusterDeps, req: NextRequest) {
       return deps.backend.sendTxAndWait(wallet, pub, { ...args, chain, nonce: nonce++ })
     }
 
-    const usdtAddr = (process.env.NEXT_PUBLIC_USDT_TESTNET || '') as Address
-    const slearnAddr = (process.env.NEXT_PUBLIC_SLEARN_TESTNET || '') as Address
+    const usdtAddr = tokens.usdt
+    const slearnAddr = tokens.slearn
 
-    if (usdtAmount > 0n) {
+    if (usdtAmount > 0n && usdtAddr) {
       await sendWithNonce({
         address: usdtAddr, abi: erc20Abi, functionName: 'transfer',
         args: [cfAddress, usdtAmount],
@@ -447,12 +479,13 @@ export async function verifyCampaignDonation(deps: GdclusterDeps, req: NextReque
     // minter consumió el USDT entre el transfer y el mint); al reintentar se
     // vuelve a transferir el 10% — el USDT extra solo engrosa la reserva, sin
     // doble mint.
-    const slearnAddress = (process.env.NEXT_PUBLIC_SLEARN_TESTNET || '') as Address | undefined
+    const slearnAddress = ((process.env.NEXT_PUBLIC_SLEARN_TESTNET || '') ||
+      (await getSlearnAddress().catch(() => ''))) as Address | undefined
     let reserveHash: string | undefined
     let mintHash: string | undefined
     if (split.receiveCashback && split.cashbackSlearn > 0) {
       if (!slearnAddress) {
-        return NextResponse.json({ error: 'NEXT_PUBLIC_SLEARN_TESTNET not configured (needed for the SLEARN cashback)' }, { status: 500 })
+        return NextResponse.json({ error: 'SLEARN address not configured for this network (needed for the SLEARN cashback)' }, { status: 500 })
       }
       const reserveAndMint = async () => {
         const rr = await attemptWithRetry('cashback reserve transfer', transferArgs(slearnAddress, reserveRaw))

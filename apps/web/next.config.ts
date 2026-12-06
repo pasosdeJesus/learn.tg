@@ -260,9 +260,11 @@ const nextConfig: NextConfig = {
   webpack: (config, { isServer }) => {
     // Límite de workers de compilación (https://gitlab.com/pasosdeJesus/m/-/work_items/35 gate): la máquina real tiene
     // 16G RAM (+16G swap) y corre otras apps; 15 workers webpack × heap grande
-    // la tumban (OOM). 8 workers × 2048 MB es lo seguro. Configurable vía
-    // WEBPACK_PARALLELISM (1 = completamente secuencial).
-    config.parallelism = parseInt(process.env.WEBPACK_PARALLELISM || '8', 10)
+    // la tumban (OOM). Configurable vía WEBPACK_PARALLELISM (1 = completamente
+    // secuencial); `make all` pasa un worker por CPU y aquí se recorta a 1..8
+    // (R-#258 P7: 8 workers en 1 CPU sólo producen cambios de contexto).
+    const workers = parseInt(process.env.WEBPACK_PARALLELISM || '4', 10)
+    config.parallelism = Math.max(1, Math.min(8, Number.isFinite(workers) ? workers : 4))
     config.resolve.alias = {
       ...config.resolve.alias,
       '@react-native-async-storage/async-storage': false,
@@ -289,10 +291,15 @@ const nextConfig: NextConfig = {
       '#async_hooks': false,
     }
 
-    // Caché persistente webpack: DESHABILITADO temporalmente — falla en este
-    // entorno (`Can't resolve next.config.compiled.js`) y sirve entradas stale
-    // que rompen la resolución de módulos vendored de Next (app-page/loadable).
-    // Re-evaluar con workspace pnpm o CI Linux (m https://gitlab.com/pasosdeJesus/m/-/work_items/35, antes https://github.com/pasosdeJesus/learn.tg/issues/206).
+    // Caché persistente webpack: APAGADA a propósito (R-#258 P7).
+    // 1) No sirve en el despliegue: `make all` hace `rm -rf .next` antes de
+    //    compilar, así que la caché nace vacía y sólo cuesta escribir y leer.
+    // 2) Pesa más que el resto del build: medido 2026-12-03, `.next/cache/webpack`
+    //    era 875 MB de los 919 MB de `.next` (server-production 582 MB).
+    // 3) Falla en este entorno (`Can't resolve next.config.compiled.js`) y sirve
+    //    entradas stale que rompen la resolución de módulos vendored de Next
+    //    (app-page/loadable). Re-evaluar con CI Linux (m https://gitlab.com/pasosdeJesus/m/-/work_items/35, antes https://github.com/pasosdeJesus/learn.tg/issues/206).
+    config.cache = false
 
     // Excluir módulos de servidor en cliente
     if (!isServer) {

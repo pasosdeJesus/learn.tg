@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom'
 
@@ -48,6 +48,12 @@ beforeEach(() => {
   state.session = { data: null, status: 'authenticated' }
   state.address = '0xabc'
   state.mounts = 0
+  // Compuerta del piloto (R-#258 §4.2), cerrada por omisión: `0xabc` está en la lista.
+  vi.stubEnv('NEXT_PUBLIC_DILIGENT_WALLETS', '0xabc')
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 describe('DiligentRecordsPage', () => {
@@ -62,6 +68,13 @@ describe('DiligentRecordsPage', () => {
     renderPage()
     expect(await screen.findByTestId('book')).toHaveTextContent('mount 1 0xabc')
     expect(screen.getByText(/sign the session/i)).toBeInTheDocument()
+  })
+
+  it('una billetera fuera de la lista ve el aviso y no monta el libro', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DILIGENT_WALLETS', '0x9999999999999999999999999999999999999999')
+    renderPage()
+    expect(await screen.findByText(/in pilot/i)).toBeInTheDocument()
+    expect(screen.queryByTestId('book')).toBeNull()
   })
 
   it('vuelve a montar el libro cuando la sesión aparece (no se queda con el 401)', async () => {

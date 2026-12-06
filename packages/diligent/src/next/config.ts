@@ -14,7 +14,8 @@ export interface DiligentServerDeps {
   db: () => Kysely<any>
   /** Sesión + pista de billetera; `null` → 401. */
   authenticate: (req: Request, walletHint?: string) => Promise<DiligentUser | null>
-  /** Compuerta del piloto; `true` por omisión. */
+  /** Compuerta del piloto. Si el host no la inyecta, **nadie pasa** (cerrada por
+   * omisión): una herramienta en piloto no se abre por olvido de configuración. */
   allowed?: (wallet?: string | null) => boolean
 }
 
@@ -30,7 +31,7 @@ export function diligentDeps(): DiligentServerDeps {
   }
   return {
     ...deps,
-    allowed: deps.allowed ?? (() => true),
+    allowed: deps.allowed ?? (() => false),
   }
 }
 

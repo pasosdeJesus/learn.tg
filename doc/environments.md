@@ -525,9 +525,14 @@ derribó el dev server por OOM.)
    suite E2E.** `make all`/`make prod` verifican con `build-guard` que no haya
    `next dev` activo (aborta con instrucciones). Si la suite E2E está en
    marcha, espera a que termine antes de compilar.
-2. **Presupuesto de memoria del build:** `webpack.parallelism = 8` (variable
-   `WEBPACK_PARALLELISM`) y `--max-old-space-size=2048` (Makefile y
-   `bin/prod.sh`). No subir sin medir: 8 × 2048 MB ya compite con prod.
+2. **Presupuesto de memoria del build:** `webpack.parallelism` = **8** (`WEBPACK_PARALLELISM`;
+   `next.config.ts` lo recorta a 1..8) y `--max-old-space-size=2048` (Makefile y
+   `bin/prod.sh`). No subir sin medir. R-#258 P7 probó el 2026-12-04 «un worker
+   por CPU» en esta VM de 1 CPU y **pierde 11 min** (106 min contra 95), así que
+   se quedan 8; la perilla sirve para otras máquinas. La caché persistente de
+   webpack está **apagada** a propósito (`config.cache = false`): `make all` hace
+   `rm -rf .next`, la caché nacía vacía y sólo costaba escritura — con ella `.next`
+   eran 919 MB y sin ella 44 MB.
 3. **La suite E2E agrega carga al dev site** (SIWE + claims + páginas). Correr
    en horas de bajo tráfico de prod, o desde la VM de desarrollo (ya tiene
    Chromium en `/usr/local/bin/chrome`), con `PUERTOPRU=9001 CHAIN_ID=11142220`.
@@ -541,7 +546,12 @@ derribó el dev server por OOM.)
 
    Si en cambio el dev site se sirve con **dev server** (`bin/dev`), después de arrancar hay que
    **calentar con `bin/warmup.mjs`** antes de los specs (paso que en el modo build no existe).
-5. **Parche de Next para OpenBSD** (`patches/next@16.3.5-pr100607.patch`,
+5. **Diligent Records (R-#258) va cerrado por lista.** `NEXT_PUBLIC_DILIGENT_WALLETS`
+   se incrusta al compilar y **falla
+   cerrada**: sin lista nadie ve el menú, la página dice «está en piloto» y la API
+   contesta 403. En el sitio de desarrollo la lista debe incluir la billetera de los
+   specs; en producción, sólo las del piloto. Definirla **antes** de `make all`.
+6. **Parche de Next para OpenBSD** (`patches/next@16.3.5-pr100607.patch`,
    https://github.com/pasosdeJesus/learn.tg/issues/302): lo aplica `pnpm install` (el de
    `make all`) y `make all`/`make prod` verifican con `next-patch-check` que quedó puesto;
    si falta, abortan con instrucciones (`make next-patch` lo aplica y comprueba). No es un

@@ -9,14 +9,16 @@ conviene mostrar en cinco minutos.
 
 ## 1. Antes (una sola vez)
 
-1. **Lista del piloto en el build.** `NEXT_PUBLIC_DILIGENT_WALLET` se incrusta al
+1. **Lista del piloto en el build.** `NEXT_PUBLIC_DILIGENT_WALLETS` se incrusta al
    compilar: hay que definirla **antes** de construir, con las billeteras que van a
    ver la entrada del menú y usar la API.
    ```sh
    # apps/.env (no se versiona)
-   NEXT_PUBLIC_DILIGENT_WALLET="0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C"
+   NEXT_PUBLIC_DILIGENT_WALLETS="0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C"
    ```
-   Con la lista vacía la entrada no aparece para nadie (y la API queda abierta).
+   La compuerta **falla cerrada** (decisión 2026-12-04): con la lista vacía nadie
+   entra — ni el menú, ni la página (muestra «está en piloto»), ni la API (403
+   `not-allowlisted`).
 2. **Datos de ejemplo.** El script es idempotente y crea un negocio con 22 asientos
    cuadrados, su catálogo de cuentas y el presupuesto del mes:
    ```sh
@@ -66,7 +68,7 @@ conviene mostrar en cinco minutos.
 | Estado | Qué se ve | Qué significa |
 |---|---|---|
 | Cargando | «Cargando tus proyectos…» | la primera consulta está en vuelo (sin conexión tarda más: `GET /plans` falla y manda la caché del dispositivo) |
-| Error 403 | «Diligent Records no está habilitado para esta billetera (lista del piloto)» | la billetera no está en `NEXT_PUBLIC_DILIGENT_WALLET`; la lista se incrusta **al compilar** |
+| Error 403 | «Diligent Records no está habilitado para esta billetera (lista del piloto)» | la billetera no está en `NEXT_PUBLIC_DILIGENT_WALLETS`; la lista se incrusta **al compilar** |
 | Error 401 | «Tu sesión venció. Vuelve a firmar con tu billetera» | la cookie de sesión no llegó al servidor (cierra sesión y entra de nuevo) |
 | Otro error | «No se pudieron cargar tus proyectos» + reintentar | red caída o servidor sin responder; el botón reintenta sin recargar |
 | Vacío | «Crea tu primer proyecto para empezar a llevar las cuentas del negocio» | la cuenta no tiene proyectos: es el único caso en que se ofrece crearlo |
@@ -75,7 +77,7 @@ conviene mostrar en cinco minutos.
 
 | Síntoma | Causa probable |
 |---|---|
-| No aparece la entrada del menú | `NEXT_PUBLIC_DILIGENT_WALLET` no estaba definida **al compilar**, o la billetera de la sesión no está en la lista |
+| No aparece la entrada del menú | `NEXT_PUBLIC_DILIGENT_WALLETS` no estaba definida **al compilar**, o la billetera de la sesión no está en la lista |
 | La ruta responde 403 `not-allowlisted` | misma causa: la API limita a la lista cuando está definida |
 | El resumen está en blanco | el proyecto no tiene asientos (corre el script o registra uno) |
 | “Recibo no se pudo subir” | archivo que no es foto/PDF (magic bytes), más de 5 MB o cuota de 500 MB agotada |

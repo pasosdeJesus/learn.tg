@@ -7,6 +7,7 @@ import { useOfflineStatus } from '@/lib/hooks/useOfflineStatus'
 import { usePwaInstall } from '@/lib/hooks/usePwaInstall'
 import { DiligentRecords } from '@/components/diligent/DiligentRecords'
 import { createComponentT } from '@/lib/hooks/useTranslation'
+import { showDiligentPage } from '@/lib/diligent-access'
 
 // /[lang]/diligent-records — the shell of the tool (R-#258).
 //
@@ -35,6 +36,8 @@ export default function DiligentRecordsPage({ params }: { params: Promise<{ lang
       security: 'For better security, sign the session using the Connect Wallet button',
       install: 'Install app',
       offline: 'Offline: you can keep recording entries',
+      notAvailable: 'Diligent Records is in pilot. This wallet is not on the list yet.',
+      back: 'Back to the courses',
       verse: 'The plans of the diligent lead to abundance',
       source: 'Proverbs 21:5',
     },
@@ -53,6 +56,8 @@ export default function DiligentRecordsPage({ params }: { params: Promise<{ lang
       security: 'Por más seguridad, firma la sesión con el botón Connect Wallet',
       install: 'Instalar aplicación',
       offline: 'Sin conexión: puedes seguir registrando asientos',
+      notAvailable: 'Diligent Records está en piloto. Esta billetera todavía no está en la lista.',
+      back: 'Volver a los cursos',
       verse: 'Los planes del diligente llevan a la abundancia',
       source: 'Proverbios 21:5',
     },
@@ -92,6 +97,21 @@ export default function DiligentRecordsPage({ params }: { params: Promise<{ lang
           <li>{t('step2')}</li>
         </ol>
         <p className="mt-3 text-sm text-muted-foreground">{t('where')}</p>
+      </div>
+    )
+  }
+
+  // Compuerta del piloto (R-#258 §4.2): la misma lista que el menú y las rutas, y
+  // **cerrada por omisión**. Sin la billetera en `NEXT_PUBLIC_DILIGENT_WALLETS` no se
+  // monta el libro; las rutas además contestan 403, así que la pantalla no es la que
+  // protege, sólo evita mostrar una herramienta a medio terminar.
+  if (!showDiligentPage(session?.address || wallet)) {
+    return (
+      <div className="mx-auto max-w-xl p-6 text-center">
+        <h2 className="text-xl font-semibold">{t('notAvailable')}</h2>
+        <a href={`/${lang}`} className="mt-4 inline-block text-sm underline">
+          {t('back')}
+        </a>
       </div>
     )
   }
