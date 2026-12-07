@@ -292,6 +292,15 @@ next-patch-check:
 	@node bin/check-next-codeframe.mjs
 	@echo "[next-patch] aplicado (patches/next@16.3.5-pr100607.patch)"
 
+# Prueba a fondo del parche (https://github.com/pasosdeJesus/learn.tg/issues/302 §4.3/§4.4):
+# arranca un `next dev` con una página que lanza ENOENT y compila dos veces con un error de
+# sintaxis plantado, todo en una COPIA del árbol (no toca el sitio que sirve). Tarda minutos:
+# en la máquina del operador ~2,3 min por build; en esta VM, horas.
+#   make frames-check                     # dev overlay + diagnóstico de build
+#   ./bin/check-next-frames.sh --build --dry-run
+frames-check:
+	./bin/check-next-frames.sh --dev --build
+
 # ── E2E Tests ───────────────────────────────────────────────────────────
 
 # Smoke tests (HTTP, fast, no Chrome needed)
