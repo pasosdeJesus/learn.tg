@@ -551,7 +551,8 @@ derribó el dev server por OOM.)
    cerrada**: sin lista nadie ve el menú, la página dice «está en piloto» y la API
    contesta 403. En el sitio de desarrollo la lista debe incluir la billetera de los
    specs; en producción, sólo las del piloto. Definirla **antes** de `make all`.
-6. **Parche de Next para OpenBSD** (`patches/next@16.3.5-pr100607.patch`,
+6. **Parche de Next para OpenBSD** (`patches/next@<versión>-pr100607.patch` en la raíz del
+   workspace; tras subir Next se regenera con `bin/m next:fix-codeframe-99348`,
    https://github.com/pasosdeJesus/learn.tg/issues/302): lo aplica `pnpm install` (el de
    `make all`) y `make all`/`make prod` verifican con `next-patch-check` que quedó puesto;
    si falta, abortan con instrucciones (`make next-patch` lo aplica y comprueba). No es un

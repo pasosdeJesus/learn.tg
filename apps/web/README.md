@@ -170,7 +170,9 @@ Then edit `.env` with your values. Key variables:
 
 ### Next.js patch (OpenBSD)
 
-`patches/next@16.3.5-pr100607.patch` (https://github.com/pasosdeJesus/learn.tg/issues/302)
+`patches/next@<versión>-pr100607.patch` en la raíz del workspace —hoy
+`next@16.5.1`— (https://github.com/pasosdeJesus/learn.tg/issues/302). Tras subir Next se
+regenera con `bin/m next:fix-codeframe-99348` (m ≥ 0.44)
 fixes `codeFrameColumns` so a 500 shows its real cause instead of crashing. It is
 applied **only** by `pnpm install` (declared in `patchedDependencies` of
 `pnpm-workspace.yaml`); never

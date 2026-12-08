@@ -86,7 +86,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "latest",
     "@learn-tg/mr519": "workspace:*",
-    "@next/swc-wasm-nodejs": "16.3.1",
+    "@next/swc-wasm-nodejs": "16.5.1",
     "@pasosdejesus/contract-test": "catalog:",
     "@pasosdejesus/edr": "catalog:",
     "@speajus/mermaid-to-svg": "^0.1.6",

@@ -750,7 +750,7 @@ sometimes does not paint (measured 2026-09-20: `invalid type: boolean 'false',
 expected enum CodeFrameColorMode`) and neither the route's `console.error` nor
 the error page reach the console. **The underlying cause is patched** since
 2026-09-27 (https://github.com/pasosdeJesus/learn.tg/issues/302):
-`apps/web/patches/next@16.3.5-pr100607.patch` normalizes in the WASM wrapper
+`patches/next@<versión>-pr100607.patch` (workspace root) normalizes in the WASM wrapper
 (`dist/build/swc/index.js`): it mirrors the napi defaults (`color` enum, `maxWidth`
 240, lines 2/3, `language`) and strips `undefined` fields before
 `serde_wasm_bindgen` (the equivalent of

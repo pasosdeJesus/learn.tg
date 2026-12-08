@@ -7,15 +7,17 @@
 #   Error: EMFILE: too many open files, open '.../.next/export-marker.json'
 #
 # Este envoltorio intenta subir el límite blando hasta el duro del login class.
-# Si el duro es menor de 4096, el operador debe subirlo en /etc/login.conf
+# Si el duro es menor de 8192, el operador debe subirlo en /etc/login.conf
 # (`openfiles-cur`/`openfiles-max`), ejecutar `doas cap_mkdb /etc/login.conf` y
-# volver a entrar.
+# volver a entrar. Next 16.5.1 abre más descriptores que 16.3.5 en «Collecting
+# build traces»: con el duro en 1024 el build muere con EMFILE (medido aquí el
+# 2026-12-08 en apps/web/bin/build:1024).
 #
 set -e
 
 current=$(ulimit -n 2>/dev/null || echo 0)
-if [ "$current" != "unlimited" ] && [ "$current" -lt 4096 ] 2>/dev/null; then
-  for n in 8192 4096 2048 1024; do
+if [ "$current" != "unlimited" ] && [ "$current" -lt 8192 ] 2>/dev/null; then
+  for n in 16384 8192 4096 2048 1024; do
     if ulimit -n "$n" 2>/dev/null; then
       break
     fi

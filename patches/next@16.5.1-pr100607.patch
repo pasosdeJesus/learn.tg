@@ -1,10 +1,11 @@
 diff --git a/dist/build/swc/index.js b/dist/build/swc/index.js
+index fe7abea0760ce5f69d7fc7cedb0ae2b6782e36d1..6fa4c243d71da8d6f86c02477985bbd31b3bd03d 100644
 --- a/dist/build/swc/index.js
 +++ b/dist/build/swc/index.js
-@@ -998,6 +998,39 @@
-         }
-         return newObj;
+@@ -1003,6 +1003,39 @@ async function loadWasm(importPath = '') {
      }
+     // Note wasm binary does not support async intefaces yet, all async
+     // interface coereces to sync interfaces.
 +    function getCodeFrameOptions(options = {}) {
 +        let color;
 +        switch(options.color){
@@ -38,10 +39,10 @@ diff --git a/dist/build/swc/index.js b/dist/build/swc/index.js
 +            language: options.language === 'css' ? 'css' : 'javaScript'
 +        };
 +    }
-     // Note wasm binary does not support async intefaces yet, all async
-     // interface coereces to sync interfaces.
      let wasmBindings = {
-@@ -1111,7 +1144,7 @@
+         css: {
+             lightning: {
+@@ -1078,7 +1111,7 @@ async function loadWasm(importPath = '') {
              return rawBindings.expandNextJsTemplate(content, templatePath, nextPackageDirPath, replacements, injections, imports);
          },
          codeFrameColumns (source, location, options) {
@@ -49,14 +50,15 @@ diff --git a/dist/build/swc/index.js b/dist/build/swc/index.js
 +            return (rawBindings.codeFrameColumns(Buffer.from(source), removeUndefined(location), removeUndefined(getCodeFrameOptions(options))) ?? undefined);
          },
          lockfileTryAcquire (_filePath, _content) {
-             throw Object.defineProperty(new Error('`lockfileTryAcquire` is not supported by the wasm bindings.'), "__NEXT_ERROR_CODE", {
+             throw new Error('`lockfileTryAcquire` is not supported by the wasm bindings.');
 diff --git a/dist/esm/build/swc/index.js b/dist/esm/build/swc/index.js
+index 2d68747a83bba66fbbf7e902aefd81cf065f88a0..b6141fdb722a403e5968b4e47a8887a807c138f1 100644
 --- a/dist/esm/build/swc/index.js
 +++ b/dist/esm/build/swc/index.js
-@@ -879,6 +879,39 @@
-         }
-         return newObj;
+@@ -888,6 +888,39 @@ async function loadWasm(importPath = '') {
      }
+     // Note wasm binary does not support async intefaces yet, all async
+     // interface coereces to sync interfaces.
 +    function getCodeFrameOptions(options = {}) {
 +        let color;
 +        switch(options.color){
@@ -90,10 +92,10 @@ diff --git a/dist/esm/build/swc/index.js b/dist/esm/build/swc/index.js
 +            language: options.language === 'css' ? 'css' : 'javaScript'
 +        };
 +    }
-     // Note wasm binary does not support async intefaces yet, all async
-     // interface coereces to sync interfaces.
      let wasmBindings = {
-@@ -992,7 +1025,7 @@
+         css: {
+             lightning: {
+@@ -963,7 +996,7 @@ async function loadWasm(importPath = '') {
              return rawBindings.expandNextJsTemplate(content, templatePath, nextPackageDirPath, replacements, injections, imports);
          },
          codeFrameColumns (source, location, options) {
@@ -101,4 +103,4 @@ diff --git a/dist/esm/build/swc/index.js b/dist/esm/build/swc/index.js
 +            return (rawBindings.codeFrameColumns(Buffer.from(source), removeUndefined(location), removeUndefined(getCodeFrameOptions(options))) ?? undefined);
          },
          lockfileTryAcquire (_filePath, _content) {
-             throw Object.defineProperty(new Error('`lockfileTryAcquire` is not supported by the wasm bindings.'), "__NEXT_ERROR_CODE", {
+             throw new Error('`lockfileTryAcquire` is not supported by the wasm bindings.');

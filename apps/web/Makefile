@@ -265,12 +265,12 @@ swc-wasm:
 # https://github.com/vercel/next.js/pull/100607): rellena los defaults de napi y
 # quita los `undefined` antes de serde_wasm_bindgen.
 #
-# Se aplica SOLO: `pnpm install` lo toma de `patchedDependencies`
-# en `pnpm-workspace.yaml`
-# (`patches/next@16.3.5-pr100607.patch`, con su hash en pnpm-lock.yaml). Este target sirve
-# para aplicarlo a mano y comprobar que quedó; para REGENERAR el parche ver
-# https://github.com/pasosdeJesus/learn.tg/issues/302 (no editar node_modules a mano:
-# pnpm usa enlaces duros y el store queda sucio, ERR_PNPM_PATCH_FAILED).
+# Se aplica SOLO: `pnpm install` lo toma de `patchedDependencies` en `pnpm-workspace.yaml`
+# (`patches/next@<versión>-pr100607.patch` en la raíz del workspace, con su hash en
+# pnpm-lock.yaml). Este target sirve para comprobar que quedó. Para REGENERARLO tras subir Next:
+#   bin/m next:fix-codeframe-99348        # (m >= 0.44) crea el parche de la versión instalada
+# Ver https://github.com/pasosdeJesus/learn.tg/issues/302 y, en `m`, `doc/next16-openbsd.md`
+# (no editar node_modules a mano: pnpm usa enlaces duros y el store queda sucio).
 .PHONY: next-patch next-patch-check
 next-patch:
 	pnpm install --frozen-lockfile
@@ -290,7 +290,8 @@ next-patch-check:
 	@# renderizan con el binding WASM (R-#302, vercel/next.js#99348): si el binding
 	@# rechaza las opciones, el error real de `next dev`/`next build` se pierde.
 	@node bin/check-next-codeframe.mjs
-	@echo "[next-patch] aplicado (patches/next@16.3.5-pr100607.patch)"
+	@echo "[next-patch] aplicado ($$(grep -o 'next@[0-9.]*-pr100607.patch' pnpm-workspace.yaml 2>/dev/null || grep -o 'next@[0-9.]*-pr100607.patch' ../../pnpm-workspace.yaml | head -1))"
+
 
 # Prueba a fondo del parche (https://github.com/pasosdeJesus/learn.tg/issues/302 §4.3/§4.4):
 # arranca un `next dev` con una página que lanza ENOENT y compila dos veces con un error de
