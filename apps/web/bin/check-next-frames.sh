@@ -224,7 +224,7 @@ EOF
   ( cd "$CP" || exit 1
     ulimit -d 7340032 2>/dev/null
     set -a; . ../.env 2>/dev/null; set +a
-    NEXT_TELEMETRY_DISABLED=1 exec node_modules/next/dist/bin/next dev --webpack -p "$PORT"
+    NEXT_TELEMETRY_DISABLED=1 exec node_modules/next/dist/bin/next dev --webpack -H 127.0.0.1 -p "$PORT"
   ) >"$log" 2>&1 &
   devpid=$!
   trap 'kill $devpid 2>/dev/null; rm -rf "$CP/app/[lang]/codeframe-probe"' EXIT INT TERM
@@ -236,6 +236,7 @@ EOF
   done
   if grep -qE "Ready in" "$log"; then
     ok "el dev server arranca"
+    info "bind: $(grep -aoE 'Local: +http[^ ]+' "$log" | head -1)"
   else
     bad "el dev server no llegó a Ready en ${TIMEOUT}s"
     tail -20 "$log" | sed 's/^/       /'
@@ -246,7 +247,7 @@ EOF
   # comprobación se hace sobre el log y el status HTTP se informa, no se exige
   # (un `fetch` que expira no distingue «compila lento» de «falla»).
   out="$WORK/dev-check.txt"
-  ( node -e "const u='http://localhost:$PORT/en/codeframe-probe';fetch(u,{signal:AbortSignal.timeout(600000)}).then(async r=>{const t=await r.text();console.log(r.status, t.includes('ENOENT'))}).catch(e=>console.log('ERR', String(e && e.name || e)))" >"$out" 2>&1 ) &
+  ( node -e "const u='http://127.0.0.1:$PORT/en/codeframe-probe';fetch(u,{signal:AbortSignal.timeout(600000)}).then(async r=>{const t=await r.text();console.log(r.status, t.includes('ENOENT'))}).catch(e=>console.log('ERR', String(e && (e.cause && e.cause.code) || e.name || e)))" >"$out" 2>&1 ) &
   waited=0
   while [ "$waited" -lt "$TIMEOUT" ]; do
     grep -qE "ENOENT" "$log" 2>/dev/null && break
@@ -317,6 +318,8 @@ make_copy || { echo "[FAIL] no se pudo preparar la copia" >&2; exit 1; }
       echo "-- dev server: bloque del ENOENT (últimas 40 líneas alrededor)"
       awk '/ENOENT/{c=14} c&&c--' "$WORK/dev.log" 2>/dev/null | head -40
       echo "-- dev server: total de errores del binding: $(grep -cE "$BINDING_RE" "$WORK/dev.log" 2>/dev/null || echo 0)"
+      echo "-- dev server: primeras líneas (bind y puerto)"
+      head -8 "$WORK/dev.log" 2>/dev/null
       echo "-- dev server: últimas líneas"
       tail -5 "$WORK/dev.log" 2>/dev/null
     fi
