@@ -105,10 +105,24 @@ if ! port_free; then
   exit 1
 fi
 
-# 3. Arranque
+# 3. Arranque en su **propia sesión** (`detached`), como un servicio: así un Ctrl-C
+#    o el cierre de la sesión SSH no tumban el sitio, y `PROD_FOLLOW=1` puede terminar
+#    en un `tail -f` sin riesgo. Se detiene con `make prod-stop`.
 echo "======****===== Inicio $(date)" > "$LOG"
-./bin/start >> "$LOG" 2>&1 &
-NEW=$!
+NEW=$(node - "$LOG" <<'JS'
+const { spawn } = require('node:child_process')
+const fs = require('node:fs')
+const log = process.argv[2]
+const out = fs.openSync(log, 'a')
+const child = spawn('./bin/start', [], { detached: true, stdio: ['ignore', out, out] })
+child.unref()
+process.stdout.write(String(child.pid))
+JS
+)
+if [ -z "$NEW" ]; then
+  echo "[prod-restart] no se pudo arrancar ./bin/start"
+  exit 1
+fi
 echo "$NEW" > "$PIDFILE"
 echo "[prod-restart] arrancado el pid $NEW en el puerto $PORT; espero a que escuche"
 
@@ -178,6 +192,12 @@ JS
 
 status=$?
 if [ "$status" -eq 0 ]; then
+  echo "[prod-restart] log: $PWD/$LOG"
+  echo "[prod-restart] para seguirlo en vivo: tail -f $LOG   (o PROD_FOLLOW=1 make prod)"
+  if [ -n "${PROD_FOLLOW:-}" ]; then
+    echo "[prod-restart] siguiendo $LOG; Ctrl-C cierra sólo esta vista, el sitio sigue"
+    exec tail -f "$LOG"
+  fi
   exit 0
 fi
 

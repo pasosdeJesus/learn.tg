@@ -555,6 +555,12 @@ derribó el dev server por OOM.)
    usa `exec` para que el pid que `make prod` registra **sea** el servidor y no un shell que lo
    envuelve. Para parar el sitio: `make prod-stop` (sólo ese puerto).
 
+   El servidor queda en **su propia sesión** (arrancado con `detached`, como un servicio): un
+   Ctrl-C o el cierre de la sesión SSH no lo tumban, y el pid está en `apps/web/tmp/prod.pid`.
+   Para ver lo que pasa: `tail -f apps/web/prod.log` en otra terminal, o `PROD_FOLLOW=1 make prod`
+   para que el propio target termine siguiendo el log (ahí Ctrl-C cierra sólo la vista y el sitio
+   sigue).
+
    Si en cambio el dev site se sirve con **dev server** (`bin/dev`), después de arrancar hay que
    **calentar con `bin/warmup.mjs`** antes de los specs (paso que en el modo build no existe).
 5. **Diligent Records (R-#258) va cerrado por lista.** `NEXT_PUBLIC_DILIGENT_WALLETS`

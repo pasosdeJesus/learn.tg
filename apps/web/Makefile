@@ -247,7 +247,9 @@ dev:
 # anterior de **este** puerto y VERIFICA que el nuevo quede escuchando: antes el
 # `&` hacía que `make prod` terminara bien aunque el servidor muriera al instante, y
 # el 2026-12-08 eso escondió un `EADDRINUSE` (el sitio siguió sirviendo la
-# compilación vieja). `make prod-stop` detiene sólo el servidor de este puerto.
+# compilación vieja). El servidor queda en su propia sesión (un Ctrl-C no lo tumba) y
+# el log va a prod.log: `tail -f prod.log`, o `PROD_FOLLOW=1 make prod` para que el
+# target termine siguiéndolo. `make prod-stop` detiene sólo ese puerto.
 prod: build-guard engines-assets pwa-clean
 	(cd ../.. && pnpm i)
 	$(MAKE) engines-dist diagrams credential-icons next-patch-check swc-wasm
