@@ -30,8 +30,9 @@ using regex `/^(.*___.*)\s+\(([^)]+)\)\s*$/s`. Key behaviors:
   from all available).
 - The answer in `(...)` is captured — `[^)]+` allows parentheses in the
   question body (e.g. formulas) without interference.
-- Answers are stored in `billetera_usuario.answer_fib` as pipe-separated
-  values (` | `) and validated against user submissions.
+- Answers are stored in `billetera_usuario.answer_fib` as a JSON map keyed by
+  `courseId:guideId`, paired with the clue of each word, and validated against
+  user submissions (https://github.com/pasosdeJesus/learn.tg/issues/311).
 - Guide order is controlled by `nombrecorto` in `cor1440_gen_actividadpf`
   (text sort). The `sufijoRuta` column must match the filename.
 
@@ -239,7 +240,7 @@ The platform features two distinct reward mechanisms, demonstrating our principl
     4. If checks pass, the contract calculates and transfers USDT and SLEARN rewards to the student's wallet.
     5. When 100% of guides in a course are completed, `mintCourseCredential()` issues an SBT via `PasosDeJesusCredentials.sol`.
 
-> The full pipeline (validation, grading against `answer_fib`, vault call, delta
+> The full pipeline (validation, grading against the guide answers, vault call, delta
 > detection, credential minting, GD routing and referral attribution) is documented
 > in [`apps/web/app/api/doc/crossword-reward-flow.md`](apps/web/app/api/doc/crossword-reward-flow.md).
 
@@ -564,7 +565,7 @@ The PostgreSQL database is shared between the Rails backend and Next.js backend.
 - `usuario_id`: Foreign key to `usuario`
 - `linked_at` / `linked_by`: when and from which wallet the link was made (the oldest is the
   account's public address; there is no principal wallet)
-- `answer_fib`: Stores correct crossword answers (pipe-separated ` | `) recorded when the guide is served (`/api/guide`)
+- `answer_fib`: Correct crossword answers of each served puzzle, as a JSON map `{"<courseId>:<guideId>": [{"clue","answer"}]}` (last 12 guides; the pre-R-#311 pipe-separated value is kept under the `*` key and never graded)
 
 ##### `billetera_invitada` (pending invitations)
 - Owned by the same `wallet` engine: an address invited to join an account
@@ -622,7 +623,7 @@ Single source of truth for all value movements — both on-chain (USDT, SLEARN, 
 ### Data Flow Notes
 1. User wallet connection creates/updates `billetera_usuario`; the credential is the NextAuth session cookie — there is no token column (R-#233 Phase 2)
 2. Course and guide data is served by the Next.js app (`/api/course-catalog`, `/api/guide`), which queries the above tables
-3. Crossword answers are validated against `billetera_usuario.answer_fib`
+3. Crossword answers are validated against the course+guide entry of `billetera_usuario.answer_fib`, or the guide markdown when there is none (409 `crossword_stale` otherwise)
 4. Progress is tracked in `guide_usuario`
 5. Blockchain rewards update `guide_usuario.amountpaid`
 6. User events (guide views, game completions, etc.) are recorded in `userevent` via the metrics tracking system

@@ -437,6 +437,19 @@ export default function Page({
         }
       }
     } catch (error: any) {
+      // R-#311: el servidor no tiene las respuestas de **este** crucigrama (se sirvió
+      // otro después, desde otra pestaña o desde otra guía). No se gastó el intento:
+      // se descarta el tablero guardado y se ofrece recargarlo, en vez de dejar las
+      // respuestas correctas marcadas como incorrectas.
+      if (error?.response?.status === 409) {
+        if (course && guideNumber > 0 && address) {
+          localStorage.removeItem(`crossword-state-${address}`)
+        }
+        setGrid([])
+        setPlacements([])
+        setPuzzleError(error.response.data?.error || uiMsg[locale].puzzleStale)
+        return
+      }
       // Only a device that is really offline (or a request that never reached the
       // server) is kept for later: a slow server must end in a visible error with
       // a retry, never in "you are offline" (F-#295 §3.2).
@@ -498,6 +511,8 @@ export default function Page({
       offlinePending: 'respuesta(s) guardada(s) sin conexión, pendiente(s) de enviar.',
       offlineNoPuzzle: 'Sin conexión no hay un crucigrama guardado para esta guía. Ábrelo una vez con conexión (o descarga el curso) y vuelve a intentarlo.',
       puzzleUnavailable: 'No se pudo cargar el crucigrama de esta guía. {{0}}',
+      puzzleStale:
+        'El crucigrama en pantalla ya no es el último de tu cuenta. Vuelve a cargarlo y resuelve el nuevo: no se gastó ningún intento.',
       puzzleRetry: 'Reintentar',
     },
     en: {
@@ -518,6 +533,8 @@ export default function Page({
       offlinePending: 'answer(s) saved offline, waiting to be sent.',
       offlineNoPuzzle: 'You are offline and there is no saved crossword for this guide. Open it once with a connection (or download the course) and try again.',
       puzzleUnavailable: 'The crossword for this guide could not be loaded. {{0}}',
+      puzzleStale:
+        'The puzzle on screen is no longer the latest one in your account. Reload it and solve the new one: no attempt was used up.',
       puzzleRetry: 'Try again',
     },
   }

@@ -160,6 +160,11 @@ function buildRequest(body: Record<string, unknown> = {}): NextRequest {
   })
 }
 
+/** Hueco de respuestas de la guía 1 del curso 10 (R-#311), emparejado por la pista. */
+const ANSWER_FIB_GUIDE_1 = JSON.stringify({
+  '10:1': [{ clue: 'greeting', answer: 'HELLO' }],
+})
+
 function buildDeps(overrides: {
   db?: any
   vault?: any
@@ -168,6 +173,8 @@ function buildDeps(overrides: {
   routingTimeoutMs?: number
   routeReward?: any
   routeToClusterFunds?: any
+  /** Contenido de `billetera_usuario.answer_fib` (null = billetera sin respuestas). */
+  answerFib?: string | null
 } = {}) {
   const fake = overrides.db ?? createFakeDb()
   const vault = overrides.vault ?? createFakeVault()
@@ -181,7 +188,11 @@ function buildDeps(overrides: {
     db: () => fake.db,
     authenticateUser: vi.fn(async () => ({
       usuario: { id: 7, profilescore: 100 },
-      billetera: { usuario_id: 7, answer_fib: 'HELLO' },
+      billetera: {
+        usuario_id: 7,
+        answer_fib:
+          overrides.answerFib === undefined ? ANSWER_FIB_GUIDE_1 : overrides.answerFib,
+      },
     })),
     recordEvent: vi.fn(async () => {}),
     updateUserAndCoursePoints: vi.fn(async () => 1),
@@ -473,5 +484,103 @@ describe('checkCrosswordPost — scholarship section (engine)', () => {
     expect(hangingRouting).toHaveBeenCalledTimes(1)
     // The unpaid routing is left for the operator to retry.
     expect(JSON.stringify(state.rawQueries)).toContain('admin_solves')
+  })
+})
+
+// Hueco de respuestas por guía (https://github.com/pasosdeJesus/learn.tg/issues/311).
+//
+// Un solo hueco por billetera hacía que el envío de una guía se calificara contra las
+// respuestas de la última abierta: el estudiante recibía «Wrong answer» con sus
+// respuestas correctas y no podía cobrar la beca.
+describe('checkCrosswordPost — hueco de respuestas por guía (R-#311)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  it('califica con las respuestas guardadas para esa guía', async () => {
+    const { deps } = buildDeps({ answerFib: ANSWER_FIB_GUIDE_1 })
+
+    const res = await checkCrosswordPost(deps, buildRequest())
+    const json = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(json.mistakesInCW).toEqual([])
+    expect(json.points).toBe(1)
+  })
+
+  it('responde 409 crossword_stale cuando el hueco es de otra guía', async () => {
+    const { deps, state, submitScholarship } = buildDeps({
+      answerFib: JSON.stringify({ '10:2': [{ clue: 'greeting', answer: 'HELLO' }] }),
+    })
+
+    const res = await checkCrosswordPost(deps, buildRequest())
+    const json = await res.json()
+
+    expect(res.status).toBe(409)
+    expect(json.code).toBe('crossword_stale')
+    expect(json.error).toMatch(/open the guide again/i)
+    // No se gasta el intento ni se llama al contrato.
+    expect(json.mistakesInCW).toBeUndefined()
+    expect(state.guideCredits).toBe(0)
+    expect(state.transactions).toEqual([])
+    expect(submitScholarship).not.toHaveBeenCalled()
+    expect(deps.updateUserAndCoursePoints).not.toHaveBeenCalled()
+    expect(deps.recordEvent).not.toHaveBeenCalled()
+  })
+
+  it('responde 409 cuando el hueco conserva el valor viejo sin guía', async () => {
+    const { deps } = buildDeps({ answerFib: 'HELLO' })
+
+    const res = await checkCrosswordPost(deps, buildRequest())
+    const json = await res.json()
+
+    expect(res.status).toBe(409)
+    expect(json.code).toBe('crossword_stale')
+  })
+
+  // Anti-trampa: con las respuestas del hueco hay que enviar **todas** las pistas de
+  // ese crucigrama, no sólo una que se pueda resolver.
+  it('responde 422 si el envío no cubre todas las pistas del hueco', async () => {
+    const { deps } = buildDeps({
+      answerFib: JSON.stringify({
+        '10:1': [
+          { clue: 'greeting', answer: 'HELLO' },
+          { clue: 'farewell ___', answer: 'BYE' },
+        ],
+      }),
+    })
+
+    const res = await checkCrosswordPost(deps, buildRequest())
+    const json = await res.json()
+
+    expect(res.status).toBe(422)
+    expect(json.error).toMatch(/could not be verified/i)
+  })
+
+  it('responde 409 cuando el hueco es de la misma guía pero de otro crucigrama', async () => {
+    // Otra muestra de 5 preguntas (o una guía actualizada): la pista enviada ya no
+    // está entre las respuestas guardadas.
+    const { deps } = buildDeps({
+      answerFib: JSON.stringify({ '10:1': [{ clue: 'another clue ___', answer: 'HELLO' }] }),
+    })
+
+    const res = await checkCrosswordPost(deps, buildRequest())
+    const json = await res.json()
+
+    expect(res.status).toBe(409)
+    expect(json.code).toBe('crossword_stale')
+  })
+
+  it('responde 409 en español con el código cuando falta el hueco', async () => {
+    const { deps } = buildDeps({ answerFib: null })
+
+    const res = await checkCrosswordPost(deps, buildRequest({ lang: 'es' }))
+    const json = await res.json()
+
+    expect(res.status).toBe(409)
+    expect(json.code).toBe('crossword_stale')
+    expect(json.error).toMatch(/Abre de nuevo la guía/)
   })
 })

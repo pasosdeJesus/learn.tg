@@ -56,13 +56,24 @@ async function unpaidGuides(page, wallet) {
  */
 async function submitGuide(page, base, wallet, guideNumber) {
   const url = `${base}/${LANG}/${PREFIX}/guide${guideNumber}/test`
+  // R-#311: la página **restaura** del dispositivo el crucigrama que ya tiene (una sola
+  // clave por billetera) y entonces no lo pide otra vez; sin ese `GET` el servidor no
+  // guarda las respuestas de esta guía y el envío no se puede validar. Se purga para
+  // que el tablero que se resuelve sea el que el servidor acaba de servir.
+  await page
+    .evaluate(() => {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('crossword-state')) localStorage.removeItem(key)
+      }
+    })
+    .catch(() => {})
   const { puzzleData, failure } = await openCrosswordOnline(page, url, { timeout: 45000 })
   if (!puzzleData?.placements?.length) {
     return { status: 0, body: null, error: `sin crucigrama: ${JSON.stringify(failure ?? null).slice(0, 160)}` }
   }
   const pairs = answersFromGuideFile(LANG, PREFIX, `guide${guideNumber}`)
   const solved = solveCrossword(puzzleData.grid, puzzleData.placements, pairs)
-  return apiOn(page, '/api/check-crossword', {
+  const res = await apiOn(page, '/api/check-crossword', {
     method: 'POST',
     body: JSON.stringify({
       courseId: COURSE_ID,
@@ -73,6 +84,22 @@ async function submitGuide(page, base, wallet, guideNumber) {
       placements: puzzleData.placements,
     }),
   })
+  // Una entrega resuelta con el Markdown local no puede salir mal por las respuestas:
+  // si el servidor la rechaza (409 `crossword_stale`) o marca palabras como
+  // incorrectas, el problema es del servidor y el mensaje debe decirlo, no dejar que la
+  // spec lo reporte como «la primera entrega no sirve» (costó una hora de sondas el
+  // 2026-12-08, https://github.com/pasosdeJesus/learn.tg/issues/311).
+  const mistakes = Array.isArray(res.body?.mistakesInCW) ? res.body.mistakesInCW : []
+  if (res.status === 409 || mistakes.length > 0) {
+    return {
+      ...res,
+      rejectedCorrectAnswer: true,
+      error:
+        `el servidor no validó una entrega correcta de la guía ${guideNumber} ` +
+        `(${res.status} ${res.body?.code ?? ''}): ${JSON.stringify(res.body ?? null).slice(0, 200)}`,
+    }
+  }
+  return res
 }
 
 /**
@@ -287,7 +314,7 @@ async function main() {
   } else {
     fail(
       `la primera entrega no sirve para la prueba: ` +
-        `${first.status} ${JSON.stringify(first.body ?? first.error).slice(0, 200)}`,
+        (first.error ?? `${first.status} ${JSON.stringify(first.body ?? null).slice(0, 200)}`),
     )
     await browser.close()
     summary(t0)
@@ -308,7 +335,7 @@ async function main() {
   } else {
     fail(
       `el enfriamiento por cuenta no se aplicó a la segunda billetera: ` +
-        `${cooled.status} ${JSON.stringify(cooled.body).slice(0, 240)}`,
+        (cooled.error ?? `${cooled.status} ${JSON.stringify(cooled.body ?? null).slice(0, 240)}`),
     )
   }
 
@@ -337,7 +364,7 @@ async function main() {
     } else {
       fail(
         `la misma guía desde otra billetera no fue rechazada: ` +
-          `${again.status} ${JSON.stringify(again.body).slice(0, 240)}`,
+          (again.error ?? `${again.status} ${JSON.stringify(again.body ?? null).slice(0, 240)}`),
       )
     }
   } else {

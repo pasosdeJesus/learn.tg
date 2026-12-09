@@ -125,6 +125,38 @@ describe('answersForPlacements', () => {
     expect(answersForPlacements(answers, placements)).toBeNull()
   })
 
+  it('ignores the inline Markdown that the served puzzle renders away', () => {
+    // Antes el texto crudo del Markdown no coincidía con la pista servida y el
+    // envío se calificaba contra las respuestas guardadas de otra guía (R-#311).
+    const md = [
+      '1. The budget is written **before** choosing the ___ . (director)',
+      '2. Read [`guide4`](https://example.org/guide4) and answer ___ (fiftyfive)',
+      '3. It depends on the *cohorts* of the ___ . (year)',
+    ].join('\n')
+    const derived = parseFillInTheBlank(md)
+
+    expect(
+      answersForPlacements(derived, [
+        { clue: 'The budget is written before choosing the ___ .' },
+        { clue: 'Read guide4 and answer ___' },
+        { clue: 'It depends on the cohorts of the ___ .' },
+      ]),
+    ).toEqual(['director', 'fiftyfive', 'year'])
+  })
+
+  it('matches the real emphasized clue of guide 4', () => {
+    const file = path.join(process.cwd(), '..', '..', 'resources', 'en', 'gdcluster', 'guide4.md')
+    const derived = parseFillInTheBlank(readFileSync(file, 'utf8'))
+    const emphasized = derived.find((item) => item.clue.includes('**'))
+    expect(emphasized).toBeTruthy()
+
+    expect(
+      answersForPlacements(derived, [
+        { clue: String(emphasized?.clue).replace(/\*\*/g, '') },
+      ]),
+    ).toEqual([emphasized?.answer])
+  })
+
   it('returns null when there is nothing to match against', () => {
     expect(answersForPlacements([], [{ clue: 'x ___' }])).toBeNull()
     expect(answersForPlacements(answers, [])).toBeNull()

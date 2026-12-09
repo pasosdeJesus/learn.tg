@@ -717,6 +717,16 @@ When there is neither a response nor a stored puzzle, the error carries the stat
 and `code` from the server, or the page text, the cell count and the stored entries,
 so the next failure is not a guess.
 
+**Purging the stored puzzle before submitting (R-#311).** That restore is also why
+a spec that probes several guides and then submits one can be graded against
+another guide: the server keeps the answers it served last, and the restored board
+never triggers a new `GET`. `submitGuide` in `scholarship-account-rules.spec.mjs`
+removes every `crossword-state-*` key before opening the guide, so the board it
+solves is the one the server just served, and it reports a rejected correct answer
+(`409 crossword_stale`, or `mistakesInCW` on a solution built from the local
+markdown) as a **server** failure with the body, never as "the first submission does
+not serve the test".
+
 **A guide whose two scholarships are already paid cannot be submitted.** The submit
 button is disabled by design; the helper counts it as done (`[nota] <guide>: la beca
 ya estaba pagada`) instead of as a failure. It does not affect readiness: the guide

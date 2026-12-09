@@ -34,6 +34,7 @@ import { callWriteFun } from '../lib/crypto.js'
 import { IS_PRODUCTION } from '../lib/config.js'
 import { mintCourseCredential } from '../lib/credentials.js'
 import { canMintPublicly, coursePrivacyFlags } from '../lib/course-privacy.js'
+import { answersFromSlot } from '../lib/answer-slot.js'
 import { answersForPlacements, guideAnswersFromDisk } from '../lib/guide-answers.js'
 import { normalizeAnswer } from '../lib/normalize-answer.js'
 import { cooldownLeftText, paidToOtherWallet, recordedScholarshipTokens, recordMissingScholarshipRows } from '../lib/scholarship-records.js'
@@ -153,6 +154,8 @@ export async function checkCrosswordPost(deps: RewardsDeps, req: NextRequest) {
         invalidGrid: 'Estructura de cuadrícula inválida',
         invalidPlacements: 'Estructura de colocaciones inválida',
         invalidPuzzle: 'No se pudieron verificar las respuestas de este crucigrama. Abre de nuevo la guía para recargarlo.',
+        crosswordStale:
+          'Este crucigrama no es el último que se abrió en tu cuenta (por ejemplo, lo abriste en otra pestaña o en otra guía). Abre de nuevo la guía para recargarlo y vuelve a enviar: no se gastó ningún intento.',
       },
       en: {
         atLeast50:
@@ -183,6 +186,8 @@ export async function checkCrosswordPost(deps: RewardsDeps, req: NextRequest) {
         invalidGrid: 'Invalid grid structure',
         invalidPlacements: 'Invalid placements structure',
         invalidPuzzle: 'The answers of this puzzle could not be verified. Open the guide again to reload it.',
+        crosswordStale:
+          'This is not the crossword most recently opened in your account (you may have opened it in another tab or another guide). Open the guide again to reload it and submit again: the attempt was not used up.',
       },
     }
 
@@ -213,36 +218,47 @@ export async function checkCrosswordPost(deps: RewardsDeps, req: NextRequest) {
 
     // Respuestas esperadas.
     //
-    // El camino online usa `billetera_usuario.answer_fib`, que `GET /api/crossword`
-    // sobrescribe con cada crucigrama que sirve. Offline —o cuando se resuelve un
-    // crucigrama descargado que nunca se abrió en línea— esa columna puede ser la
-    // de otro crucigrama, así que las respuestas se derivan del Markdown de la guía
-    // y se emparejan por la pista, no por el orden
-    // (https://github.com/pasosdeJesus/learn.tg/issues/256 §3.4).
-    let words = billeteraUsuario.answer_fib
-      ? billeteraUsuario.answer_fib.split(' | ')
-      : []
-
+    // Primero se derivan del Markdown de la guía, que es la fuente de verdad y sirve
+    // también sin conexión o para un crucigrama descargado que nunca se abrió en
+    // línea (https://github.com/pasosdeJesus/learn.tg/issues/256 §3.4). Cuando la
+    // guía no se puede leer, o la pista enviada no está en ella, se usan las
+    // respuestas que `GET /api/crossword` guardó **para este mismo par curso+guía**
+    // (https://github.com/pasosdeJesus/learn.tg/issues/311). En los dos casos se
+    // emparejan por la pista, no por el orden.
     const guideAnswers = await guideAnswersFromDisk(db, courseId, guideId)
+
+    const slotAnswers = answersFromSlot(billeteraUsuario.answer_fib, courseId, guideId) ?? []
+    const submittedClues = placements.map((placement: any) =>
+      String(placement?.clue ?? '').replace(/\s+/g, ' ').trim(),
+    )
 
     // El crucigrama servido usa `min(preguntas, 5)` preguntas distintas (ver
     // `GET /api/crossword`). Comprobarlo evita que un cliente envíe una sola
     // palabra —o la misma pista repetida— y cobre la recompensa sin resolver.
-    if (guideAnswers.length > 0) {
-      const expected = Math.min(guideAnswers.length, 5)
-      const clues = placements.map((placement: any) => String(placement?.clue ?? '').replace(/\s+/g, ' ').trim())
-      if (placements.length !== expected || new Set(clues).size !== placements.length) {
+    const expectedWords =
+      guideAnswers.length > 0 ? Math.min(guideAnswers.length, 5) : slotAnswers.length
+    if (expectedWords > 0) {
+      if (
+        placements.length !== expectedWords ||
+        new Set(submittedClues).size !== placements.length
+      ) {
         return NextResponse.json({ error: msg[locale].invalidPuzzle }, { status: 422 })
       }
     }
+    const words =
+      answersForPlacements(guideAnswers, placements) ??
+      answersForPlacements(slotAnswers, placements)
 
-    const derived = answersForPlacements(guideAnswers, placements)
-    if (derived) {
-      words = derived
-    } else if (words.length !== placements.length) {
-      // Sin respuestas confiables no se califica: marcar como incorrecta una
-      // respuesta correcta sería peor que pedir que se recargue el crucigrama.
-      return NextResponse.json({ error: msg[locale].invalidPuzzle }, { status: 422 })
+    // Sin respuestas de **esta** guía no se califica y no se gasta el intento. Antes
+    // se comparaba contra el único hueco de la billetera: si era de otra guía, todas
+    // las palabras salían mal y el mensaje culpaba al estudiante («Wrong answer»),
+    // que no podía cobrar la beca ni sabía que debía recargar
+    // (https://github.com/pasosdeJesus/learn.tg/issues/311).
+    if (!words) {
+      return NextResponse.json(
+        { error: msg[locale].crosswordStale, code: 'crossword_stale' },
+        { status: 409 },
+      )
     }
 
     for (let i = 0; i < placements.length; i++) {

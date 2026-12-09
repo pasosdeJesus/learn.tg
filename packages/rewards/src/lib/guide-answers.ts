@@ -77,20 +77,46 @@ export function answersForPlacements(
 ): string[] | null {
   if (!Array.isArray(placements) || placements.length === 0) return null
   const byClue = new Map<string, string>()
-  for (const item of answers) byClue.set(normalize(item.clue), item.answer)
+  for (const item of answers) byClue.set(normalizeClue(item.clue), item.answer)
 
   const result: string[] = []
   for (const placement of placements) {
-    const answer = byClue.get(normalize(placement?.clue ?? ''))
+    const answer = byClue.get(normalizeClue(placement?.clue ?? ''))
     if (!answer) return null
     result.push(answer)
   }
   return result
 }
 
-/** Espacios y finales de línea no deben decidir si dos pistas son la misma. */
-function normalize(clue: string): string {
-  return String(clue ?? '').replace(/\s+/g, ' ').trim()
+const ENTITIES: Array<[RegExp, string]> = [
+  [/&amp;/g, '&'],
+  [/&lt;/g, '<'],
+  [/&gt;/g, '>'],
+  [/&quot;/g, '"'],
+  [/&#39;|&apos;/g, "'"],
+  [/&nbsp;/g, ' '],
+]
+
+/**
+ * Pista comparable. El crucigrama sirve el texto **ya renderizado** (remark junta los
+ * nodos de texto, así que `**before**` llega como `before`), mientras que
+ * `parseFillInTheBlank` lee el Markdown crudo: sin quitar el formato las dos versiones
+ * de la misma pregunta no se reconocen y el envío se calificaba contra las respuestas
+ * guardadas de otra guía (el caso real de la guía 4 de GD: «The budget is written
+ * **before** choosing the ___ .», https://github.com/pasosdeJesus/learn.tg/issues/311).
+ *
+ * Se ignoran además espacios, saltos de línea y mayúsculas: son la misma pregunta.
+ */
+export function normalizeClue(clue: string): string {
+  let text = String(clue ?? '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+  for (const [pattern, replacement] of ENTITIES) text = text.replace(pattern, replacement)
+  return text.replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
 /**

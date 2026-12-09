@@ -242,8 +242,8 @@ for i in $(seq 1 "$NUM_GUIDES"); do
 ---
 
 ## Crossword Puzzle
-3-5 comprehension questions here. Answers stored as pipe-separated text
-in \`billetera_usuario.answer_fib\`.
+3-5 comprehension questions here. Answers are stored per course+guide, paired
+with the question, in \`billetera_usuario.answer_fib\`.
 EOF
     else
       cat > "$GUIDE_FILE" <<EOF
