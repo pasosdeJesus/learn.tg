@@ -1,4 +1,11 @@
 #!/bin/sh
+# Arranca el servidor de Next (`make prod` lo hace con `bin/prod-restart`, que
+# verifica que quede escuchando).
+#
+# `exec` a propósito: así el proceso que `make prod` arranca **es** el servidor y no
+# un shell que lo envuelve. Sin él, `kill` al pid del shell dejaba huérfano al `node`
+# ocupando el puerto y el siguiente despliegue moría con `EADDRINUSE` mientras el
+# sitio seguía sirviendo la compilación vieja (2026-12-08).
 
 . ../.env
-node_modules/next/dist/bin/next start -p${PORT}
+exec node_modules/next/dist/bin/next start -p${PORT}

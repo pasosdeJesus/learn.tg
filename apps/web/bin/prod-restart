@@ -1,0 +1,190 @@
+#!/bin/sh
+# Arranque verificado del servidor de `make prod`.
+#
+# Antes el target terminaba con `./bin/start > prod.log 2>&1 &`: `make` daba la
+# tarea por buena aunque el servidor muriera al instante. El 2026-12-08 eso escondió
+# un `EADDRINUSE` en el sitio de desarrollo (el proceso anterior seguía ocupando el
+# puerto): el despliegue parecía hecho, el sitio seguía sirviendo la compilación
+# vieja y no había forma de verlo más que leyendo `prod.log` a mano.
+#
+# El orden es: (1) detener el servidor anterior **de ese puerto**, (2) abortar si el
+# puerto sigue ocupado (por otra cosa), (3) arrancar y (4) esperar a que escuche sin
+# morirse. Si algo falla, `make prod` termina con error y muestra `prod.log`.
+# Pensado para OpenBSD/adJ: sólo `pgrep`, `ps` y `kill`, sin dependencias nuevas.
+
+set -u
+
+cd "$(dirname "$0")/.." || exit 1
+if [ -f ../.env ]; then
+  # shellcheck disable=SC1091
+  . ../.env
+fi
+PORT="${PORT:-3000}"
+LOG=prod.log
+PIDFILE=tmp/prod.pid
+WAIT="${PROD_WAIT:-90}"
+
+mkdir -p tmp
+
+# ¿Hay algo escuchando en el puerto? (0 = libre, 1 = ocupado)
+port_free() {
+  node -e '
+    const net = require("node:net")
+    const socket = net.connect({ port: Number(process.argv[1]), host: "127.0.0.1" })
+    socket.setTimeout(800)
+    socket.once("connect", () => { socket.destroy(); process.exit(1) })
+    socket.once("timeout", () => { socket.destroy(); process.exit(0) })
+    socket.once("error", () => process.exit(0))
+  ' "$PORT"
+}
+
+# ¿El proceso es el servidor de Next (y no un pid reciclado)?
+is_next_start() {
+  ps -o command= -p "$1" 2>/dev/null | grep -q "next start"
+}
+
+# 1. Servidores anteriores **de este puerto** (nunca otro: tumbaría el sitio de al
+#    lado): el pid guardado si sigue siendo el servidor y cualquier `next start` de
+#    este puerto, incluidos hijos huérfanos de un arranque viejo.
+stop_previous() {
+  if [ -f "$PIDFILE" ]; then
+    pid=$(cat "$PIDFILE" 2>/dev/null || true)
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && is_next_start "$pid"; then
+      echo "[prod-restart] deteniendo el servidor anterior (pid $pid, puerto $PORT)"
+      kill "$pid" 2>/dev/null
+      waited=0
+      while kill -0 "$pid" 2>/dev/null && [ "$waited" -lt 20 ]; do
+        sleep 1
+        waited=$((waited + 1))
+      done
+      kill -9 "$pid" 2>/dev/null
+    fi
+  fi
+
+  tries=0
+  while [ "$tries" -lt 3 ]; do
+    pids=$(pgrep -f "next start -p${PORT}\$" 2>/dev/null)
+    [ -z "$pids" ] && return 0
+    echo "[prod-restart] deteniendo el servidor anterior del puerto $PORT (pid $(echo "$pids"))"
+    kill $pids 2>/dev/null
+    sleep 2
+    pids=$(pgrep -f "next start -p${PORT}\$" 2>/dev/null)
+    [ -z "$pids" ] && return 0
+    echo "[prod-restart] no terminó; lo termino a la fuerza (pid $(echo "$pids"))"
+    kill -9 $pids 2>/dev/null
+    sleep 1
+    tries=$((tries + 1))
+  done
+}
+
+# `make prod-stop` / `bin/prod-restart --stop`: sólo detener, sin arrancar.
+if [ "${1:-}" = "--stop" ]; then
+  stop_previous
+  if port_free; then
+    echo "[prod-stop] puerto $PORT libre"
+    rm -f "$PIDFILE"
+  else
+    echo "[prod-stop] algo sigue escuchando en el puerto $PORT"
+    exit 1
+  fi
+  exit 0
+fi
+
+stop_previous
+
+# 2. El puerto tiene que quedar libre: si lo ocupa otro proceso, `next start` moriría
+#    con EADDRINUSE y el sitio seguiría sirviendo la compilación vieja.
+waited=0
+while ! port_free && [ "$waited" -lt 10 ]; do
+  sleep 1
+  waited=$((waited + 1))
+done
+if ! port_free; then
+  echo "[prod-restart] el puerto $PORT sigue ocupado por otro proceso; no arranco."
+  echo "[prod-restart] mira quién lo tiene (p. ej. \`sockstat -4 -l | grep :$PORT\`) y libéralo."
+  exit 1
+fi
+
+# 3. Arranque
+echo "======****===== Inicio $(date)" > "$LOG"
+./bin/start >> "$LOG" 2>&1 &
+NEW=$!
+echo "$NEW" > "$PIDFILE"
+echo "[prod-restart] arrancado el pid $NEW en el puerto $PORT; espero a que escuche"
+
+# 4. Verificación: escucha, sigue vivo y sigue vivo un par de segundos después (así
+#    se detecta un build inválido, que arranca y muere al inicializar).
+node - "$PORT" "$NEW" "$WAIT" <<'JS'
+const port = Number(process.argv[2])
+const pid = Number(process.argv[3])
+const limitMs = Number(process.argv[4]) * 1000
+
+const alive = () => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+/**
+ * Una petición de verdad: el puerto puede estar abierto antes de que el router esté
+ * inicializado (`next start` enlaza y después lee `.next`), así que la prueba es que
+ * una ruta liviana responda sin 5xx. `/api/auth/csrf` no toca la base.
+ */
+async function answering() {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/api/auth/csrf`, {
+      redirect: 'manual',
+    })
+    if (response.status >= 500) {
+      console.error(`[prod-restart] la petición de prueba responde ${response.status}`)
+      return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function main() {
+  const started = Date.now()
+  while (Date.now() - started < limitMs) {
+    if (!alive()) {
+      console.error('[prod-restart] el servidor murió al arrancar')
+      return 2
+    }
+    if (await answering()) {
+      // Un build inválido arranca, escucha y muere al inicializar: se comprueba que
+      // siga vivo después de haber respondido.
+      await sleep(2000)
+      if (!alive()) {
+        console.error('[prod-restart] el servidor respondió y murió al inicializar')
+        return 3
+      }
+      const seconds = ((Date.now() - started) / 1000).toFixed(1)
+      console.log(`[prod-restart] escuchando en ${port} en ${seconds} s`)
+      return 0
+    }
+    await sleep(1000)
+  }
+  console.error(`[prod-restart] no respondió en ${limitMs / 1000} s`)
+  return 4
+}
+
+main().then((code) => process.exit(code))
+JS
+
+status=$?
+if [ "$status" -eq 0 ]; then
+  exit 0
+fi
+
+echo "[prod-restart] el servidor no quedó escuchando; lo detengo y muestro $LOG:"
+kill "$NEW" 2>/dev/null
+sleep 1
+kill -9 "$NEW" 2>/dev/null
+rm -f "$PIDFILE"
+tail -n 20 "$LOG"
+exit 1

@@ -506,7 +506,7 @@ La misma máquina aloja **producción** (`https://learn.tg`) y **desarrollo**
 | Modo | Cómo se arranca | Ventaja | Desventaja |
 |---|---|---|---|
 | **Dev server** | `bin/dev` (`next dev`, con HTTPS) | **Los errores son más legibles y se ubican en las fuentes**: traza y overlay de Next apuntando al archivo y la línea, más HMR al editar | **No permite probar la parte offline** (`next-pwa` fuerza `NetworkOnly`: el service worker se registra pero no hay caché de páginas ni fallback `/offline`), **es lento** (compila cada ruta bajo demanda) y **exige warmup** |
-| **Build de producción** | `make all` + `bin/start` (o `make prod`, que compila y arranca) | Es el **comportamiento real**: las rutas salen compiladas del build (rápido, **sin warmup**) y el PWA funciona de verdad (service worker, offline, instalación, `make test-e2e-offline`) | **Los errores llegan minificados y sin la ubicación en las fuentes**, así que para diagnosticar hay que apoyarse en el log del servidor (`instrumentation.ts` → `/tmp/learn-tg-server-errors.log`, `SERVER_ERROR_LOG`; ver `doc/e2e-testing.md` §Diagnóstico de errores del servidor) |
+| **Build de producción** | `make all` + `bin/prod-restart` (o `make prod`, que compila y arranca verificando) | Es el **comportamiento real**: las rutas salen compiladas del build (rápido, **sin warmup**) y el PWA funciona de verdad (service worker, offline, instalación, `make test-e2e-offline`) | **Los errores llegan minificados y sin la ubicación en las fuentes**, así que para diagnosticar hay que apoyarse en el log del servidor (`instrumentation.ts` → `/tmp/learn-tg-server-errors.log`, `SERVER_ERROR_LOG`; ver `doc/e2e-testing.md` §Diagnóstico de errores del servidor) |
 
 **Regla práctica:** elige por lo que estés verificando. Si la duda es **offline, service worker, instalación o
 rendimiento real**, usa el build de producción (`make all` + `bin/start`) — y no hace falta warmup. Si la duda es
@@ -537,12 +537,23 @@ derribó el dev server por OOM.)
    en horas de bajo tráfico de prod, o desde la VM de desarrollo (ya tiene
    Chromium en `/usr/local/bin/chrome`), con `PUERTOPRU=9001 CHAIN_ID=11142220`.
 4. **Secuencia recomendada al desplegar cambios en dev** (modo build de producción):
-   1. Detener el servidor del dev site (`pkill -f 'next dev'` o el servicio).
+   1. Detener el servidor del dev site (`make prod-stop` o `pkill -f 'next dev'`).
    2. `make all` (compila sin competencia de memoria; incluye `engines-dist`, obligatorio si cambió `packages/`).
-   3. Arrancar (`bin/start`, `make prod` o el servicio).
+   3. Arrancar (`make prod`, que ya compila y verifica, o `bin/prod-restart`).
    4. `make test-smoke` y luego `make test-e2e` (m 0.20.1+ rota billeteras y
       pausa entre specs; ver `E2E_SPEC_DELAY_MS`). Aplicar las migraciones pendientes del sitio
       (`bin/m db:migrate`) en la misma ventana que el despliegue.
+
+   **El arranque se verifica (`bin/prod-restart`, 2026-12-08).** Antes el target terminaba con
+   `./bin/start > prod.log 2>&1 &` y `make prod` daba la tarea por buena aunque el servidor
+   muriera al instante; así pasó inadvertido un `EADDRINUSE` (el servidor anterior seguía
+   ocupando el puerto) y el sitio siguió sirviendo la compilación vieja. Ahora `make prod`:
+   detiene el `next start` **de ese puerto** (pid guardado en `tmp/prod.pid` y `pgrep`, así que
+   también los hijos huérfanos de un arranque anterior), se niega a arrancar si el puerto lo
+   ocupa otra cosa, y espera a que `/api/auth/csrf` responda sin 5xx y el proceso siga vivo
+   dos segundos después; si no, termina con error y muestra el final de `prod.log`. `bin/start`
+   usa `exec` para que el pid que `make prod` registra **sea** el servidor y no un shell que lo
+   envuelve. Para parar el sitio: `make prod-stop` (sólo ese puerto).
 
    Si en cambio el dev site se sirve con **dev server** (`bin/dev`), después de arrancar hay que
    **calentar con `bin/warmup.mjs`** antes de los specs (paso que en el modo build no existe).

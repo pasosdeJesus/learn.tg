@@ -243,11 +243,20 @@ coverage:
 dev:
 	./bin/dev
 
+# Compila y arranca. El arranque va por `bin/prod-restart`, que detiene el servidor
+# anterior de **este** puerto y VERIFICA que el nuevo quede escuchando: antes el
+# `&` hacía que `make prod` terminara bien aunque el servidor muriera al instante, y
+# el 2026-12-08 eso escondió un `EADDRINUSE` (el sitio siguió sirviendo la
+# compilación vieja). `make prod-stop` detiene sólo el servidor de este puerto.
 prod: build-guard engines-assets pwa-clean
 	(cd ../.. && pnpm i)
 	$(MAKE) engines-dist diagrams credential-icons next-patch-check swc-wasm
 	NODE_OPTIONS="--max-old-space-size=2048" WEBPACK_PARALLELISM="$${WEBPACK_PARALLELISM:-8}" sh bin/build
-	./bin/start > prod.log 2>&1 &
+	./bin/prod-restart
+
+.PHONY: prod-stop
+prod-stop:
+	./bin/prod-restart --stop
 
 # Next.js 16 SWC wasm fallback: OpenBSD has no native bindings and the
 # on-demand download leaves node_modules/next/wasm empty (https://github.com/pasosdeJesus/learn.tg/issues/205).
