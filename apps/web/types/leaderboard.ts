@@ -1,3 +1,5 @@
+import type { PaginationMeta } from '@pasosdejesus/m/pagination'
+
 export interface LeaderboardRow {
   usuario_id: number
   username: string
@@ -35,6 +37,7 @@ export interface LeaderboardQueryParams {
   limit?: number
 }
 
+
 export interface LeaderboardResponse {
   data: LeaderboardRow[]
   rules?: Array<{ action: string; subject: string }>
@@ -48,12 +51,9 @@ export interface LeaderboardResponse {
     // Referidos (R-#163): el total de la plataforma (la columna por fila va en cada fila).
     totalReferrals: number
   }
-  pagination: {
-    page: number
-    limit: number
-    total: number
-    totalPages: number
-  }
+  // Meta de `@pasosdejesus/m/pagination` (R-#81 de `m`): total, página efectiva, la pedida,
+  // límite, totalPages, from/to, previous/next y `outOfRange` (página recortada al final).
+  pagination: PaginationMeta
   countries: Array<{
     alfa2: string
     nombre: string

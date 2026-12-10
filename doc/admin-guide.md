@@ -28,7 +28,14 @@ Churches** (`/{lang}/admin/churches`).
 
 Table with ID, name (and email), wallet, country, church, score and actions
 (`View Profile`, `Edit`). Search looks in username, name, email and wallet with a
-300 ms debounce; the page shows 50 rows at a time.
+300 ms debounce.
+
+**Pagination is server-side** (`@pasosdejesus/m/pagination`, `m` R-#81): the page asks for
+`pagina`/`limite` (50 rows) and the API counts and returns the page plus its metadata
+(`from`–`to` / `total`, page `n` of `N`). Before, the API returned **every** user and the
+browser cut the list, so the response grew with the table. A new search goes back to page 1,
+and a page past the end is clamped to the last one. All Churches and Issues to resolve work
+the same way.
 
 ## Reputation (`/{lang}/admin/reputation`)
 

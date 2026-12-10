@@ -1,4 +1,10 @@
 import { Kysely, sql } from 'kysely'
+import {
+  DEFAULT_LIMIT,
+  MAX_LIMIT,
+  normalizePagination,
+  paginationMeta,
+} from '@pasosdejesus/m/pagination'
 import type { DB } from '@/db/db.d'
 import type { LeaderboardQueryParams } from '@/types/leaderboard'
 
@@ -413,13 +419,33 @@ export async function getLeaderboardData(
   params: LeaderboardQueryParams,
   includeReligion: boolean = false
 ) {
-  const query = await buildLeaderboardQuery(db, params, includeReligion)
-  const rows = await query.execute()
+  // Paginado con el helper de `m` (R-#81): normaliza la página y describe la respuesta.
+  // `page`/`limit` siguen siendo los nombres públicos de la ruta; aquí se normalizan otra vez
+  // porque esta función también se llama desde las pruebas y desde otros consumidores.
+  const pagination = normalizePagination(
+    { pagina: params.page, limite: params.limit },
+    { defaultLimit: DEFAULT_LIMIT, maxLimit: MAX_LIMIT },
+  )
+  const run = async (page: number, limit: number) => {
+    const query = await buildLeaderboardQuery(db, { ...params, page, limit }, includeReligion)
+    return query.execute()
+  }
 
-  const total = rows.length > 0 ? Number(rows[0].total_count) : 0
-  const limit = params.limit ?? 50
-  const page = params.page ?? 1
-  const totalPages = Math.ceil(total / limit)
+  let rows = await run(pagination.page, pagination.limit)
+  let total = rows.length > 0 ? Number(rows[0].total_count) : 0
+  let meta = paginationMeta(total, pagination)
+
+  // Una página más allá del final no trae filas y entonces no habría total con el que
+  // recortarla: se pide una fila de la primera página para conocerlo (el helper recorta y
+  // deja `requestedPage`/`outOfRange` a la vista). Sólo ocurre en ese caso.
+  if (rows.length === 0 && pagination.page > 1) {
+    const probe = await run(1, 1)
+    total = probe.length > 0 ? Number(probe[0].total_count) : 0
+    meta = paginationMeta(total, pagination)
+    if (meta.page !== pagination.page) {
+      rows = await run(meta.page, meta.limit)
+    }
+  }
 
   const countriesQuery = await getCountriesQuery(db)
   const countries = await countriesQuery.execute()
@@ -448,12 +474,9 @@ export async function getLeaderboardData(
         religion: row.religion_nombre,
       })),
     totals,
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages,
-    },
+    // La meta del helper: total, página efectiva, la pedida, límite, totalPages, from/to,
+    // previous/next y outOfRange. Los cuatro campos de siempre siguen presentes.
+    pagination: meta,
     countries: countries.map(c => ({
       alfa2: c.alfa2!,
       nombre: c.nombre,

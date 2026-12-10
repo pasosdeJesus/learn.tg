@@ -5,6 +5,7 @@ import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { adminFetch } from '@/lib/admin-fetch'
 import { ChurchEditModal, type ChurchItem } from '@/components/admin/AdminWidgets'
+import type { PaginationMeta } from '@pasosdejesus/m/pagination'
 
 type PageProps = { params: Promise<{ lang: string }> }
 const VERIFIER_WALLETS = (process.env.NEXT_PUBLIC_VERIFIER_WALLET || '')
@@ -21,7 +22,9 @@ export default function AdminChurchesPage({ params }: PageProps) {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<ChurchItem | null>(null)
-  const [page, setPage] = useState(0)
+  // Paginado del servidor (`@pasosdejesus/m/pagination`, R-#81 de `m`): el tope de 50 era fijo.
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
+  const [page, setPage] = useState(1)
 
   const t = createComponentT(lang, {
     en: {
@@ -49,16 +52,21 @@ export default function AdminChurchesPage({ params }: PageProps) {
     try {
       const params = new URLSearchParams()
       if (search) params.set('search', search)
-      const data = await adminFetch<{ churches: ChurchItem[] }>(`/api/admin/churches?${params}`)
+      params.set('limite', String(PAGE_SIZE))
+      params.set('pagina', String(page))
+      const data = await adminFetch<{ churches: ChurchItem[]; total?: number; pagination?: PaginationMeta }>(
+        `/api/admin/churches?${params}`,
+      )
       setChurches(data.churches || [])
-      setPage(0)
+      setPagination(data.pagination ?? null)
     } catch (err) {
       console.error('Failed to fetch churches:', err)
     }
     setLoading(false)
-  }, [search])
+  }, [search, page])
 
   useEffect(() => { fetchChurches() }, [fetchChurches])
+  useEffect(() => { setPage(1) }, [search])
 
   const isVerifier = address && VERIFIER_WALLETS.includes(address.toLowerCase())
 
@@ -66,12 +74,12 @@ export default function AdminChurchesPage({ params }: PageProps) {
     return <div className="max-w-4xl mx-auto p-6"><p className="text-red-600">{t('accessDenied')}</p></div>
   }
 
-  const totalPages = Math.ceil(churches.length / PAGE_SIZE)
-  const pageChurches = churches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+  const totalPages = pagination?.totalPages ?? 0
+  const pageChurches = churches
 
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6">
-      <h1 className="text-2xl font-bold mb-4">{t('title')} ({churches.length})</h1>
+      <h1 className="text-2xl font-bold mb-4">{t('title')} ({pagination?.total ?? churches.length})</h1>
 
       <div className="mb-4">
         <input
@@ -127,12 +135,15 @@ export default function AdminChurchesPage({ params }: PageProps) {
             </table>
           </div>
 
-          {totalPages > 1 && (
+          {totalPages > 0 && (
             <div className="flex justify-between items-center mt-3 text-sm">
-              <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}
+              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}
                 className="px-3 py-1 border rounded disabled:opacity-30">{t('previous')}</button>
-              <span className="text-gray-500">{t('pageInfo').replace('{page}', `${page + 1}/${totalPages}`)}</span>
-              <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}
+              <span className="text-gray-500">
+                {pagination?.from ?? 0}–{pagination?.to ?? 0} / {pagination?.total ?? 0} ·{' '}
+                {t('pageInfo').replace('{page}', `${page}/${totalPages}`)}
+              </span>
+              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}
                 className="px-3 py-1 border rounded disabled:opacity-30">{t('next')}</button>
             </div>
           )}

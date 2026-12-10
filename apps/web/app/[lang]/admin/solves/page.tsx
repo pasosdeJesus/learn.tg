@@ -25,6 +25,8 @@ const VERIFIER_WALLETS = (process.env.NEXT_PUBLIC_VERIFIER_WALLET || '')
   .map(w => w.trim().toLowerCase())
   .filter(Boolean)
 
+const PAGE_SIZE = 50
+
 export default function AdminSolvesPage({ params }: PageProps) {
   const { lang } = use(params)
   const { address } = useAuthAddress()
@@ -36,6 +38,8 @@ export default function AdminSolvesPage({ params }: PageProps) {
   const [notice, setNotice] = useState('')
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<string | null>(null)
+  // Paginado del servidor (`@pasosdejesus/m/pagination`, R-#81 de `m`): `?limit=100` fijo.
+  const [page, setPage] = useState(1)
 
   const t = createComponentT(lang, {
     en: {
@@ -47,6 +51,7 @@ export default function AdminSolvesPage({ params }: PageProps) {
       resolvedBy: 'Resolved by', empty: 'No items in this filter.',
       resolvedOk: 'Item marked as resolved', resolveError: 'Could not mark it as resolved',
       noType: 'No pending items',
+      previous: 'Previous', next: 'Next', pageInfo: 'Page {page}',
     },
     es: {
       title: 'Asuntos por resolver', accessDenied: 'Acceso denegado. Se requiere billetera verificadora.',
@@ -57,6 +62,7 @@ export default function AdminSolvesPage({ params }: PageProps) {
       resolvedBy: 'Resuelto por', empty: 'No hay asuntos con este filtro.',
       resolvedOk: 'Asunto marcado como resuelto', resolveError: 'No se pudo marcar como resuelto',
       noType: 'Sin pendientes',
+      previous: 'Anterior', next: 'Siguiente', pageInfo: 'Página {page}',
     },
   })
 
@@ -65,7 +71,7 @@ export default function AdminSolvesPage({ params }: PageProps) {
   const load = useCallback(async () => {
     setError('')
     try {
-      const params = new URLSearchParams({ status, limit: '100' })
+      const params = new URLSearchParams({ status, limite: String(PAGE_SIZE), pagina: String(page) })
       if (type) params.set('type', type)
       const d = await adminFetch<SolvesPayload>(`/api/admin/solves?${params.toString()}`)
       setData(d)
@@ -74,9 +80,11 @@ export default function AdminSolvesPage({ params }: PageProps) {
       setError(t('error'))
     }
     setLoading(false)
-  }, [status, type, t])
+  }, [status, type, t, page])
 
   useEffect(() => { if (isVerifier) load() }, [isVerifier, load])
+  // Cambiar el filtro vuelve a la primera página (la página 3 de otra cola no existe).
+  useEffect(() => { setPage(1) }, [status, type])
 
   const resolve = async (item: SolveRow) => {
     setSavingId(String(item.id))
@@ -190,6 +198,20 @@ export default function AdminSolvesPage({ params }: PageProps) {
             </table>
           </div>
         )}
+
+      {(data?.pagination?.totalPages ?? 0) > 0 && (
+        <div className="flex justify-between items-center mt-3 text-sm">
+          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}
+            className="px-3 py-1 border rounded disabled:opacity-30">{t('previous')}</button>
+          <span className="text-gray-500">
+            {data?.pagination?.from ?? 0}–{data?.pagination?.to ?? 0} / {data?.pagination?.total ?? 0} ·{' '}
+            {t('pageInfo').replace('{page}', `${page}/${data?.pagination?.totalPages ?? 0}`)}
+          </span>
+          <button onClick={() => setPage(p => Math.min(data?.pagination?.totalPages ?? 1, p + 1))}
+            disabled={page >= (data?.pagination?.totalPages ?? 1)}
+            className="px-3 py-1 border rounded disabled:opacity-30">{t('next')}</button>
+        </div>
+      )}
     </div>
   )
 }

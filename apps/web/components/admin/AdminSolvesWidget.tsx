@@ -10,6 +10,7 @@
 // la tabla sin que nadie supiera que el ledger estaba incompleto.
 // https://github.com/pasosdeJesus/learn.tg/issues/161
 
+import type { PaginationMeta } from '@pasosdejesus/m/pagination'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createComponentT } from '@/lib/hooks/useTranslation'
@@ -32,6 +33,8 @@ export interface SolvesPayload {
   pendingTotal: number
   status: string
   type: string | null
+  /** Meta de `@pasosdejesus/m/pagination` (R-#81 de `m`); el widget no pagina, el panel sí. */
+  pagination?: PaginationMeta
 }
 
 export function AdminSolvesWidget({ lang }: { lang: string }) {

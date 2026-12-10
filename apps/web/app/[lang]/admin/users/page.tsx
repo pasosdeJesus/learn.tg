@@ -5,6 +5,7 @@ import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { adminFetch } from '@/lib/admin-fetch'
 import { UserEditModal, type UserItem } from '@/components/admin/AdminWidgets'
+import type { PaginationMeta } from '@pasosdejesus/m/pagination'
 import Link from 'next/link'
 
 type PageProps = { params: Promise<{ lang: string }> }
@@ -25,7 +26,10 @@ export default function AdminUsersPage({ params }: PageProps) {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<UserItem | null>(null)
-  const [page, setPage] = useState(0)
+  // Paginado del servidor (`@pasosdejesus/m/pagination`, R-#81 de `m`): antes se pedían
+  // **todos** los usuarios y se cortaban en el navegador.
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
+  const [page, setPage] = useState(1)
 
   // Debounce search input
   useEffect(() => {
@@ -57,17 +61,21 @@ export default function AdminUsersPage({ params }: PageProps) {
     try {
       const params = new URLSearchParams()
       if (debouncedSearch) params.set('search', debouncedSearch)
-      const data = await adminFetch<{ users: UserItem[]; total: number }>(`/api/admin/users?${params}`)
+      params.set('limite', String(PAGE_SIZE))
+      params.set('pagina', String(page))
+      const data = await adminFetch<{ users: UserItem[]; total: number; pagination?: PaginationMeta }>(`/api/admin/users?${params}`)
       setUsers(data.users || [])
       setTotal(data.total || 0)
-      setPage(0)
+      setPagination(data.pagination ?? null)
     } catch (err) {
       console.error('Failed to fetch users:', err)
     }
     setLoading(false)
-  }, [debouncedSearch])
+  }, [debouncedSearch, page])
 
   useEffect(() => { fetchUsers() }, [fetchUsers])
+  // Un filtro nuevo vuelve a la primera página (la página 7 de otra búsqueda no existe).
+  useEffect(() => { setPage(1) }, [debouncedSearch])
 
   const isVerifier = address && VERIFIER_WALLETS.includes(address.toLowerCase())
 
@@ -75,8 +83,10 @@ export default function AdminUsersPage({ params }: PageProps) {
     return <div className="max-w-4xl mx-auto p-6"><p className="text-red-600">{t('accessDenied')}</p></div>
   }
 
-  const totalPages = Math.ceil(users.length / PAGE_SIZE)
-  const pageUsers = users.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+  const totalPages = pagination?.totalPages ?? 0
+  const pageUsers = users
+  const shownFrom = pagination?.from ?? 0
+  const shownTo = pagination?.to ?? 0
 
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6">
@@ -150,12 +160,14 @@ export default function AdminUsersPage({ params }: PageProps) {
             </table>
           </div>
 
-          {totalPages > 1 && (
+          {totalPages > 0 && (
             <div className="flex justify-between items-center mt-3 text-sm">
-              <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}
+              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}
                 className="px-3 py-1 border rounded disabled:opacity-30">{t('previous')}</button>
-              <span className="text-gray-500">{t('pageInfo').replace('{page}', `${page + 1}/${totalPages}`)}</span>
-              <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}
+              <span className="text-gray-500">
+                {shownFrom}–{shownTo} / {total} · {t('pageInfo').replace('{page}', `${page}/${totalPages}`)}
+              </span>
+              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}
                 className="px-3 py-1 border rounded disabled:opacity-30">{t('next')}</button>
             </div>
           )}
