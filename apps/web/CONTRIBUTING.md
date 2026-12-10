@@ -260,7 +260,8 @@ pnpm test:ui        # Interactive Vitest UI
 # ── Entorno OpenBSD (Next 16) ──
 make next-patch       # Re-aplica el parche de Next (pnpm install) y comprueba que quedó
 make next-patch-check # Sólo comprueba: el parche está y los code frames renderizan
-                      # (mismo módulo que la prueba de regresión, sin Vitest)
+                      # (con `m next:check-codeframe-99348 --require-wasm`, el mismo
+                      # comando que corre como prueba de regresión en `make test`)
 ```
 
 El parche de Next (`patches/next@16.3.5-pr100607.patch`,

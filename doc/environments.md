@@ -548,12 +548,14 @@ derribó el dev server por OOM.)
    `./bin/start > prod.log 2>&1 &` y `make prod` daba la tarea por buena aunque el servidor
    muriera al instante; así pasó inadvertido un `EADDRINUSE` (el servidor anterior seguía
    ocupando el puerto) y el sitio siguió sirviendo la compilación vieja. Ahora `make prod`:
-   detiene el `next start` **de ese puerto** (pid guardado en `tmp/prod.pid` y `pgrep`, así que
-   también los hijos huérfanos de un arranque anterior), se niega a arrancar si el puerto lo
-   ocupa otra cosa, y espera a que `/api/auth/csrf` responda sin 5xx y el proceso siga vivo
-   dos segundos después; si no, termina con error y muestra el final de `prod.log`. `bin/start`
-   usa `exec` para que el pid que `make prod` registra **sea** el servidor y no un shell que lo
-   envuelve. Para parar el sitio: `make prod-stop` (sólo ese puerto).
+   detiene el servidor **de ese puerto** (pid guardado en `tmp/prod.pid` y el que escucha,
+   así que también los hijos huérfanos de un arranque anterior), se niega a arrancar si el
+   puerto lo ocupa otra cosa, y espera a que `/api/auth/csrf` responda sin 5xx y el proceso
+   siga vivo dos segundos después; si no, termina con error y muestra el final de `prod.log`.
+   `bin/start` usa `exec` para que el pid que `make prod` registra **sea** el servidor y no un
+   shell que lo envuelve. Para parar el sitio: `make prod-stop` (sólo ese puerto). El script es
+   el de `m` (`packages/m/templates/apps/web/bin/prod-restart`, R-#84 de `m`): learn.tg no
+   mantiene una copia propia, para que las mejoras de portabilidad lleguen a los dos.
 
    **Chequeo previo al build (`make prod-check`, 2026-12-10).** El puerto es la identidad del
    sitio, así que `apps/web/bin/prod-restart --check` lo mira **antes** del build, que tarda
@@ -569,10 +571,12 @@ derribó el dev server por OOM.)
    título a `node: next-server (v16.5.1)`, así que `pgrep -f "next start -p<puerto>"` devuelve
    vacío con el servidor arriba (medido el 2026-12-09 en el sitio de desarrollo, que comparte
    máquina con producción y con sivel.xyz). `bin/prod-restart` toma el pid de la línea de
-   `fstat -u $(id -un) | grep "*:<puerto>"` (`fstat` muestra p. ej.
-   `vtamara node 98426 15* internet stream tcp 0x0 *:3024`), exige que sea un `next-server`
-   antes de matarlo, y al terminar comprueba que quien escucha sea el pid recién arrancado: si
-   contesta otro, falla en vez de dar el despliegue por bueno.
+   `fstat -u $(id -un)` (`vtamara node 98426 15* internet stream tcp 0x0 *:3024`), o de
+   `lsof -t -iTCP:<puerto> -sTCP:LISTEN` donde no hay `fstat` (Linux/macOS), o de `ss -ltnp`;
+   en los tres casos descarta las conexiones y exige que el proceso sea un `next-server` antes
+   de matarlo. Un `PORT` del entorno gana al de `apps/.env` (para probar el script con un puerto
+   efímero). Al terminar comprueba que quien escucha sea el pid recién arrancado: si contesta
+   otro, falla en vez de dar el despliegue por bueno.
 
    El servidor queda en **su propia sesión** (arrancado con `detached`, como un servicio): un
    Ctrl-C o el cierre de la sesión SSH no lo tumban, y el pid está en `apps/web/tmp/prod.pid`.

@@ -3,28 +3,42 @@
 #
 # Antes el target terminaba con `./bin/start > prod.log 2>&1 &`: `make` daba la
 # tarea por buena aunque el servidor muriera al instante. El 2026-12-08 eso escondió
-# un `EADDRINUSE` en el sitio de desarrollo (el proceso anterior seguía ocupando el
-# puerto): el despliegue parecía hecho, el sitio seguía sirviendo la compilación
-# vieja y no había forma de verlo más que leyendo `prod.log` a mano.
+# un `EADDRINUSE` (el proceso anterior seguía ocupando el puerto): el despliegue
+# parecía hecho, el sitio seguía sirviendo la compilación vieja y no había forma de
+# verlo más que leyendo `prod.log` a mano.
 #
-# El orden es: (1) detener el servidor anterior **de ese puerto**, (2) abortar si el
-# puerto sigue ocupado (por otra cosa), (3) arrancar y (4) esperar a que escuche sin
+# El orden es: (1) `--check` mira el puerto ANTES del build y avisa (o aborta) si lo
+# ocupa otra cosa, (2) detener el servidor anterior **de ese puerto**, (3) abortar si
+# el puerto sigue ocupado, (4) arrancar y (5) esperar a que escuche y responda sin
 # morirse. Si algo falla, `make prod` termina con error y muestra `prod.log`.
-# Pensado para OpenBSD/adJ: sólo `pgrep`, `ps` y `kill`, sin dependencias nuevas.
+#
+#   make prod-check     # ¿quién tiene el puerto? (no toca nada)
+#   make prod           # prod-check + compilar + arrancar
+#   make prod-stop      # detener sólo el servidor de este puerto
+#   PROD_FOLLOW=1 make prod   # termina siguiendo prod.log
+#
+# El puerto es la **identidad** del sitio: `PORT` de `apps/.env` (un `PORT` del
+# entorno gana, para poder probar el script con un puerto efímero). No se usan
+# `pgrep` ni el título del proceso: Next reescribe el título a
+# `node: next-server (vX.Y.Z)` y varios Next pueden convivir en la máquina.
 
 set -u
 
 cd "$(dirname "$0")/.." || exit 1
+port_env="${PORT:-}"
 if [ -f ../.env ]; then
   # shellcheck disable=SC1091
   . ../.env
+fi
+if [ -n "$port_env" ]; then
+  PORT="$port_env"
 fi
 PORT="${PORT:-3000}"
 LOG=prod.log
 PIDFILE=tmp/prod.pid
 WAIT="${PROD_WAIT:-90}"
 
-mkdir -p tmp
+# `tmp/` se crea sólo al arrancar: `--check` no debe dejar rastro en el árbol.
 
 # ¿Hay algo escuchando en el puerto? (0 = libre, 1 = ocupado)
 port_free() {
@@ -38,17 +52,21 @@ port_free() {
   ' "$PORT"
 }
 
-# Procesos que ESCUCHAN en este puerto. El puerto es la identidad del sitio: en esta
-# máquina corren varios Next (producción de learn.tg, sivel.xyz, etc.) y `ps` no
-# ayuda a distinguirlos porque Next reescribe el título a
-# `node: next-server (v16.5.1)` —`pgrep -f "next start -p<puerto>"` devuelve vacío con
-# el servidor arriba—. `fstat` sí: la línea del socket es
-#   vtamara  node  98426  15* internet stream tcp 0x0 *:3024
-# y se descartan las conexiones (llevan `<--` o `-->`).
+# Procesos que ESCUCHAN en este puerto. Tres herramientas, en orden de
+# disponibilidad: `fstat` (OpenBSD), `lsof` (Linux/macOS) y `ss` (Linux). Se
+# descartan las conexiones establecidas.
 port_pids() {
-  fstat -u "$(id -un)" 2>/dev/null |
-    awk -v sop=":${PORT}" '$NF ~ (sop "$") && $0 !~ /<--|-->/ { print $3 }' |
-    sort -u
+  if command -v fstat >/dev/null 2>&1; then
+    fstat -u "$(id -un)" 2>/dev/null |
+      awk -v sop=":${PORT}" '$NF ~ (sop "$") && $0 !~ /<--|-->/ { print $3 }' |
+      sort -u
+  elif command -v lsof >/dev/null 2>&1; then
+    lsof -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | sort -u
+  elif command -v ss >/dev/null 2>&1; then
+    ss -ltnp 2>/dev/null |
+      awk -v sop=":${PORT}" '$4 ~ (sop "$") { while (match($0, /pid=[0-9]+/)) { print substr($0, RSTART + 4, RLENGTH - 4); $0 = substr($0, RSTART + RLENGTH) } }' |
+      sort -u
+  fi
 }
 
 # ¿El proceso es el servidor de Next (y no un pid reciclado)?
@@ -82,7 +100,7 @@ stop_previous() {
       if ! is_next_server "$pid"; then
         echo "[prod-restart] el puerto $PORT lo ocupa un proceso que no es Next:"
         ps -ww -o pid=,command= -p "$pid" 2>/dev/null | sed 's/^/  /'
-        echo "[prod-restart] libéralo (o cambia PORT en .env) antes de desplegar."
+        echo "[prod-restart] libéralo (o cambia PORT en apps/.env) antes de desplegar."
         exit 1
       fi
     done
@@ -101,8 +119,7 @@ stop_previous() {
 # `make prod-check` / `bin/prod-restart --check`: informar, antes del build (que
 # tarda minutos), quién tiene el puerto; no detiene nada. El puerto es la identidad
 # del sitio: si lo atiende el servidor de producción registrado en `tmp/prod.pid`,
-# `make prod` lo reemplaza al final. Si lo atiende otro Next (un `next dev`, un
-# servidor huérfano de un arranque a mano) o un proceso ajeno, se aborta ahora:
+# `make prod` lo reemplaza al final. Si lo atiende otro proceso se aborta ahora:
 # descubrirlo con un `EADDRINUSE` después del build deja el sitio sirviendo la
 # compilación vieja.
 if [ "${1:-}" = "--check" ]; then
@@ -114,7 +131,7 @@ if [ "${1:-}" = "--check" ]; then
   if [ -z "$pids" ]; then
     echo "[prod-check] algo escucha en el puerto $PORT y no pude ver qué proceso es"
     echo "  no sigo: el build tarda minutos y el arranque moriría con EADDRINUSE"
-    echo "  para verlo: fstat -u $(id -un) | grep :$PORT"
+    echo "  para verlo: fstat -u $(id -un) | grep :$PORT   (o lsof -iTCP:$PORT)"
     echo "  si es otro sitio de la máquina, cambia PORT en apps/.env"
     exit 1
   fi
@@ -141,9 +158,8 @@ if [ "${1:-}" = "--check" ]; then
     fi
   done
   echo "[prod-check] es un servidor Next que no registró este despliegue (tmp/prod.pid: ${prev:-ninguno}):"
-  echo "  si es el sitio de desarrollo (make dev), deténlo antes de compilar:"
-  echo "    misma máquina y misma base; el build compite por memoria y el 2026-12-08 un"
-  echo "    EADDRINUSE así dejó el sitio sirviendo la compilación vieja"
+  echo "  si es el sitio de desarrollo (make dev), deténlo antes de compilar: comparte la"
+  echo "  misma base y el build compite por memoria en esta máquina"
   echo "  si es un servidor de producción huérfano, detenlo con: make prod-stop   (o: kill $(echo $pids))"
   echo "[prod-check] no sigo; vuelve a correr make prod cuando el puerto esté libre"
   exit 1
@@ -197,6 +213,7 @@ if [ -z "$NEW" ]; then
   echo "[prod-restart] no se pudo arrancar ./bin/start"
   exit 1
 fi
+mkdir -p tmp
 echo "$NEW" > "$PIDFILE"
 echo "[prod-restart] arrancado el pid $NEW en el puerto $PORT; espero a que escuche"
 
@@ -219,13 +236,13 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /**
  * Una petición de verdad: el puerto puede estar abierto antes de que el router esté
  * inicializado (`next start` enlaza y después lee `.next`), así que la prueba es que
- * una ruta liviana responda sin 5xx. `/api/auth/csrf` no toca la base.
+ * una ruta liviana responda sin 5xx. Aquí `/api/auth/csrf` de NextAuth: no toca la
+ * base, así que una base lenta no se confunde con un despliegue roto (la plantilla de
+ * `m` prueba `/`, que sí puede consultar la base).
  */
 async function answering() {
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/api/auth/csrf`, {
-      redirect: 'manual',
-    })
+    const response = await fetch(`http://127.0.0.1:${port}/api/auth/csrf`, { redirect: 'manual' })
     if (response.status >= 500) {
       console.error(`[prod-restart] la petición de prueba responde ${response.status}`)
       return false
@@ -266,7 +283,7 @@ JS
 
 status=$?
 # El que escucha tiene que ser el que acabamos de arrancar (si otro proceso se quedó
-# con el puerto, el 200 vendría de la compilación vieja).
+# con el puerto, la respuesta vendría de la compilación vieja).
 if [ "$status" -eq 0 ]; then
   owners=$(port_pids)
   if [ -n "$owners" ] && ! echo " $owners " | grep -q " $NEW "; then

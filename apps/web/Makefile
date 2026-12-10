@@ -306,8 +306,10 @@ next-patch-check:
 	done
 	@# El grep de arriba sólo prueba que el parche entró. Esto prueba que los code frames
 	@# renderizan con el binding WASM (R-#302, vercel/next.js#99348): si el binding
-	@# rechaza las opciones, el error real de `next dev`/`next build` se pierde.
-	@node bin/check-next-codeframe.mjs
+	@# rechaza las opciones, el error real de `next dev`/`next build` se pierde. La
+	@# comprobación es la de `m` (R-#83 de `m`, `m next:check-codeframe-99348`): antes
+	@# learn.tg tenía su copia (`bin/check-next-codeframe.mjs` + `lib/next-codeframe-check.mjs`).
+	@./bin/m next:check-codeframe-99348 --require-wasm
 	@echo "[next-patch] aplicado ($$(grep -o 'next@[0-9.]*-pr100607.patch' pnpm-workspace.yaml 2>/dev/null || grep -o 'next@[0-9.]*-pr100607.patch' ../../pnpm-workspace.yaml | head -1))"
 
 

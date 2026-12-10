@@ -178,11 +178,11 @@ applied **only** by `pnpm install` (declared in `patchedDependencies` of
 `pnpm-workspace.yaml`); never
 edit `node_modules` by hand. `make next-patch` re-applies it with `pnpm install` and
 then checks it, `make next-patch-check` only checks (it fails if the installed
-`node_modules` has the old code, and it also runs `bin/check-next-codeframe.mjs`, which
-loads the WASM bindings and renders eight code-frame shapes — so it proves the patch
-*works*, not just that it landed; the same check is a regression test,
-`lib/__tests__/next-codeframe-wasm.test.ts`, inside `make test`), and `make all`/`make prod`
-verify it before building. To regenerate it, see the requirement §7 and `CONTRIBUTING.md`.
+`node_modules` has the old code, and it also runs `m next:check-codeframe-99348
+--require-wasm`, which loads the WASM bindings and renders eight code-frame shapes — so it
+proves the patch *works*, not just that it landed; the same command runs as a regression
+test, `lib/__tests__/next-codeframe-wasm.test.ts`, inside `make test`), and `make all`/`make prod`
+verify it before building. The check lives in `m` (R-#83 of `m`): this app keeps no copy of it. To regenerate it, see the requirement §7 and `CONTRIBUTING.md`.
 
 ## Available Pages and Routing
 
