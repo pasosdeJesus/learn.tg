@@ -38,9 +38,22 @@ port_free() {
   ' "$PORT"
 }
 
+# Procesos que ESCUCHAN en este puerto. El puerto es la identidad del sitio: en esta
+# máquina corren varios Next (producción de learn.tg, sivel.xyz, etc.) y `ps` no
+# ayuda a distinguirlos porque Next reescribe el título a
+# `node: next-server (v16.5.1)` —`pgrep -f "next start -p<puerto>"` devuelve vacío con
+# el servidor arriba—. `fstat` sí: la línea del socket es
+#   vtamara  node  98426  15* internet stream tcp 0x0 *:3024
+# y se descartan las conexiones (llevan `<--` o `-->`).
+port_pids() {
+  fstat -u "$(id -un)" 2>/dev/null |
+    awk -v sop=":${PORT}" '$NF ~ (sop "$") && $0 !~ /<--|-->/ { print $3 }' |
+    sort -u
+}
+
 # ¿El proceso es el servidor de Next (y no un pid reciclado)?
-is_next_start() {
-  ps -o command= -p "$1" 2>/dev/null | grep -q "next start"
+is_next_server() {
+  ps -o command= -p "$1" 2>/dev/null | grep -Eq "next-server|next start"
 }
 
 # 1. Servidores anteriores **de este puerto** (nunca otro: tumbaría el sitio de al
@@ -49,7 +62,7 @@ is_next_start() {
 stop_previous() {
   if [ -f "$PIDFILE" ]; then
     pid=$(cat "$PIDFILE" 2>/dev/null || true)
-    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && is_next_start "$pid"; then
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && is_next_server "$pid"; then
       echo "[prod-restart] deteniendo el servidor anterior (pid $pid, puerto $PORT)"
       kill "$pid" 2>/dev/null
       waited=0
@@ -63,14 +76,22 @@ stop_previous() {
 
   tries=0
   while [ "$tries" -lt 3 ]; do
-    pids=$(pgrep -f "next start -p${PORT}\$" 2>/dev/null)
+    pids=$(port_pids)
     [ -z "$pids" ] && return 0
-    echo "[prod-restart] deteniendo el servidor anterior del puerto $PORT (pid $(echo "$pids"))"
+    for pid in $pids; do
+      if ! is_next_server "$pid"; then
+        echo "[prod-restart] el puerto $PORT lo ocupa un proceso que no es Next:"
+        ps -o pid=,command= -p "$pid" 2>/dev/null | sed 's/^/  /'
+        echo "[prod-restart] libéralo (o cambia PORT en .env) antes de desplegar."
+        exit 1
+      fi
+    done
+    echo "[prod-restart] deteniendo el servidor anterior del puerto $PORT (pid $(echo $pids))"
     kill $pids 2>/dev/null
     sleep 2
-    pids=$(pgrep -f "next start -p${PORT}\$" 2>/dev/null)
+    pids=$(port_pids)
     [ -z "$pids" ] && return 0
-    echo "[prod-restart] no terminó; lo termino a la fuerza (pid $(echo "$pids"))"
+    echo "[prod-restart] no terminó; lo termino a la fuerza (pid $(echo $pids))"
     kill -9 $pids 2>/dev/null
     sleep 1
     tries=$((tries + 1))
@@ -100,8 +121,10 @@ while ! port_free && [ "$waited" -lt 10 ]; do
   waited=$((waited + 1))
 done
 if ! port_free; then
-  echo "[prod-restart] el puerto $PORT sigue ocupado por otro proceso; no arranco."
-  echo "[prod-restart] mira quién lo tiene (p. ej. \`sockstat -4 -l | grep :$PORT\`) y libéralo."
+  echo "[prod-restart] el puerto $PORT sigue ocupado; no arranco. Lo tiene:"
+  pids=$(port_pids)
+  [ -n "$pids" ] && ps -o pid=,command= -p "$(echo $pids)" 2>/dev/null | sed 's/^/  /'
+  [ -z "$pids" ] && echo "  (no se pudo ver el proceso; prueba: fstat -u $(id -un) | grep :$PORT)"
   exit 1
 fi
 
@@ -191,9 +214,23 @@ main().then((code) => process.exit(code))
 JS
 
 status=$?
+# El que escucha tiene que ser el que acabamos de arrancar (si otro proceso se quedó
+# con el puerto, el 200 vendría de la compilación vieja).
 if [ "$status" -eq 0 ]; then
+  owners=$(port_pids)
+  if [ -n "$owners" ] && ! echo " $owners " | grep -q " $NEW "; then
+    echo "[prod-restart] el puerto $PORT lo atiende otro proceso (pid $(echo $owners)), no el $NEW:"
+    ps -o pid=,command= -p "$(echo $owners)" 2>/dev/null | sed 's/^/  /'
+    echo "[prod-restart] lo detengo y muestro $LOG:"
+    kill "$NEW" 2>/dev/null
+    rm -f "$PIDFILE"
+    tail -n 20 "$LOG"
+    exit 1
+  fi
   echo "[prod-restart] log: $PWD/$LOG"
   echo "[prod-restart] para seguirlo en vivo: tail -f $LOG   (o PROD_FOLLOW=1 make prod)"
+  echo "[prod-restart] sirve en el puerto $PORT de este directorio; si el sitio público no"
+  echo "[prod-restart] cambia, revisa que su vhost proxyee a ese puerto y que el build sea de aquí"
   if [ -n "${PROD_FOLLOW:-}" ]; then
     echo "[prod-restart] siguiendo $LOG; Ctrl-C cierra sólo esta vista, el sitio sigue"
     exec tail -f "$LOG"
