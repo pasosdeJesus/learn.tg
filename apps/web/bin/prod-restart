@@ -53,7 +53,7 @@ port_pids() {
 
 # ¿El proceso es el servidor de Next (y no un pid reciclado)?
 is_next_server() {
-  ps -o command= -p "$1" 2>/dev/null | grep -Eq "next-server|next start"
+  ps -ww -o command= -p "$1" 2>/dev/null | grep -Eq "next-server|next start"
 }
 
 # 1. Servidores anteriores **de este puerto** (nunca otro: tumbaría el sitio de al
@@ -81,7 +81,7 @@ stop_previous() {
     for pid in $pids; do
       if ! is_next_server "$pid"; then
         echo "[prod-restart] el puerto $PORT lo ocupa un proceso que no es Next:"
-        ps -o pid=,command= -p "$pid" 2>/dev/null | sed 's/^/  /'
+        ps -ww -o pid=,command= -p "$pid" 2>/dev/null | sed 's/^/  /'
         echo "[prod-restart] libéralo (o cambia PORT en .env) antes de desplegar."
         exit 1
       fi
@@ -97,6 +97,57 @@ stop_previous() {
     tries=$((tries + 1))
   done
 }
+
+# `make prod-check` / `bin/prod-restart --check`: informar, antes del build (que
+# tarda minutos), quién tiene el puerto; no detiene nada. El puerto es la identidad
+# del sitio: si lo atiende el servidor de producción registrado en `tmp/prod.pid`,
+# `make prod` lo reemplaza al final. Si lo atiende otro Next (un `next dev`, un
+# servidor huérfano de un arranque a mano) o un proceso ajeno, se aborta ahora:
+# descubrirlo con un `EADDRINUSE` después del build deja el sitio sirviendo la
+# compilación vieja.
+if [ "${1:-}" = "--check" ]; then
+  if port_free; then
+    echo "[prod-check] puerto $PORT libre (PORT de apps/.env): sigo con el build"
+    exit 0
+  fi
+  pids=$(port_pids)
+  if [ -z "$pids" ]; then
+    echo "[prod-check] algo escucha en el puerto $PORT y no pude ver qué proceso es"
+    echo "  no sigo: el build tarda minutos y el arranque moriría con EADDRINUSE"
+    echo "  para verlo: fstat -u $(id -un) | grep :$PORT"
+    echo "  si es otro sitio de la máquina, cambia PORT en apps/.env"
+    exit 1
+  fi
+  echo "[prod-check] el puerto $PORT ya está en uso:"
+  for pid in $pids; do
+    ps -ww -o pid=,command= -p "$pid" 2>/dev/null | sed 's/^/  /'
+  done
+  prev=$(cat "$PIDFILE" 2>/dev/null || true)
+  mine=0
+  for pid in $pids; do
+    [ -n "$prev" ] && [ "$pid" = "$prev" ] && mine=1
+  done
+  if [ "$mine" = 1 ]; then
+    echo "[prod-check] es el servidor de producción de este sitio (pid $prev, tmp/prod.pid)"
+    echo "[prod-check] sigo: al final del build lo detendré y arrancaré la compilación nueva"
+    echo "[prod-check] el log queda en $PWD/$LOG; para seguirlo: tail -f $LOG"
+    exit 0
+  fi
+  for pid in $pids; do
+    if ! is_next_server "$pid"; then
+      echo "[prod-check] no es un servidor de este sitio: libéralo (kill $pid) o cambia PORT en apps/.env"
+      echo "[prod-check] no sigo: el build tarda minutos y el arranque moriría con EADDRINUSE"
+      exit 1
+    fi
+  done
+  echo "[prod-check] es un servidor Next que no registró este despliegue (tmp/prod.pid: ${prev:-ninguno}):"
+  echo "  si es el sitio de desarrollo (make dev), deténlo antes de compilar:"
+  echo "    misma máquina y misma base; el build compite por memoria y el 2026-12-08 un"
+  echo "    EADDRINUSE así dejó el sitio sirviendo la compilación vieja"
+  echo "  si es un servidor de producción huérfano, detenlo con: make prod-stop   (o: kill $(echo $pids))"
+  echo "[prod-check] no sigo; vuelve a correr make prod cuando el puerto esté libre"
+  exit 1
+fi
 
 # `make prod-stop` / `bin/prod-restart --stop`: sólo detener, sin arrancar.
 if [ "${1:-}" = "--stop" ]; then
@@ -123,7 +174,7 @@ done
 if ! port_free; then
   echo "[prod-restart] el puerto $PORT sigue ocupado; no arranco. Lo tiene:"
   pids=$(port_pids)
-  [ -n "$pids" ] && ps -o pid=,command= -p "$(echo $pids)" 2>/dev/null | sed 's/^/  /'
+  [ -n "$pids" ] && ps -ww -o pid=,command= -p "$(echo $pids)" 2>/dev/null | sed 's/^/  /'
   [ -z "$pids" ] && echo "  (no se pudo ver el proceso; prueba: fstat -u $(id -un) | grep :$PORT)"
   exit 1
 fi
@@ -220,7 +271,7 @@ if [ "$status" -eq 0 ]; then
   owners=$(port_pids)
   if [ -n "$owners" ] && ! echo " $owners " | grep -q " $NEW "; then
     echo "[prod-restart] el puerto $PORT lo atiende otro proceso (pid $(echo $owners)), no el $NEW:"
-    ps -o pid=,command= -p "$(echo $owners)" 2>/dev/null | sed 's/^/  /'
+    ps -ww -o pid=,command= -p "$(echo $owners)" 2>/dev/null | sed 's/^/  /'
     echo "[prod-restart] lo detengo y muestro $LOG:"
     kill "$NEW" 2>/dev/null
     rm -f "$PIDFILE"

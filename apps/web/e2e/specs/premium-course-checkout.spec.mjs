@@ -195,13 +195,18 @@ async function main() {
   // volverse pastor si su iglesia ya tiene pastor principal (409). La elegida con
   // `E2E_WALLET` / `--wallet` se respeta.
   const selector = walletSelector()
+  // La iglesia lleva el sufijo de la billetera: con un nombre fijo, la primera billetera
+  // queda como pastora principal y cualquier billetera **nueva** recibe 409 («su iglesia ya
+  // tiene pastor principal»), que es lo que dejó a esta spec sin poder fundar una cuenta nueva
+  // el 2026-12-10. El verificador usa el mismo nombre al confirmar la sede (más abajo).
+  const churchName = (address) => `E2E Checkout ${address.slice(2, 8)}`
   const fillPastorProfile = async (key, address) => {
     const email = `checkout-${address.slice(2, 10).toLowerCase()}@learn.tg`
     const session = await siweSignIn(key, address)
     // Sierra Leone (país piloto), cristiano y no sionista.
     await apiPatch('/api/profile', {
       nombre: 'E2E Checkout', email, pais_id: 694, religion_id: 2,
-      position_israel_gaza: 'no', place_of_worship: 'E2E Checkout Church',
+      position_israel_gaza: 'no', place_of_worship: churchName(address),
       place_of_worship_location: 'Freetown', church_relationship: 'pastor',
     }, { walletAddress: address }, session.cookies)
     return { email, session }
@@ -246,6 +251,12 @@ async function main() {
         .then((r) => r.data)
         .catch(() => ({}))
       const ownsCourse = (mine.courses || []).some((row) => [10, 11].includes(Number(row.course_id)))
+      if (ownsCourse && FUND_FRESH) {
+        // Con FUND_FRESH se busca una billetera **sin** el curso: aceptar una que ya lo tiene
+        // convierte la corrida en un no-op (el 2026-12-10 no agregó pastor al registro).
+        console.log(`  [i] ${short(address)} ya tiene el curso: con FUND_FRESH se busca otra`)
+        continue
+      }
       if (ownsCourse && !fallbackProfile) {
         fallbackProfile = profile
         fallbackWallet = { key, address, from: candidate.from }
@@ -284,7 +295,7 @@ async function main() {
   const profile = await axios.get(`${SITE}/api/profile?walletAddress=${encodeURIComponent(addr)}`, { httpsAgent, headers: { Cookie: pastorProfile.session.cookies } }).then(r => r.data)
   await apiPatch(`/api/admin/user/${profile.id}`, {
     verified_place_of_worship_location: 'Freetown',
-    verified_place_of_worship: 'E2E Checkout Church',
+    verified_place_of_worship: churchName(addr),
     verified_church_relationship: 'pastor',
   }, { wallet: verifier.addr }, vAuth.cookies)
 

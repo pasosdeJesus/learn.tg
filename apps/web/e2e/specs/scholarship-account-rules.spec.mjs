@@ -25,7 +25,7 @@ import { loadVerifierWallet } from '../helpers/e2e-wallet.mjs'
 import { apiOn } from '../helpers/e2e-fixture.mjs'
 import { createTestWallet } from '../helpers/in-app-wallet.mjs'
 import { listWallets, rememberWallet } from '../helpers/e2e-wallets-registry.mjs'
-import { ensureCoursePastors, freeCoursePastors } from '../helpers/seed-course-pastor.mjs'
+import { ensureCoursePastors } from '../helpers/seed-course-pastor.mjs'
 import { answersFromGuideFile, openCrosswordOnline, solveCrossword } from '../helpers/crossword.mjs'
 
 const LANG = 'en'
@@ -199,47 +199,66 @@ async function main() {
   const { base } = resolveSiteTarget(env)
 
   // Una cuenta con el curso GD y **dos** guías sin beca: una para pagar y otra para el
-  // enfriamiento. Se busca en el registro; si ninguna sirve se compra el curso para una
-  // billetera nueva (`ensureCoursePastors`), que es lo que gasta una beca de testnet.
+  // enfriamiento. Se busca en el registro; las cuentas del registro se gastan (una guía por
+  // corrida y el enfriamiento de 24 h), así que cuando ninguna sirve hay que **comprar** una
+  // cuenta nueva con sus seis guías libres: por eso `ensureCoursePastors` va con `force` (sin
+  // él se conformaba con «algún pastor con el curso», aunque ya tuviera cinco becas pagadas y
+  // sólo una guía libre — el caso del 2026-12-10) y se reintenta hasta `PURCHASES` veces.
   const browser = await launchBrowser(env.headless)
+  const PURCHASES = 3
+  const checked = new Set()
   let owner = null
   let ownerPage = null
   let unpaid = []
-  for (const candidate of courseOwners()) {
-    const page = await newPage(browser, candidate.address, timeout)
-    try {
-      await setupE2EAuth(page, candidate.address, candidate.privateKey, chainId, base)
-    } catch (error) {
-      console.log(`  [nota] ${candidate.address.slice(0, 10)}… sin sesión: ${error.message.slice(0, 80)}`)
+  let purchases = 0
+
+  const tryCandidates = async () => {
+    for (const candidate of courseOwners()) {
+      if (checked.has(candidate.address)) continue
+      checked.add(candidate.address)
+      const page = await newPage(browser, candidate.address, timeout)
+      try {
+        await setupE2EAuth(page, candidate.address, candidate.privateKey, chainId, base)
+      } catch (error) {
+        console.log(`  [nota] ${candidate.address.slice(0, 10)}… sin sesión: ${error.message.slice(0, 80)}`)
+        await page.close().catch(() => {})
+        continue
+      }
+      const free = await unpaidGuides(page, candidate.address)
+      if (free.length >= 2) {
+        owner = candidate
+        ownerPage = page
+        unpaid = free
+        ok(`cuenta con el curso y guías sin beca: ${owner.address.slice(0, 10)}… (${free.join(', ')})`)
+        return true
+      }
+      console.log(
+        `  [nota] ${candidate.address.slice(0, 10)}… tiene ${free.length} guía(s) sin beca ` +
+          `(${free.join(', ') || 'ninguna'}) y se necesitan dos`,
+      )
       await page.close().catch(() => {})
-      continue
     }
-    const free = await unpaidGuides(page, candidate.address)
-    if (free.length >= 2) {
-      owner = candidate
-      ownerPage = page
-      unpaid = free
-      ok(`cuenta con el curso y guías sin beca: ${owner.address.slice(0, 10)}…`)
-      break
-    }
-    await page.close().catch(() => {})
+    return false
   }
 
-  if (!owner) {
-    console.log('  [nota] ninguna cuenta del registro tiene dos guías sin beca: se compra el curso')
-    const seeded = ensureCoursePastors(1, { log: (m) => console.log(m) })
-    // La cuenta comprada (o la última del registro) es la que conserva sus seis guías sin beca.
-    const fresh = [...freeCoursePastors()].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]
-    if (!seeded.ok || !fresh) {
-      console.log('  [SKIP] no se pudo preparar una cuenta con dos guías sin beca')
+  while (!(await tryCandidates()) && purchases < PURCHASES) {
+    purchases += 1
+    console.log(`  [nota] ninguna cuenta del registro sirve: se compra una cuenta nueva (${purchases}/${PURCHASES})`)
+    const seeded = ensureCoursePastors(1, { log: (m) => console.log(m), force: true })
+    if (!seeded.ok) {
+      console.log('  [SKIP] no se pudo comprar una cuenta con el curso y sus guías libres')
       await browser.close()
       process.exit(0)
     }
-    owner = fresh
-    ownerPage = await newPage(browser, owner.address, timeout)
-    await setupE2EAuth(ownerPage, owner.address, owner.privateKey, chainId, base)
-    unpaid = await unpaidGuides(ownerPage, owner.address)
-    ok(`cuenta comprada para esta corrida: ${owner.address.slice(0, 10)}…`)
+  }
+
+  if (!owner) {
+    console.log(
+      `  [SKIP] tras ${purchases} compra(s) no hay cuenta con dos guías sin beca ` +
+        'resolubles con el Markdown local',
+    )
+    await browser.close()
+    process.exit(0)
   }
 
   if (unpaid.length < 2) {

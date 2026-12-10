@@ -555,6 +555,16 @@ derribó el dev server por OOM.)
    usa `exec` para que el pid que `make prod` registra **sea** el servidor y no un shell que lo
    envuelve. Para parar el sitio: `make prod-stop` (sólo ese puerto).
 
+   **Chequeo previo al build (`make prod-check`, 2026-12-10).** El puerto es la identidad del
+   sitio, así que `apps/web/bin/prod-restart --check` lo mira **antes** del build, que tarda
+   minutos: si está libre sigue; si lo atiende el servidor registrado en `tmp/prod.pid` avisa
+   que lo reemplazará al final (y dónde queda el log); si lo atiende un Next que no registró
+   este despliegue (un `next dev`, o un `bin/start` a mano) o un proceso ajeno, muestra el pid
+   y el comando y **aborta**, en vez de descubrirlo con un `EADDRINUSE` después del build y
+   dejar el sitio sirviendo la compilación vieja. Es el primer paso de `make prod` en los dos
+   Makefiles y se puede correr solo: `make prod-check` desde la raíz (que además expone `prod`,
+   `prod-stop` y `dev` delegando en `apps/web`) o desde `apps/web`.
+
    **La identidad del servidor es el puerto, no el título del proceso.** Next reescribe el
    título a `node: next-server (v16.5.1)`, así que `pgrep -f "next start -p<puerto>"` devuelve
    vacío con el servidor arriba (medido el 2026-12-09 en el sitio de desarrollo, que comparte

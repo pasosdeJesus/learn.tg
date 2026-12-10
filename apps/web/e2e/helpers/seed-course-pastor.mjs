@@ -35,14 +35,18 @@ export function freeCoursePastors() {
  *
  * @returns {{ ok: boolean, free: any[], attempts: number, exit?: number|null }}
  */
-export function ensureCoursePastors(wanted = 1, { log = console.log } = {}) {
+export function ensureCoursePastors(wanted = 1, { log = console.log, force = false } = {}) {
   const target = Math.max(1, Number(wanted) || 1)
   let free = freeCoursePastors()
   let attempts = 0
-  while (free.length < target && attempts < target) {
+  let grew = false
+  // `force` compra aunque ya haya pastores con el curso: hay llamadores que necesitan una
+  // cuenta **nueva** (con sus seis guías sin beca), no sólo «algún pastor con el curso».
+  const done = () => (force ? attempts >= target && grew : free.length >= target)
+  while (!done() && attempts < target) {
     attempts += 1
     log(
-      `  [seed] faltan pastores con el curso GD (${free.length}/${target}): ` +
+      `  [seed] pastores con el curso GD libres: ${free.length} (se busca ${target} nuevo(s)): ` +
         `comprando uno — FUND_FRESH=1 make test-e2e-spec SPEC=premium-course-checkout`,
     )
     const run = spawnSync('make', ['test-e2e-spec', 'SPEC=premium-course-checkout'], {
@@ -58,8 +62,9 @@ export function ensureCoursePastors(wanted = 1, { log = console.log } = {}) {
       )
       return { ok: false, free, attempts, exit: run.status }
     }
+    grew = true
     free = after
     log(`  [seed] ahora hay ${free.length} pastor(es) con el curso GD libre(s)`)
   }
-  return { ok: free.length >= target, free, attempts }
+  return { ok: force ? grew : free.length >= target, free, attempts }
 }

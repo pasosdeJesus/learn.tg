@@ -250,11 +250,18 @@ dev:
 # compilación vieja). El servidor queda en su propia sesión (un Ctrl-C no lo tumba) y
 # el log va a prod.log: `tail -f prod.log`, o `PROD_FOLLOW=1 make prod` para que el
 # target termine siguiéndolo. `make prod-stop` detiene sólo ese puerto.
-prod: build-guard engines-assets pwa-clean
+# Primero `prod-check`: si el puerto ya está ocupado avisa quién lo tiene y, cuando no
+# es el servidor de producción de este sitio, aborta antes del build (que tarda
+# minutos) en vez de morir con EADDRINUSE y dejar el sitio sirviendo lo viejo.
+prod: prod-check build-guard engines-assets pwa-clean
 	(cd ../.. && pnpm i)
 	$(MAKE) engines-dist diagrams credential-icons next-patch-check swc-wasm
 	NODE_OPTIONS="--max-old-space-size=2048" WEBPACK_PARALLELISM="$${WEBPACK_PARALLELISM:-8}" sh bin/build
 	./bin/prod-restart
+
+.PHONY: prod-check
+prod-check:
+	./bin/prod-restart --check
 
 .PHONY: prod-stop
 prod-stop:

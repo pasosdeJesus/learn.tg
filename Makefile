@@ -1,4 +1,5 @@
 .PHONY: all install env-check build test type check engines-dist
+.PHONY: prod prod-check prod-stop dev
 
 # `all` vive en la raíz del workspace: una sola instalación para todas las apps.
 all: install env-check engines-dist build
@@ -44,3 +45,22 @@ check:
 # máquina: los artefactos son gitignored y no están en todos los clones).
 check-structure:
 	@./apps/web/bin/m m:check
+
+# Servidores: `prod` compila y arranca el sitio (apps/web, Next) y `dev` sirve con
+# recarga. Los dos usan el `PORT` de `apps/.env`, así que el puerto es la identidad
+# del sitio: `prod-check` dice quién lo tiene antes de compilar y aborta si el que
+# lo tiene no es el servidor de producción de este sitio (un `next dev`, un Next
+# huérfano o un proceso ajeno). Un `EADDRINUSE` descubierto después del build deja
+# el sitio sirviendo la compilación vieja (2026-12-08).
+prod-check:
+	@./apps/web/bin/prod-restart --check
+
+prod: prod-check
+	@echo "==> Compilando y arrancando apps/web (prod)"
+	@(cd apps/web && $(MAKE) prod)
+
+prod-stop:
+	@(cd apps/web && $(MAKE) prod-stop)
+
+dev:
+	@(cd apps/web && $(MAKE) dev)
