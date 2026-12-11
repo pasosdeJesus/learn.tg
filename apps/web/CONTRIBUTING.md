@@ -270,6 +270,34 @@ https://github.com/pasosdeJesus/learn.tg/issues/302) se aplica **solo** con
 `make all`/`make prod` ya lo verifican antes de compilar. Para regenerarlo, ver el
 issue (nunca editar `node_modules` a mano).
 
+### TypeScript build cache after a dependency upgrade
+
+`make type` uses `incremental: true`, so it keeps `tsconfig.tsbuildinfo` and
+`tsconfig.test.tsbuildinfo` (gitignored). Right after `pnpm install` replaces a
+workspace dependency (for example a `@pasosdejesus/m` bump), those caches describe
+the **previous** tree and `tsc` can abort:
+
+```text
+# Fatal error in , line 0
+# Check failed: (result.ptr) != nullptr.
+Abort trap (core dumped)
+```
+
+or report errors that do not exist in the source. The remedy is to drop the caches
+and rerun:
+
+```sh
+cd apps/web
+rm -f tsconfig.tsbuildinfo tsconfig.test.tsbuildinfo
+make type
+```
+
+This is **not specific to OpenBSD**: it is TypeScript's incremental cache on V8, and
+it would happen on Linux or macOS too. It is *not* a memory problem either: on
+2026-12-11 the check peaked at ~0.8 GB of the 16 GB of this VM, so raising
+`--max-old-space-size` is not the fix. A core file (`node.core`, gitignored) may be
+left behind; it is safe to delete.
+
 **Why sub-targets?** On OpenBSD, running all tests at once via `pnpm coverage`
 can hit esbuild memory limits. The sub-targets run isolated Vitest processes
 that stay within safe memory bounds. They also complete faster since they
