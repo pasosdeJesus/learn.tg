@@ -8,6 +8,14 @@ import {
   verifyPartnerSignature,
 } from '@/lib/partner-request'
 
+// `IS_PRODUCTION` decide si el comodín vale (doc/claims-emitter.md §4).
+const config = vi.hoisted(() => ({ production: false }))
+vi.mock('@learn-tg/rewards/lib/config', () => ({
+  get IS_PRODUCTION() {
+    return config.production
+  },
+}))
+
 const PARTNER_KEY = generatePrivateKey()
 const PARTNER = privateKeyToAccount(PARTNER_KEY)
 const WALLET = '0x1234567890abcdef1234567890abcdef12345678'
@@ -26,6 +34,7 @@ describe('partner requests', () => {
     vi.stubEnv('AUTHORIZED_VERIFIERS', PARTNER.address)
   })
   afterEach(() => {
+    config.production = false
     vi.unstubAllEnvs()
     resetRateLimits()
   })
@@ -74,8 +83,9 @@ describe('partner requests', () => {
     ).toEqual({ ok: false, reason: 'unauthorized' })
   })
 
-  it('keeps the wildcard in development but ignores it in production', async () => {
+  it('keeps the wildcard outside production but ignores it in production', async () => {
     vi.stubEnv('AUTHORIZED_VERIFIERS', '*')
+    config.production = false
     expect(getAuthorizedVerifiers()).toEqual(['*'])
 
     const stranger = privateKeyToAccount(generatePrivateKey())
@@ -84,7 +94,7 @@ describe('partner requests', () => {
     const signature = await stranger.sign({ hash: hashMessage(packed) })
     expect(await verifyPartnerSignature({ wallet: WALLET, timestamp, signature })).toMatchObject({ ok: true })
 
-    vi.stubEnv('NODE_ENV', 'production')
+    config.production = true
     expect(getAuthorizedVerifiers()).toEqual([])
     expect(
       await verifyPartnerSignature({ wallet: WALLET, timestamp, signature }),

@@ -272,10 +272,10 @@ issue (nunca editar `node_modules` a mano).
 
 ### TypeScript build cache after a dependency upgrade
 
-`make type` uses `incremental: true`, so it keeps `tsconfig.tsbuildinfo` and
-`tsconfig.test.tsbuildinfo` (gitignored). Right after `pnpm install` replaces a
-workspace dependency (for example a `@pasosdejesus/m` bump), those caches describe
-the **previous** tree and `tsc` can abort:
+`make type` reads two kinds of **generated** inputs: the incremental caches
+(`tsconfig.tsbuildinfo`, `tsconfig.test.tsbuildinfo`) and the types Next generates
+(`.next/types`, `.next/dev/types`, both gitignored). When one of them is stale or
+half-written, `tsc` can abort with a V8 error:
 
 ```text
 # Fatal error in , line 0
@@ -283,20 +283,23 @@ the **previous** tree and `tsc` can abort:
 Abort trap (core dumped)
 ```
 
-or report errors that do not exist in the source. The remedy is to drop the caches
-and rerun:
+or report errors that do not exist in the source. The known triggers are
+`pnpm install` replacing a workspace dependency (e.g. a `@pasosdejesus/m` bump) and
+stopping `bin/dev` in the middle of its first compile. The remedy is to drop the
+generated inputs and rerun:
 
 ```sh
 cd apps/web
 rm -f tsconfig.tsbuildinfo tsconfig.test.tsbuildinfo
+rm -rf .next/types .next/dev/types     # or the whole .next/
 make type
 ```
 
-This is **not specific to OpenBSD**: it is TypeScript's incremental cache on V8, and
-it would happen on Linux or macOS too. It is *not* a memory problem either: on
-2026-12-11 the check peaked at ~0.8 GB of the 16 GB of this VM, so raising
-`--max-old-space-size` is not the fix. A core file (`node.core`, gitignored) may be
-left behind; it is safe to delete.
+This is **not specific to OpenBSD** (it is TypeScript on V8 and would happen on
+Linux or macOS) and **not a memory problem**: the check peaks around 0.8 GB of this
+VM's 16 GB. Raising the heap is not the fix and can make it worse: asking for more
+than the free memory aborts with `libc++abi: terminating ... std::bad_alloc`. A core
+file (`node.core`, gitignored) may be left behind; it is safe to delete.
 
 **Why sub-targets?** On OpenBSD, running all tests at once via `pnpm coverage`
 can hit esbuild memory limits. The sub-targets run isolated Vitest processes

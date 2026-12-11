@@ -92,6 +92,41 @@ package had no `prepare`, so on the dev checkout `bin/m db:migrate` (which impor
 the engine's migration factory) failed right after a `pnpm install` with no build.
 A unit test guards it (`apps/web/lib/__tests__/engine-prepare.test.ts`).
 
+### Settings that live on the machine that serves the site, not here
+
+`apps/.env` on this VM feeds the **sandbox** (`http://localhost:4000`) and the
+scripts run from here. Each deployed site reads **its own** environment (the
+operator s), so a variable added here does not reach `learn.tg:9001` or
+`learn.tg`, and the other way around. These matter:
+
+| Group | Where it must be set | What happens when it is missing on the site |
+|---|---|---|
+| `CLAIMS_AUDIENCES`, `CLAIMS_SECRET_<AUD>`, `CLAIMS_ISSUER` | The machine serving the site (its `.env` or process environment), then restart | `/api/claims` answers `404 unknown_audience` (fail closed) |
+| `AUTHORIZED_VERIFIERS` (partner signers) | Same machine | Partner-signed routes answer `403 Unauthorized partner` even with a valid signature. `*` works on the dev site and is ignored only on `IS_PRODUCTION` (`NEXT_PUBLIC_AUTH_URL=https://learn.tg`) |
+| `NEXT_PUBLIC_*` (contract addresses aside, see *Contract addresses*) | Baked at **build** time | The site keeps serving the previous bundle until `make prod` runs there |
+
+`doc/claims-emitter.md` §4 lists the claims variables. The secret is per site and
+is **shared with that site's server** (HS256), so it is copied over a secure
+channel and never committed. To check one is loaded on the serving machine without
+printing it:
+
+```sh
+cd apps/web && node -e "
+const d = require('dotenv').config({ path: '../.env' }).parsed || {}
+console.log('audiencias:', d.CLAIMS_AUDIENCES || 'MISSING')
+console.log('secreto sivel3:', (d.CLAIMS_SECRET_SIVEL3 || '').length + ' chars')
+"
+```
+
+Rotation is per site: change `CLAIMS_SECRET_<AUD>` on that machine and restart; the
+other sites keep working, and the tokens issued with the old secret die within
+5 minutes (`doc/claims-emitter.md` §5).
+
+From this VM the only way to test those settings is over HTTPS against the site:
+the agent can sign with the partner key of the sandbox when that address is the one
+listed on the serving machine (`SIVEL_ADDRESS` here points at the local test
+wallet), but it cannot read or set their environment.
+
 ## Wallets
 
 ### Production — one wallet per role

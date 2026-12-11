@@ -163,15 +163,17 @@ What follows is only what those files do not tell you.
    (`rewards`, `gdcluster`, `mr519` here): the CLI skips them instead of warning about
    `next/*` imports. Without `--prepare`, run `pnpm install` and `make engines-dist`
    yourself.
-11. **A stale TypeScript cache after a dependency upgrade.** `make type` runs with
-   `incremental: true`, so `apps/web/tsconfig*.tsbuildinfo` (gitignored) describes the
-   previous dependency tree. Right after `pnpm install` changes a workspace dependency
-   (e.g. a `@pasosdejesus/m` bump), `tsc` can die with a V8 abort
-   (`Check failed: (result.ptr) != nullptr`, `Abort trap (core dumped)`) or report
-   errors that are not in the source. Delete the caches and rerun:
-   `rm -f apps/web/tsconfig.tsbuildinfo apps/web/tsconfig.test.tsbuildinfo && (cd
-   apps/web && make type)`. It is not OpenBSD-specific and not a memory problem (the
-   measured peak is under 1 GB): `apps/web/CONTRIBUTING.md` has the note for developers.
+11. **Stale generated types break `make type`.** `tsc` reads the incremental caches
+   (`apps/web/tsconfig*.tsbuildinfo`) and the types Next generates
+   (`apps/web/.next/types`, `.next/dev/types`); when one is stale or half-written it can
+   die with a V8 abort (`Check failed: (result.ptr) != nullptr`, `Abort trap (core
+   dumped)`) or report errors that are not in the source. Triggers seen: `pnpm install`
+   changing a workspace dependency (e.g. a `@pasosdejesus/m` bump) and stopping `bin/dev`
+   mid-compile. Delete the generated inputs and rerun:
+   `rm -f apps/web/tsconfig*.tsbuildinfo && rm -rf apps/web/.next/types
+   apps/web/.next/dev/types && (cd apps/web && make type)`. Not OpenBSD-specific and not
+   memory (peak under 1 GB); a bigger `--max-old-space-size` can itself abort with
+   `std::bad_alloc`. Details in `apps/web/CONTRIBUTING.md`.
 
 **Definition of done:** `make type` plus the affected `make test*` targets green;
 `bin/m eng:verify` and `make eng-check` green when engines or the model change; the

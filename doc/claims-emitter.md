@@ -90,7 +90,10 @@ AUTHORIZED_VERIFIERS="SIVEL_ADDRESS,STABLESL_ADDRESS"   # partner signers
 - A secret shorter than 32 bytes is treated as missing (fail closed).
 - Enabling a site is adding its `aud` to `CLAIMS_AUDIENCES` and its secret; rotating
   is changing one secret. No deploy is needed for the other sites.
-- `AUTHORIZED_VERIFIERS=*` (test mode) is **ignored** when `NODE_ENV=production`.
+- `AUTHORIZED_VERIFIERS=*` (test mode) is **ignored on the production site**
+  (`IS_PRODUCTION`, i.e. `NEXT_PUBLIC_AUTH_URL=https://learn.tg`). The development site
+  `learn.tg:9001` builds with `NODE_ENV=production` too, so `NODE_ENV` is not the signal:
+  there the wildcard still works.
 
 ## 5. Failures (all fail closed)
 

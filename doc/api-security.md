@@ -21,8 +21,10 @@ The partner-signed class (R-#313) is what `/api/verify`, `/api/claims` and
 `keccak256(encodePacked(wallet, timestamp))` with `personal_sign`, the signer must be
 in `AUTHORIZED_VERIFIERS`, the window is 5 minutes and each route applies the
 per-IP limit of `@pasosdejesus/m/ratelimit`. `AUTHORIZED_VERIFIERS=*` (test mode) is
-ignored when `NODE_ENV=production`. These routes never authenticate a person: they
-answer claims about a wallet the partner already knows.
+ignored on the **production site** (`IS_PRODUCTION`: `NEXT_PUBLIC_AUTH_URL=https://learn.tg`);
+`learn.tg:9001` also builds with `NODE_ENV=production` but is development, so it keeps the
+wildcard. These routes never authenticate a person: they answer claims about a wallet the
+partner already knows.
 
 > **Auth model (R-#227 + R-#233 Fase 2, extended by R-#265/R-#250):**
 > `authenticateUser` validates the NextAuth session cookie (JWT) and that is

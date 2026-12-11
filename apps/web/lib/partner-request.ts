@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { keccak256, encodePacked, hashMessage, recoverAddress, type Address } from 'viem'
 import { checkRateLimit } from '@pasosdejesus/m/ratelimit'
+import { IS_PRODUCTION } from '@learn-tg/rewards/lib/config'
 
 /**
  * Firma de socio de las rutas servidor-a-servidor (R-#313, `m/REQ/78` §2.7).
@@ -10,21 +11,24 @@ import { checkRateLimit } from '@pasosdejesus/m/ratelimit'
  * firmante, se comprueba la ventana de 5 minutos y que esté en
  * `AUTHORIZED_VERIFIERS` (direcciones o nombres de variables de entorno).
  *
- * `AUTHORIZED_VERIFIERS=*` (modo de prueba) se ignora **fuera de desarrollo**: una
- * instalación de producción no puede aceptar cualquier firmante.
+ * `AUTHORIZED_VERIFIERS=*` (modo de prueba) se ignora en el **sitio de producción**
+ * (`IS_PRODUCTION`, es decir `NEXT_PUBLIC_AUTH_URL=https://learn.tg`): el sitio de
+ * desarrollo `learn.tg:9001` también compila con `NODE_ENV=production` pero sigue
+ * siendo desarrollo, así que ahí el comodín vale.
  */
 
 export const PARTNER_TIMESTAMP_WINDOW = 300
 
 /**
- * Lista de firmantes autorizados. `*` sólo vale fuera de producción: en producción
- * se descarta y se registra, para que una variable mal puesta no anule la llave.
+ * Lista de firmantes autorizados. `*` sólo vale fuera del sitio de producción (el
+ * de desarrollo sí lo admite); en producción se descarta y se registra, para que
+ * una variable mal puesta no anule la llave.
  */
 export function getAuthorizedVerifiers(): string[] {
   const raw = process.env.AUTHORIZED_VERIFIERS || ''
   if (!raw) return []
   if (raw.trim() === '*') {
-    if (process.env.NODE_ENV === 'production') {
+    if (IS_PRODUCTION) {
       console.error('[PartnerAPI] AUTHORIZED_VERIFIERS=* is ignored in production')
       return []
     }
