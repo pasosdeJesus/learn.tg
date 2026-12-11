@@ -10,6 +10,16 @@ itself (data model, copying rules, pastor bonus) is in
 > for other wallets **and** every `/api/admin/*` route checks the same list
 > server-side (`authenticateAdmin`), so the client-side check is only comfort.
 > Route rules: [api-security.md](api-security.md).
+>
+> **`403 Access denied` has four causes** and the client sees the same answer for all of
+> them: the request did not carry `?wallet=<address>` (the identity hint every panel call
+> adds, `lib/admin-fetch.ts`), the session cookie does not belong to that wallet, the
+> wallet is not in the list, or the list is empty in this build (`NEXT_PUBLIC_*` is baked
+> at compile time, so editing `.env` needs `make prod`). Start the server with
+> `DEBUG_AUTH=1` and each attempt logs which one it was — the address prefix only, never
+> the list — e.g. `[admin-auth] 0x84272a6d… sin pista \`wallet\` en la petición`.
+> To give a wallet access: add it to `NEXT_PUBLIC_VERIFIER_WALLET` and rebuild; anyone in
+> that list can also **edit** users and churches, so remove it the same way.
 
 ## Dashboard (`/{lang}/admin`)
 
