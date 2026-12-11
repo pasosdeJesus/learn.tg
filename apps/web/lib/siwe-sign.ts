@@ -4,12 +4,12 @@
  * Sign a SIWE message with a known address (R-#288). The sign-in flows sign as part
  * of entering; the handover accept needs a fresh signature from the wallet that is
  * already in session, with the same domain/chain/nonce policy as `lib/in-app-siwe.ts`
- * and `ConnectWalletButton`, so `lib/siwe-server.ts` accepts it.
+ * and `ConnectWalletButton`, so `lib/siwe-server.ts` accepts it. The message text
+ * comes from `lib/siwe-message.ts` (built with `@pasosdejesus/m/auth/siwe`).
  */
-import { SiweMessage } from 'siwe'
-import { getAddress } from 'viem'
 import type { Eip1193Provider } from '@pasosdejesus/m/wallet'
 import { getAppChain } from '@/lib/app-chain'
+import { buildLearnTgSiweMessage } from '@/lib/siwe-message'
 
 export type SiweSignFailure = 'no-provider' | 'wrong-account' | 'no-csrf' | 'cancelled'
 
@@ -51,15 +51,13 @@ export async function signSiweForAddress(
   const { csrfToken } = (await response.json().catch(() => ({}))) as { csrfToken?: string }
   if (!csrfToken) throw new SiweSignError('no-csrf')
 
-  const message = new SiweMessage({
-    domain: window.location.host,
-    address: getAddress(address),
-    statement: 'Sign in to Learn through games.',
-    uri: window.location.origin,
-    version: '1',
-    chainId: getAppChain().id,
+  const message = buildLearnTgSiweMessage({
+    address,
     nonce: csrfToken,
-  }).prepareMessage()
+    chainId: getAppChain().id,
+    domain: window.location.host,
+    uri: window.location.origin,
+  })
 
   let signature: string
   try {

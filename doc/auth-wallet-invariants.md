@@ -68,6 +68,11 @@ not break.
 - SIWE signs the **host you actually visit**: the allowlist is `learn.tg`,
   `learntg.pdj.app` (and their `:9001`) plus `localhost`, `localhost:4000`,
   `localhost:4300` outside production; the chain must be 42220 or 11142220.
+- The SIWE **text is built in one place**, `lib/siwe-message.ts` (over
+  `buildSiweMessage` from `@pasosdejesus/m/auth/siwe`), and verified with
+  `verifySiwe`/`parseSiweMessage` from the same subpath (sign-in in
+  `auth-options.ts`, second wallet in `lib/siwe-server.ts`). Do not hand-build a
+  message with the `siwe` package in app code: a byte of drift breaks sign-in.
 
 ## 5. The in-app wallet
 

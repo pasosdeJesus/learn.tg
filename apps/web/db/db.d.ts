@@ -949,6 +949,17 @@ export interface Heb412GenPlantillahcr {
   vista: string | null;
 }
 
+export interface MGni {
+  created_at: Generated<Timestamp | null>;
+  gni: Numeric;
+  id: Generated<number>;
+  indicator: string;
+  pais_id: number;
+  source: Generated<string | null>;
+  updated_at: Generated<Timestamp | null>;
+  year: number;
+}
+
 export interface MHdi {
   created_at: Generated<Timestamp | null>;
   hdi: Numeric;
@@ -1842,6 +1853,7 @@ export interface DB {
   heb412_gen_plantilladoc: Heb412GenPlantilladoc;
   heb412_gen_plantillahcm: Heb412GenPlantillahcm;
   heb412_gen_plantillahcr: Heb412GenPlantillahcr;
+  m_gni: MGni;
   m_hdi: MHdi;
   mr519_gen_campo: Mr519GenCampo;
   mr519_gen_encuestapersona: Mr519GenEncuestapersona;

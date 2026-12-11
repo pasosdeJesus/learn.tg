@@ -24,6 +24,7 @@ const AUTH_PATTERNS = [
   'isVerifier',
   'getVerifierError',
   'recoverAddress',    // ECDSA signature verification (e.g., /api/verify)
+  'verifyPartnerRequest', // firma de socio en cabeceras: /api/claims y /api/claims/exchange (R-#313)
   'verifySignature',   // generic signature check
   'verifyMessage',     // message signature verification
   'verifySiweMessage', // SIWE (EIP-4361) verificado en el servidor: /api/wallet/accept

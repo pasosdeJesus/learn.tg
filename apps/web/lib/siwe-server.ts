@@ -1,15 +1,19 @@
-import { SiweMessage } from 'siwe'
-import type { Address } from 'viem'
+import { verifySiwe } from '@pasosdejesus/m/auth/siwe'
 import { IS_PRODUCTION } from '@learn-tg/rewards/lib/config'
 
 /**
- * Verificación SIWE del lado del servidor (R-#265 / doc/siwe-auth-flow.md).
+ * Verificación SIWE del lado del servidor (R-#233 / doc/siwe-auth-flow.md).
  *
- * `auth-options.ts` ya verifica el mensaje de **inicio de sesión**; este módulo
+ * `auth-options.ts` verifica el mensaje de **inicio de sesión**; este módulo
  * extrae la misma política (dominio, red y nonce) para las rutas que verifican una
  * **segunda** billetera. El contrato del motor `wallet` exige que el consumidor
  * afirme que verificó la firma antes de enlazar (`siweVerified`), así que esta
  * función es la que sostiene esa afirmación.
+ *
+ * La verificación en sí viene de `@pasosdejesus/m/auth/siwe` (`verifySiwe`), que
+ * sabe la forma del mensaje y no la política; aquí se queda lo que es de learn.tg:
+ * los dominios aceptados y la red esperada. El mensaje lo construye
+ * `lib/siwe-message.ts` en el cliente.
  */
 
 /** Red que la app espera al firmar (Celo mainnet en producción, Sepolia en el resto). */
@@ -46,8 +50,9 @@ export type SiweVerifyResult =
 
 /**
  * Verifica un mensaje SIWE ya firmado: dominio esperado, red esperada y `nonce`
- * (el `csrfToken` de NextAuth). Devuelve la dirección **checksum** del firmante, o
- * el motivo del rechazo (sin distinguir al usuario del error de firma).
+ * (el `csrfToken` de NextAuth). Devuelve la dirección del firmante tal como viene
+ * en el mensaje, o el motivo del rechazo (sin distinguir al usuario del error de
+ * firma). Un mensaje mal formado no lanza: se informa como `error`.
  */
 export async function verifySiweMessage(args: {
   message: unknown
@@ -55,23 +60,33 @@ export async function verifySiweMessage(args: {
   nonce: string
   hostname: string
 }): Promise<SiweVerifyResult> {
+  if (!args.hostname || !allowedAuthHostnames().includes(args.hostname)) {
+    return { ok: false, reason: 'wrong-domain' }
+  }
   try {
-    if (!args.hostname || !allowedAuthHostnames().includes(args.hostname)) {
-      return { ok: false, reason: 'wrong-domain' }
-    }
-    const siwe = new SiweMessage(String(args.message ?? ''))
-    if (siwe.chainId !== expectedChainId()) {
-      return { ok: false, reason: 'wrong-network' }
-    }
-    const result = await siwe.verify({
-      signature: String(args.signature ?? '0x0') as Address,
-      domain: args.hostname,
-      nonce: args.nonce,
+    const result = await verifySiwe({
+      message: String(args.message ?? ''),
+      signature: String(args.signature ?? '0x0'),
+      policy: {
+        // The message must come from this very host, not from any allowed one.
+        domains: [args.hostname],
+        chainIds: [expectedChainId()],
+        nonce: args.nonce,
+      },
     })
-    if (!result.success) {
-      return { ok: false, reason: 'invalid-signature' }
+    if (result.ok) return { ok: true, address: result.address }
+    switch (result.reason) {
+      case 'chain':
+        return { ok: false, reason: 'wrong-network' }
+      case 'domain':
+      case 'nonce':
+        return { ok: false, reason: 'wrong-domain' }
+      case 'malformed':
+        return { ok: false, reason: 'error' }
+      default:
+        // 'signature' | 'expired' | 'not_before'
+        return { ok: false, reason: 'invalid-signature' }
     }
-    return { ok: true, address: siwe.address }
   } catch {
     return { ok: false, reason: 'error' }
   }

@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react'
 import { signIn, useSession } from 'next-auth/react'
-import { SiweMessage } from 'siwe'
 import { getAddress } from 'viem'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -12,6 +11,7 @@ import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
 import { clearRestrictedCourseCopies } from '@/lib/offline-course-db'
 import { getExternalProvider, externalWalletSource } from '@/lib/external-provider'
 import { invitationPrompt, resolveInvitationAfterAuthFailure } from '@/lib/wallet-invitations'
+import { buildLearnTgSiweMessage } from '@/lib/siwe-message'
 import { logger } from '@pasosdejesus/m/debug'
 
 interface ExtendedSession {
@@ -205,18 +205,13 @@ export function ConnectWalletButton({ lang = 'en' }: ConnectWalletButtonProps) {
       if (!csrfToken) throw new Error('Could not get CSRF token')
 
       // 4. Build and sign SIWE message
-      const domain = window.location.host
-      const origin = window.location.origin
-      const msg = new SiweMessage({
-        domain,
+      const msgStr = buildLearnTgSiweMessage({
         address: checksummedAddress,
-        statement: 'Sign in to Learn through games.',
-        uri: origin,
-        version: '1',
-        chainId,
         nonce: csrfToken,
+        chainId,
+        domain: window.location.host,
+        uri: window.location.origin,
       })
-      const msgStr = msg.prepareMessage()
       const sig = (await provider.request({
         method: 'personal_sign',
         params: [msgStr, address],

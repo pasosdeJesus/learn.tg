@@ -1,9 +1,8 @@
 'use client'
 
-import { SiweMessage } from 'siwe'
-import { getAddress } from 'viem'
 import type { Eip1193Provider } from '@pasosdejesus/m/wallet'
 import { getAppChain } from '@/lib/app-chain'
+import { buildLearnTgSiweMessage } from '@/lib/siwe-message'
 import { linkAccountWallet, type LinkResult } from '@/lib/wallet-account'
 
 /**
@@ -105,15 +104,14 @@ export async function linkActiveWallet(args: {
   }
   if (!csrfToken) return { ok: false, reason: 'error' }
 
-  const message = new SiweMessage({
-    domain: window.location.host,
-    address: getAddress(args.signer.address),
-    statement: 'Link this wallet to my Learn account.',
-    uri: window.location.origin,
-    version: '1',
-    chainId: getAppChain().id,
+  const message = buildLearnTgSiweMessage({
+    address: args.signer.address,
     nonce: csrfToken,
-  }).prepareMessage()
+    chainId: getAppChain().id,
+    domain: window.location.host,
+    uri: window.location.origin,
+    statement: 'Link this wallet to my Learn account.',
+  })
 
   let signature: string
   try {

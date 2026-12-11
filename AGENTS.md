@@ -70,6 +70,17 @@ Jesus is God incarnated, the Truth and the Logos.
     sensitive features is explained (`contenido_sensible`/category B,
     `tipo_region`/region 1-2). Consult it before renaming, adding or documenting those
     terms — see §4b trap 9.
+34. **[doc/claims-emitter.md]**: learn.tg as the ecosystem's claims issuer (R-#313,
+    `m/REQ/78` P1) — `/api/verify`, `/api/claims` and `/api/claims/exchange`, the
+    HS256 token per `aud` (`CLAIMS_SECRET_<AUD>`), the pairwise `sub`, the claim
+    derivation table, the env allowlist and what is deliberately not emitted
+    (`verified_human`, `documenter`). Read it before touching a claim or a
+    partner-signed route.
+35. **[doc/premium-pricing.md]**: how a premium course is priced (R-#312) — the
+    five income bands over GNI per capita PPP and their prices, the `m_gni` table,
+    `scripts/sync-gni.ts` (idempotent, `--csv`, `--fallback-region`), the 3-year
+    staleness rule (no data, no sale) and `BAND_CUTS_VERSION`. Read it before
+    touching a price, a band cut or the fields another site receives (R-#313).
 
 ### 4b. Bootstrap and Structural Traps
 

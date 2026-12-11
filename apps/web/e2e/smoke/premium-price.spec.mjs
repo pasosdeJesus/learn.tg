@@ -1,8 +1,8 @@
-// Smoke Test (HTTP, sin Chrome ni fondos): el precio del curso premium cambia por
-// país según el HDI (https://github.com/pasosdeJesus/learn.tg/issues/128 §1.1).
-// Cierra la casilla §4.2 "verify correct price for different countries": crea dos
-// perfiles recién registrados (Sierra Leona y Colombia) y compara lo que devuelve
-// `/api/courses/premium/price` para cada uno.
+// Smoke Test (HTTP, sin Chrome ni fondos): el precio del curso premium depende de la
+// banda de ingreso del país (R-#312 §1, https://github.com/pasosdeJesus/learn.tg/issues/312).
+// Cierra la casilla "verify correct price for different countries": crea dos perfiles
+// recién registrados (Sierra Leona, banda 2, y Colombia, banda 4) y compara lo que
+// devuelve `/api/courses/premium/price` para cada uno.
 //
 // Ejecución:
 //   SITE_URL=https://learn.tg:9001 node e2e/smoke/premium-price.spec.mjs
@@ -95,24 +95,24 @@ async function profileAndPrice(countryId, label) {
 async function main() {
   console.log(`Target: ${SITE}\n`)
 
-  // Sierra Leona (HDI 0.467 → ancla baja) y Colombia (HDI 0.788 → ancla alta)
+  // Sierra Leona (GNI PPP 3 690 → banda 2) y Colombia (22 250 → banda 4).
   let sl = null
   let co = null
   try {
     sl = await profileAndPrice(694, 'SL')
-    ok(`Sierra Leona: ${sl.priceUSDT} USDT / ${sl.priceSLEARN} SLEARN (HDI ${sl.hdiUsed})`)
+    ok(`Sierra Leona: ${sl.priceUSDT} USDT / ${sl.priceSLEARN} SLEARN (banda ${sl.gniBand})`)
   } catch (e) {
     fail(`Sierra Leona price failed: ${e?.response?.status || e?.message}`)
   }
   try {
     co = await profileAndPrice(170, 'CO')
-    ok(`Colombia: ${co.priceUSDT} USDT / ${co.priceSLEARN} SLEARN (HDI ${co.hdiUsed})`)
+    ok(`Colombia: ${co.priceUSDT} USDT / ${co.priceSLEARN} SLEARN (banda ${co.gniBand})`)
   } catch (e) {
     fail(`Colombia price failed: ${e?.response?.status || e?.message}`)
   }
 
   if (sl && co) {
-    if (co.priceUSDT > sl.priceUSDT) ok(`el país de HDI alto paga más (${co.priceUSDT} > ${sl.priceUSDT})`)
+    if (co.priceUSDT > sl.priceUSDT) ok(`la banda alta paga más (${co.priceUSDT} > ${sl.priceUSDT})`)
     else fail(`Colombia debería pagar más que Sierra Leona (${co.priceUSDT} vs ${sl.priceUSDT})`)
 
     // El SLEARN lleva 10% de descuento sobre el tipo (que en el dev es 22).
@@ -122,12 +122,30 @@ async function main() {
       else fail(`${label}: tipo implícito fuera de rango (${implied.toFixed(2)})`)
     }
 
-    // Anclas 2026-10-28: Sierra Leona 0,50 y Estados Unidos 3,00 (sin techo); Colombia
-    // queda entre las dos en 2,20.
-    if (sl.priceUSDT > 0 && sl.priceUSDT < 1 && Math.abs(co.priceUSDT - 2.2) < 0.2) {
-      ok(`los montos caen en la calibración (SL ${sl.priceUSDT} ≈ 0.50, CO ${co.priceUSDT} ≈ 2.20)`)
-    } else {
-      fail(`montos fuera de la calibración (SL ${sl.priceUSDT}, CO ${co.priceUSDT})`)
+    // Tabla de bandas (R-#312 §1): banda 2 = 0,50 y banda 4 = 3,25, y la versión
+    // de los cortes viaja en la respuesta.
+    if (sl.gniBand === 2 && Math.abs(sl.priceUSDT - 0.5) < 0.01) ok('Sierra Leona: banda 2 → 0.50 USDT')
+    else fail(`Sierra Leona fuera de la banda 2 (banda ${sl.gniBand}, ${sl.priceUSDT} USDT)`)
+
+    if (co.gniBand === 4 && Math.abs(co.priceUSDT - 3.25) < 0.01) ok('Colombia: banda 4 → 3.25 USDT')
+    else fail(`Colombia fuera de la banda 4 (banda ${co.gniBand}, ${co.priceUSDT} USDT)`)
+
+    if (sl.bandCutsVersion === 1 && co.bandCutsVersion === 1) ok('bandCutsVersion = 1 en las dos respuestas')
+    else fail(`bandCutsVersion inesperada (SL ${sl.bandCutsVersion}, CO ${co.bandCutsVersion})`)
+
+    // R-#312 §1.9: el promedio de GNI de la banda viaja con la banda y cae dentro
+    // de sus cortes (no se fija el valor exacto: cambia con el archivo del Banco Mundial).
+    const averages = [
+      ['SL', sl, 2000, 5000],
+      ['CO', co, 15000, 40000],
+    ]
+    for (const [label, p, low, high] of averages) {
+      const average = Number(p.gniBandAverage)
+      if (Number.isFinite(average) && average >= low && average < high) {
+        ok(`${label}: promedio de la banda dentro de sus cortes (${average} US$)`)
+      } else {
+        fail(`${label}: promedio de banda fuera de rango (${p.gniBandAverage})`)
+      }
     }
   }
 

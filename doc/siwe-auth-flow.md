@@ -24,7 +24,7 @@ User Wallet                Frontend                   NextAuth API Route        
     |--[4] signature ------->|                              |                            |
     |                         |--[5] POST /api/auth/callback |                            |
     |                         |    {message, signature}      |                            |
-    |                         |                              |--[6] siwe.verify()        |
+    |                         |                              |--[6] verifySiwe()          |
     |                         |                              |    checks: signature,      |
     |                         |                              |    domain, nonce match      |
     |                         |                              |                            |
@@ -48,9 +48,10 @@ User Wallet                Frontend                   NextAuth API Route        
 ### authorize() step by step
 
 1. Validate hostname (`learn.tg`, `learntg.pdj.app`, or `:9001` for local dev)
-2. Parse SIWE message
+2. Parse SIWE message (`parseSiweMessage` from `@pasosdejesus/m/auth/siwe`)
 3. Verify chainId = 42220 (Celo mainnet) or 11142220 (Celo Sepolia) — reject if wrong network
-4. `siwe.verify()` — checks signature against address, domain, nonce
+4. `verifySiwe()` from `@pasosdejesus/m/auth/siwe` — checks signature against address,
+   domain, nonce and the message validity window, with the learn.tg policy
 5. Look up `billetera_usuario WHERE LOWER(billetera) = LOWER(siwe.address)`
 6. New user → INSERT `usuario` + `billetera_usuario` (username = truncated address)
 7. Existing user → UPDATE `usuario` (sign-in IPs, timestamps)
@@ -227,7 +228,7 @@ the `x-forwarded-host` / `host` header. The client signs
 `domain = window.location.host`, which includes the port on non-default ports
 (e.g. `learn.tg:9001`). If a reverse proxy forwards `Host: $host` (port
 stripped), the server verifies `learn.tg` against the client's `learn.tg:9001`
-and `siwe.verify()` fails with `DOMAIN_MISMATCH` → `401 CredentialsSignin`.
+and `verifySiwe()` fails with `DOMAIN_MISMATCH` → `401 CredentialsSignin`.
 
 The proxy must preserve the port:
 
@@ -301,10 +302,12 @@ Endpoint details live in `apps/web/app/api/doc/API.md` (`## Wallet`).
 
 | Component | File | Key Lines |
 |-----------|------|-----------|
+| SIWE message builder (one text for every flow) | `lib/siwe-message.ts` | Full file |
 | SIWE verification + DB upsert | `app/api/auth/auth-options.ts` | `authorize()` function, ~lines 40-240 |
 | Session callback (lowercase) | `app/api/auth/auth-options.ts` | `callbacks.session`, ~line 242 |
 | API auth (session only) | `lib/authenticateUser.ts` | Full file |
 | Server-side SIWE verification (shared policy) | `lib/siwe-server.ts` | Full file |
+| In-app wallet sign-in | `lib/in-app-siwe.ts` (over `signInWithInAppWallet` from `@pasosdejesus/m/wallet/next`) | Full file |
 | Wallet linking (routes + client) | `app/api/wallet/link/route.ts`, `lib/wallet-link.ts`, `components/LinkWalletButton.tsx` | Full file |
 | Wallet invitations (routes + client) | `app/api/wallet/{invite,accept,cancel}/route.ts`, `lib/wallet-account.ts`, `lib/wallet-invitations.ts`, `components/InviteWalletControl.tsx` | Full file |
 | CSRF/origin middleware | `apps/web/middleware.ts` | Full file |

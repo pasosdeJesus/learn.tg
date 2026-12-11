@@ -4,7 +4,12 @@ import { type Address, formatUnits } from 'viem'
 import type { RewardsDeps } from '../index.js'
 import SLEARNAbi from '../abis/SLEARN.json'
 import { getSlearnAddress } from '../lib/deployments.js'
-import { SLEARN_DISCOUNT, calculatePremiumPriceUsdt } from '../lib/premium-pricing.js'
+import {
+  SLEARN_DISCOUNT,
+  calculatePremiumPriceUsdt,
+  gniBand,
+  isGniTooOld,
+} from '../lib/premium-pricing.js'
 import { verifyTransfer } from '../lib/verify-transfer.js'
 import { checkReplayAttack } from '../lib/replay-protection.js'
 
@@ -155,17 +160,27 @@ export async function premiumPurchase(deps: RewardsDeps, req: NextRequest) {
       ? usdtValue
       : usdtValue + slearnValue / (rate * (1 - SLEARN_DISCOUNT))
 
-    // El precio depende del país: sin país o sin HDI no hay precio con el que validar.
+    // El precio depende de la banda de ingreso del país (R-#312): sin país, sin
+    // GNI PPP o con un dato de más de 3 años no hay precio con el que validar.
     // Antes caía en silencio a 2 USDT, que aceptaba pagos por debajo del precio real.
     const userCountry = await db.selectFrom('usuario').select('pais_id').where('id', '=', usuario.id).executeTakeFirst()
     if (!userCountry?.pais_id) {
       return NextResponse.json({ error: 'Country not set in profile' }, { status: 400 })
     }
-    const hdiRow = await db.selectFrom('m_hdi').select('hdi').where('pais_id', '=', userCountry.pais_id).orderBy('year', 'desc').executeTakeFirst()
-    if (!hdiRow) {
-      return NextResponse.json({ error: 'No HDI data for country' }, { status: 400 })
+    const gniRow = await db
+      .selectFrom('m_gni')
+      .select(['gni', 'year'])
+      .where('pais_id', '=', userCountry.pais_id)
+      .where('indicator', '=', 'ppp')
+      .orderBy('year', 'desc')
+      .executeTakeFirst()
+    if (!gniRow || isGniTooOld(Number(gniRow.year))) {
+      return NextResponse.json({ error: 'No GNI data for country' }, { status: 400 })
     }
-    const expectedPriceUSDT = calculatePremiumPriceUsdt(Number(hdiRow.hdi))
+    const expectedPriceUSDT = calculatePremiumPriceUsdt(gniBand(Number(gniRow.gni)))
+    if (expectedPriceUSDT == null) {
+      return NextResponse.json({ error: 'No GNI data for country' }, { status: 400 })
+    }
 
     // Eligibility gate for every paid course: the price depends on the
     // country, so the verifier-confirmed worship city is required; GD adds

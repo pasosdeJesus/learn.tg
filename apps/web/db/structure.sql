@@ -4226,6 +4226,43 @@ CREATE TABLE public.kysely_migration_lock (
 
 
 --
+-- Name: m_gni; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.m_gni (
+    id integer NOT NULL,
+    pais_id integer NOT NULL,
+    year integer NOT NULL,
+    indicator character varying(8) NOT NULL,
+    gni numeric(10,2) NOT NULL,
+    source character varying(50) DEFAULT 'World Bank'::character varying,
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT m_gni_indicator_check CHECK (((indicator)::text = ANY ((ARRAY['ppp'::character varying, 'atlas'::character varying])::text[])))
+);
+
+
+--
+-- Name: m_gni_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.m_gni_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: m_gni_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.m_gni_id_seq OWNED BY public.m_gni.id;
+
+
+--
 -- Name: m_hdi; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6796,6 +6833,13 @@ ALTER TABLE ONLY public.heb412_gen_plantillahcr ALTER COLUMN id SET DEFAULT next
 
 
 --
+-- Name: m_gni id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.m_gni ALTER COLUMN id SET DEFAULT nextval('public.m_gni_id_seq'::regclass);
+
+
+--
 -- Name: m_hdi id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -7743,6 +7787,22 @@ ALTER TABLE ONLY public.kysely_migration
 
 
 --
+-- Name: m_gni m_gni_pais_id_year_indicator_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.m_gni
+    ADD CONSTRAINT m_gni_pais_id_year_indicator_key UNIQUE (pais_id, year, indicator);
+
+
+--
+-- Name: m_gni m_gni_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.m_gni
+    ADD CONSTRAINT m_gni_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: m_hdi m_hdi_pais_id_year_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8582,6 +8642,27 @@ CREATE INDEX idx_credential_emission_revoked_at ON public.credential_emission US
 --
 
 CREATE INDEX idx_gdcontact_cluster_id ON public.gdcontact USING btree (cluster_id);
+
+
+--
+-- Name: idx_m_gni_indicator; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_m_gni_indicator ON public.m_gni USING btree (indicator);
+
+
+--
+-- Name: idx_m_gni_pais_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_m_gni_pais_id ON public.m_gni USING btree (pais_id);
+
+
+--
+-- Name: idx_m_gni_year; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_m_gni_year ON public.m_gni USING btree (year);
 
 
 --
@@ -10623,6 +10704,14 @@ ALTER TABLE ONLY public.gdcontact
 
 ALTER TABLE ONLY public.cor1440_gen_proyectofinanciero
     ADD CONSTRAINT lf_proyectofinanciero_responsable FOREIGN KEY (responsable_id) REFERENCES public.usuario(id);
+
+
+--
+-- Name: m_gni m_gni_pais_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.m_gni
+    ADD CONSTRAINT m_gni_pais_id_fkey FOREIGN KEY (pais_id) REFERENCES public.msip_pais(id);
 
 
 --

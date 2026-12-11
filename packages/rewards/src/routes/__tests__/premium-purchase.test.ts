@@ -107,7 +107,7 @@ describe('premiumPurchase (motor rewards)', () => {
       .mockResolvedValueOnce(null) // replay check: no existing tx
       .mockResolvedValueOnce(null) // alreadyOwned: no enrollment
       .mockResolvedValueOnce({ pais_id: 170 }) // user country
-      .mockResolvedValueOnce({ hdi: 0.467 }) // m_hdi → $0.50 price
+      .mockResolvedValueOnce({ gni: 3690, year: 2026 }) // m_gni ppp → band 2, $0.50
     mockExecute.mockResolvedValue([])
   })
 
@@ -180,7 +180,7 @@ describe('premiumPurchase (motor rewards)', () => {
   it('returns 400 when the payment is below the country price', async () => {
     decodeFunctionData.mockReturnValue({
       functionName: 'transfer',
-      args: [BACKEND_WALLET, 400000n], // 0.40 USDT < $0.50 (Sierra Leone anchor)
+      args: [BACKEND_WALLET, 400000n], // 0.40 USDT < $0.50 of band 2 (Sierra Leone)
     })
     const res = await premiumPurchase(buildDeps(), createRequest({
       walletAddress: WALLET, token: TOKEN, courseId: 1, usdtHash: USDT_HASH,
@@ -212,7 +212,7 @@ describe('premiumPurchase (motor rewards)', () => {
     expect(deps.backend.sendTxAndWait).not.toHaveBeenCalled()
   })
 
-  // Antes la falta de país/HDI caía en silencio a un precio de 2 USDT.
+  // Antes la falta de país/GNI caía en silencio a un precio de 2 USDT.
   it('answers 400 when the buyer has no country to price the course', async () => {
     mockExecuteTakeFirst
       .mockReset()
@@ -228,19 +228,36 @@ describe('premiumPurchase (motor rewards)', () => {
     expect(insertedRows).toHaveLength(0)
   })
 
-  it('answers 400 when the country has no HDI row', async () => {
+  it('answers 400 when the country has no GNI row', async () => {
     mockExecuteTakeFirst
       .mockReset()
       .mockResolvedValueOnce(null) // replay usdtHash
       .mockResolvedValueOnce(null) // alreadyOwned
       .mockResolvedValueOnce({ pais_id: 170 }) // user country
-      .mockResolvedValueOnce(null) // no HDI
+      .mockResolvedValueOnce(null) // no GNI
 
     const res = await premiumPurchase(buildDeps(), createRequest({
       walletAddress: WALLET, token: TOKEN, courseId: 1, usdtHash: USDT_HASH,
     }))
     expect(res.status).toBe(400)
-    expect((await res.json()).error).toBe('No HDI data for country')
+    expect((await res.json()).error).toBe('No GNI data for country')
+  })
+
+  // R-#312: sin dato reciente no se vende (Sudán del Sur sólo tiene 2015).
+  it('answers 400 when the GNI row is older than three years', async () => {
+    mockExecuteTakeFirst
+      .mockReset()
+      .mockResolvedValueOnce(null) // replay usdtHash
+      .mockResolvedValueOnce(null) // alreadyOwned
+      .mockResolvedValueOnce({ pais_id: 170 }) // user country
+      .mockResolvedValueOnce({ gni: 1010, year: 2015 })
+
+    const res = await premiumPurchase(buildDeps(), createRequest({
+      walletAddress: WALLET, token: TOKEN, courseId: 1, usdtHash: USDT_HASH,
+    }))
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toBe('No GNI data for country')
+    expect(insertedRows).toHaveLength(0)
   })
 
   it('returns 403 when the user is not eligible to purchase the course', async () => {
@@ -343,7 +360,7 @@ describe('premiumPurchase (motor rewards)', () => {
       .mockResolvedValueOnce(null) // replay slearnHash
       .mockResolvedValueOnce(null) // alreadyOwned
       .mockResolvedValueOnce({ pais_id: 170 }) // user country
-      .mockResolvedValueOnce({ hdi: 0.467 }) // m_hdi → $0.50 price
+      .mockResolvedValueOnce({ gni: 3690, year: 2026 }) // m_gni ppp → band 2, $0.50
     deps.backend.fetchTxWithReceipt.mockImplementation((hash: string) => Promise.resolve(
       hash === USDT_HASH
         ? { receipt: { status: 'success', to: USDT_ADDRESS, blockNumber: 100n }, tx: { from: WALLET, input: '0xa9059cbb' } }

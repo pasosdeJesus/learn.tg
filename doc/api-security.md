@@ -7,13 +7,22 @@ touch the database or files). Rails (`servidor/`) and Web3 engines
 ## 1. Route authentication rules
 
 Every route handler that reads or writes sensitive data (database, files,
-blockchain keys) must authenticate the caller. Three classes exist:
+blockchain keys) must authenticate the caller. Four classes exist:
 
 | Class | Meaning | How a route expresses it |
 |---|---|---|
 | **public** | No auth needed; only non-sensitive data or self-data | Listed in `PUBLIC_ENDPOINTS` of the audit script with a reason comment |
 | **authenticated** | Any logged-in user (NextAuth session cookie) | `authenticateUser(db, wallet)` from `lib/authenticateUser.ts` |
 | **admin-only** | Only verifier/admin wallets | `authenticateAdmin(db, wallet)` from `lib/admin-auth.ts` |
+| **partner-signed** | Another site of the ecosystem (server to server, no cookie) | `verifyPartnerRequest` from `lib/partner-request.ts` |
+
+The partner-signed class (R-#313) is what `/api/verify`, `/api/claims` and
+`/api/claims/exchange` use: the partner signs
+`keccak256(encodePacked(wallet, timestamp))` with `personal_sign`, the signer must be
+in `AUTHORIZED_VERIFIERS`, the window is 5 minutes and each route applies the
+per-IP limit of `@pasosdejesus/m/ratelimit`. `AUTHORIZED_VERIFIERS=*` (test mode) is
+ignored when `NODE_ENV=production`. These routes never authenticate a person: they
+answer claims about a wallet the partner already knows.
 
 > **Auth model (R-#227 + R-#233 Fase 2, extended by R-#265/R-#250):**
 > `authenticateUser` validates the NextAuth session cookie (JWT) and that is
