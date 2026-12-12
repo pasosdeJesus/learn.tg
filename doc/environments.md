@@ -101,7 +101,7 @@ operator s), so a variable added here does not reach `learn.tg:9001` or
 
 | Group | Where it must be set | What happens when it is missing on the site |
 |---|---|---|
-| `CLAIMS_AUDIENCES`, `CLAIMS_SECRET_<AUD>`, `CLAIMS_ISSUER` | The machine serving the site (its `.env` or process environment), then restart | `/api/claims` answers `404 unknown_audience` (fail closed) |
+| `CLAIMS_AUDIENCES`, `CLAIMS_SECRET_<AUD>`, `CLAIMS_ISSUER` | The machine serving the site (its `.env` or process environment), then restart (no rebuild: they are read at runtime) | `/api/claims` answers `404 unknown_audience` (fail closed). `CLAIMS_ISSUER` is per environment: `https://learn.tg` in production, `https://learn.tg:9001` in development |
 | `AUTHORIZED_VERIFIERS` (partner signers) | Same machine | Partner-signed routes answer `403 Unauthorized partner` even with a valid signature. `*` works on the dev site and is ignored only on `IS_PRODUCTION` (`NEXT_PUBLIC_AUTH_URL=https://learn.tg`) |
 | `NEXT_PUBLIC_*` (contract addresses aside, see *Contract addresses*) | Baked at **build** time | The site keeps serving the previous bundle until `make prod` runs there |
 

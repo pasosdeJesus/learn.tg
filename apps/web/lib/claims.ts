@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely'
 import { readCountryGniBand } from '@/lib/gni-band'
+import { runtimeEnv } from '@/lib/runtime-env'
 
 /**
  * Emisor de reclamos de learn.tg (R-#313, `m/REQ/78` P1).
@@ -16,9 +17,14 @@ import { readCountryGniBand } from '@/lib/gni-band'
  * firma, y sin secreto la ruta responde `unknown_audience` (fallo cerrado).
  */
 
-/** `iss` del token: learn.tg, salvo que el operador fije `CLAIMS_ISSUER`. */
+/**
+ * `iss` del token: identifica la **instancia** que firma, no la plataforma. En producción
+ * `https://learn.tg`; en el sitio de desarrollo `https://learn.tg:9001`, para que un token
+ * de desarrollo no se confunda con uno de producción (el verificador compara `iss` cuando
+ * le pasan `issuer`). Se lee en cada llamada: cambiar la variable solo pide reiniciar.
+ */
 export function claimsIssuer(): string {
-  return process.env.CLAIMS_ISSUER || 'https://learn.tg'
+  return runtimeEnv('CLAIMS_ISSUER') || 'https://learn.tg'
 }
 
 /** Vida del token; el refresco es un canje (§2.3 de R-#313). */
@@ -31,10 +37,11 @@ export const CLAIMS_GRACE_SECONDS = 600
 export interface ClaimBooleans {
   passport_consistent: boolean
   /**
-   * Nombre anterior del mismo reclamo en `@pasosdejesus/m` (`KNOWN_CLAIMS` de
-   * 0.46.0 descarta las claves que no conoce). Se emite junto con
-   * `passport_consistent` hasta que `m` acepte el nombre nuevo; los dos valen lo
-   * mismo y un sitio debe leer el que conozca.
+   * Alias del mismo reclamo. `@pasosdejesus/m` 0.46.1 ya conoce los dos nombres,
+   * pero 0.46.0 descarta `passport_consistent` (sólo lista `id_verified`), así que
+   * se emiten ambos mientras algún consumidor siga en 0.46.0; valen lo mismo y un
+   * sitio lee el que conozca. Cuando todos estén en ≥0.46.1, `id_verified` se puede
+   * retirar sin tocar el contrato.
    */
   id_verified: boolean
   profile_complete: boolean
@@ -91,7 +98,7 @@ export function secretEnvName(aud: string): string {
 
 /** Sitios aceptados: lista blanca de `CLAIMS_AUDIENCES` (coma-separada). */
 export function claimsAudiences(): string[] {
-  return String(process.env.CLAIMS_AUDIENCES ?? '')
+  return runtimeEnv('CLAIMS_AUDIENCES')
     .split(',')
     .map((aud) => aud.trim())
     .filter(Boolean)
@@ -100,7 +107,7 @@ export function claimsAudiences(): string[] {
 /** Secreto HS256 del sitio, o null cuando ese `aud` no está dado de alta. */
 export function claimsSecret(aud: string): string | null {
   if (!claimsAudiences().includes(aud)) return null
-  const secret = process.env[secretEnvName(aud)]
+  const secret = runtimeEnv(secretEnvName(aud))
   return secret && secret.length >= 32 ? secret : null
 }
 

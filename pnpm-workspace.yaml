@@ -12,7 +12,7 @@ packages:
 # Versión única por dependencia: las apps escriben `"catalog:"`.
 catalog:
   # ecosistema y motores (m@0.41.4 / REQ/76)
-  '@pasosdejesus/m': ^0.46.0
+  '@pasosdejesus/m': ^0.46.1
   '@pasosdejesus/mpdj': ^0.3.11
   '@pasosdejesus/usdt': ^0.1.7
   '@pasosdejesus/contract-test': ^0.3.12
@@ -65,7 +65,7 @@ overrides:
   '@ethereumjs/common': ^10.1.2
   '@ethereumjs/util': ^10.1.2
   '@ethereumjs/tx': ^10.1.2
-  '@pasosdejesus/m': ^0.46.0
+  '@pasosdejesus/m': ^0.46.1
 
 patchedDependencies:
   next@16.5.1: patches/next@16.5.1-pr100607.patch

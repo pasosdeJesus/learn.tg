@@ -57,11 +57,22 @@ describe('claims secrets and audiences', () => {
     expect(claimsSecret('unknown')).toBeNull() // not in the allowlist
   })
 
-  it('has an issuer with the production default', () => {
+  // El emisor identifica la instancia: producción y desarrollo no comparten `iss`.
+  // Se lee en cada llamada (runtimeEnv), así que cambiarlo solo pide reiniciar.
+  it('takes the issuer from the environment per call', () => {
     vi.stubEnv('CLAIMS_ISSUER', '')
     expect(claimsIssuer()).toBe('https://learn.tg')
-    vi.stubEnv('CLAIMS_ISSUER', 'https://dev.learn.tg:9001')
-    expect(claimsIssuer()).toBe('https://dev.learn.tg:9001')
+    vi.stubEnv('CLAIMS_ISSUER', 'https://learn.tg:9001')
+    expect(claimsIssuer()).toBe('https://learn.tg:9001')
+    vi.stubEnv('CLAIMS_ISSUER', 'https://learn.tg')
+    expect(claimsIssuer()).toBe('https://learn.tg')
+  })
+
+  it('rereads the audience allowlist per call', () => {
+    vi.stubEnv('CLAIMS_AUDIENCES', 'sivel3')
+    expect(claimsAudiences()).toEqual(['sivel3'])
+    vi.stubEnv('CLAIMS_AUDIENCES', 'sivel3,stable-sl')
+    expect(claimsAudiences()).toEqual(['sivel3', 'stable-sl'])
   })
 })
 

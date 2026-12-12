@@ -69,7 +69,7 @@ the site's already-issued claims:
 | Claim | Source |
 |---|---|
 | `passport_consistent` | `passport_name = nombre AND passport_nationality = pais_id`: consistency of two self-declared fields, **not** a verified document |
-| `id_verified` | same value, legacy name that `@pasosdejesus/m` 0.46.0 still knows (`KNOWN_CLAIMS` drops unknown keys, so both travel until `m` accepts the new name) |
+| `id_verified` | same value, legacy alias: `@pasosdejesus/m` 0.46.1 knows both names, but 0.46.0 drops `passport_consistent` (`KNOWN_CLAIMS`), so both travel until every consumer is on ≥0.46.1 |
 | `profile_complete` | `usuario.profilescore >= 50` (the scholarship minimum); the number is not published |
 | `donor` | the account has a `transaction` row of type `donation` |
 | `verified_human` | **not emitted**: no single source exists yet |
@@ -80,12 +80,25 @@ A claim that is absent means "not known", never `true`.
 ## 4. Configuration
 
 ```sh
-CLAIMS_AUDIENCES="sivel3,stable-sl"     # allowlist; anything else is 404
-CLAIMS_SECRET_SIVEL3="<32+ bytes>"      # one per site, rotatable alone
+CLAIMS_AUDIENCES="sivel3,stable-sl"         # allowlist; anything else is 404
+CLAIMS_SECRET_SIVEL3="<32+ bytes>"          # one per site, rotatable alone
 CLAIMS_SECRET_STABLE_SL="<32+ bytes>"
-CLAIMS_ISSUER=https://learn.tg          # default; override only for the dev site
+CLAIMS_ISSUER=https://learn.tg:9001         # production site: https://learn.tg
 AUTHORIZED_VERIFIERS="SIVEL_ADDRESS,STABLESL_ADDRESS"   # partner signers
 ```
+
+`CLAIMS_ISSUER` names the **instance** that signs, so each environment has its own:
+
+| Environment | `iss` | The verifying site passes |
+|---|---|---|
+| Production (`https://learn.tg`) | `https://learn.tg` | `issuer: 'https://learn.tg'` |
+| Development (`https://learn.tg:9001`) | `https://learn.tg:9001` | `issuer: 'https://learn.tg:9001'` |
+
+A token from one environment then cannot be mistaken for one from the other, and the
+verifier's `iss` check is meaningful. These variables are read with
+`runtimeEnv()` (`process.env['NAME']`): Next would otherwise inline
+`process.env.CLAIMS_ISSUER` at build time, so a change in `.env` would need a rebuild;
+with the index form a **restart** is enough.
 
 - A secret shorter than 32 bytes is treated as missing (fail closed).
 - Enabling a site is adding its `aud` to `CLAIMS_AUDIENCES` and its secret; rotating

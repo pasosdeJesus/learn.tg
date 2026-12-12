@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { keccak256, encodePacked, hashMessage, recoverAddress, type Address } from 'viem'
 import { checkRateLimit } from '@pasosdejesus/m/ratelimit'
 import { IS_PRODUCTION } from '@learn-tg/rewards/lib/config'
+import { runtimeEnv } from '@/lib/runtime-env'
 
 /**
  * Firma de socio de las rutas servidor-a-servidor (R-#313, `m/REQ/78` §2.7).
@@ -25,7 +26,7 @@ export const PARTNER_TIMESTAMP_WINDOW = 300
  * una variable mal puesta no anule la llave.
  */
 export function getAuthorizedVerifiers(): string[] {
-  const raw = process.env.AUTHORIZED_VERIFIERS || ''
+  const raw = runtimeEnv('AUTHORIZED_VERIFIERS')
   if (!raw) return []
   if (raw.trim() === '*') {
     if (IS_PRODUCTION) {
@@ -39,7 +40,7 @@ export function getAuthorizedVerifiers(): string[] {
     .map((name) => {
       const trimmed = name.trim()
       if (trimmed.startsWith('0x')) return trimmed
-      return process.env[trimmed] || ''
+      return runtimeEnv(trimmed)
     })
     .map((address) => address.toLowerCase())
     .filter(Boolean)
