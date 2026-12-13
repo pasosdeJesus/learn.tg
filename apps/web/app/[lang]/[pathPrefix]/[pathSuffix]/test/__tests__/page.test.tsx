@@ -1,5 +1,5 @@
 
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { getCsrfToken, useSession } from 'next-auth/react'
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
@@ -295,6 +295,83 @@ describe('Crossword Page', () => {
           expect(opened).toHaveAttribute('aria-expanded', 'true');
         });
         expect(screen.getAllByText('Clue 1')[1].closest('div.space-y-4')?.className).not.toContain('hidden');
+    });
+
+    // R-#19: pulsar una pista enfoca su primera casilla (lo inverso al resaltado).
+    it('focuses the first cell of a clue when the clue is clicked', async () => {
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        const clueTwo = await screen.findByRole('button', { name: /2\. Clue 2/ });
+        fireEvent.click(clueTwo);
+
+        await waitFor(() => {
+          expect(screen.getByTestId('active-clue')).toHaveTextContent('Clue 2');
+        });
+        const inputs = screen.getAllByRole('textbox') as HTMLInputElement[];
+        const firstOfClueTwo = inputs.find((input) => input.dataset.row === '1' && input.dataset.col === '0');
+        expect(firstOfClueTwo).toHaveFocus();
+    });
+
+    // R-#19: ‹ › recorren todas las pistas, también las verticales.
+    it('navigates across and down clues with the arrows', async () => {
+        const mixed = {
+          grid: [
+            [
+              { letter: 'T', number: 1, isBlocked: false, userInput: '', belongsToWords: [1, 2] },
+              { letter: 'E', isBlocked: false, userInput: '', belongsToWords: [1] },
+            ],
+            [
+              { letter: 'S', isBlocked: false, userInput: '', belongsToWords: [2] },
+              { letter: '', isBlocked: true, userInput: '', belongsToWords: [] },
+            ],
+          ],
+          placements: [
+            { word: 'TE', row: 0, col: 0, direction: 'across', number: 1, clue: 'Across one' },
+            { word: 'TS', row: 0, col: 0, direction: 'down', number: 2, clue: 'Down two' },
+          ],
+        };
+        vi.mocked(axios.get).mockResolvedValue({ data: mixed } as any)
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        const bar = await screen.findByTestId('active-clue');
+        await waitFor(() => {
+          expect(bar).toHaveTextContent('Across one');
+        })
+
+        fireEvent.click(screen.getByRole('button', { name: 'Next clue' }));
+        await waitFor(() => {
+          expect(screen.getByTestId('active-clue')).toHaveTextContent('Down two');
+        })
+        expect(screen.getByTestId('active-clue')).toHaveTextContent('Down');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Previous clue' }));
+        await waitFor(() => {
+          expect(screen.getByTestId('active-clue')).toHaveTextContent('Across one');
+        })
+    });
+
+    // R-#19: teclado propio del crucigrama (el del sistema no se abre: inputMode none).
+    it('writes and deletes letters with the on-screen keypad', async () => {
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        const inputs = await waitFor(() => {
+          const found = screen.getAllByRole('textbox') as HTMLInputElement[]
+          expect(found.length).toBeGreaterThan(0)
+          return found
+        })
+        fireEvent.pointerDown(inputs[0].parentElement as HTMLElement)
+
+        const keypad = await screen.findByTestId('crossword-keypad')
+        fireEvent.click(within(keypad).getByRole('button', { name: 'A' }))
+
+        await waitFor(() => {
+          expect((screen.getAllByRole('textbox')[0] as HTMLInputElement).value).toBe('A')
+        })
+
+        fireEvent.click(screen.getByRole('button', { name: 'Delete letter' }))
+        await waitFor(() => {
+          expect((screen.getAllByRole('textbox')[0] as HTMLInputElement).value).toBe('')
+        })
     });
 
     // R-#19: junto a "Return to guide" va un enlace a los contenidos del curso.

@@ -92,6 +92,11 @@ function layoutOf(page) {
   })
 }
 
+/** Valor actual de una celda (input[data-row][data-col]). */
+function cellValue(page, row, col) {
+  return page.$eval(`input[data-row="${row}"][data-col="${col}"]`, (el) => el.value).catch(() => null)
+}
+
 /** Centro de la celda (row,col) en coordenadas de la página. */
 function cellCenter(page, row, col) {
   return page.evaluate(
@@ -213,6 +218,75 @@ async function main() {
           fail(`arrastrar perdió la palabra: ${layout.clueBarText}`)
         }
       }
+    }
+
+    // 5b. La pista activa se lee completa (sin ellipsis ni nowrap).
+    const clueWrap = await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="active-clue-text"] span:nth-of-type(2)')
+      if (!el) return null
+      const style = getComputedStyle(el)
+      return { whiteSpace: style.whiteSpace, textOverflow: style.textOverflow }
+    })
+    if (clueWrap && clueWrap.whiteSpace !== 'nowrap' && clueWrap.textOverflow !== 'ellipsis') {
+      ok(`la pista se parte en varias líneas (white-space: ${clueWrap.whiteSpace})`)
+    } else {
+      fail(`la pista sigue recortada: ${JSON.stringify(clueWrap)}`)
+    }
+
+    // 5c. Teclado propio: no se abre el del sistema y las letras se escriben solas.
+    const keypad = await page.$('[data-testid="crossword-keypad"]')
+    if (keypad) ok('el teclado en pantalla está disponible en móvil')
+    else fail('no apareció el teclado en pantalla')
+
+    if (acrossWord) {
+      const center = await cellCenter(page, acrossWord.row, acrossWord.col)
+      if (center) {
+        await page.touchscreen.tap(center.x, center.y)
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        const before = await cellValue(page, acrossWord.row, acrossWord.col)
+        await page.click('[data-testid="crossword-keypad"] button[aria-label="A"]')
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        const after = await cellValue(page, acrossWord.row, acrossWord.col)
+        if (after === 'A') ok('el teclado en pantalla escribe en la celda activa')
+        else fail(`el teclado en pantalla no escribió (antes "${before}", ahora "${after}")`)
+
+        await page.click('[data-testid="crossword-keypad"] button[aria-label="Delete letter"], [data-testid="crossword-keypad"] button[aria-label="Borrar letra"]')
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        const cleared = await cellValue(page, acrossWord.row, acrossWord.col)
+        if (!cleared) ok('⌫ borra la letra')
+        else fail(`⌫ no borró la celda (quedó "${cleared}")`)
+      }
+    }
+
+    // 5d. Las flechas llegan también a las pistas verticales.
+    let sawDown = false
+    for (let i = 0; i < 12 && !sawDown; i++) {
+      await page.click('button[aria-label="Next clue"], button[aria-label="Pista siguiente"]')
+      await new Promise((resolve) => setTimeout(resolve, 120))
+      const text = await page.evaluate(() => document.querySelector('[data-testid="active-clue"]')?.textContent || '')
+      sawDown = /DOWN|VERTICAL/.test(text)
+    }
+    if (sawDown) ok('› alcanza las pistas verticales')
+    else fail('› no alcanza ninguna pista vertical')
+
+    // 5e. Pulsar una pista enfoca su palabra (y pliega la lista en móvil).
+    // La lista empieza plegada: primero se abre con el botón.
+    await page.click('button[aria-expanded="false"]')
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    const clueButtons = await page.$$('[data-testid="clue-lists"] button')
+    if (clueButtons.length >= 2) {
+      const targetClue = await clueButtons[1].evaluate((el) => (el.textContent || '').trim())
+      const clueText = targetClue.replace(/^\d+\.\s*/, '')
+      await clueButtons[1].click()
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      const barText = await page.evaluate(() => document.querySelector('[data-testid="active-clue"]')?.textContent || '')
+      if (clueText && barText.includes(clueText)) {
+        ok(`pulsar una pista enfoca su palabra ("${clueText.slice(0, 30)}...")`)
+      } else {
+        fail(`pulsar la pista no la activó (pista "${clueText}", barra "${barText}")`)
+      }
+    } else {
+      fail('no se encontraron las pistas para pulsar')
     }
 
     // 6. Pistas plegadas al entrar y el botón las abre y cierra.

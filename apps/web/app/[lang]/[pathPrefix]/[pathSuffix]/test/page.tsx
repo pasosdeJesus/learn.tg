@@ -310,24 +310,82 @@ export default function Page({
     setActiveCell(newActiveCell)
   }
 
+  /**
+   * Guarda el avance en el dispositivo. R-#19: lo comparten la escritura con el
+   * teclado físico y con el teclado en pantalla del teléfono.
+   */
+  const persistGrid = (nextGrid: Cell[][]) => {
+    if (!course || guideNumber <= 0 || !address) return
+    localStorage.setItem(
+      `crossword-state-${address}`,
+      JSON.stringify({ grid: nextGrid, placements, courseId: course.id, guideId: guideNumber }),
+    )
+  }
+
+  /** Siguiente celda escribible en la dirección actual, o null si no hay. */
+  const nextCell = (row: number, col: number): { row: number; col: number } | null => {
+    let nextRow = row
+    let nextCol = col
+    do {
+      if (direction === 'across') nextCol++
+      else nextRow++
+      if (!grid[nextRow] || !grid[nextRow][nextCol]) return null
+    } while (
+      grid[nextRow][nextCol].isBlocked ||
+      (grid[nextRow][nextCol].userInput !== '' && grid[nextRow][nextCol].userInput !== undefined)
+    )
+    return { row: nextRow, col: nextCol }
+  }
+
+  /** Celda anterior escribible en la dirección actual (para ⌫). */
+  const previousCell = (row: number, col: number): { row: number; col: number } | null => {
+    let prevRow = row
+    let prevCol = col
+    do {
+      if (direction === 'across') prevCol--
+      else prevRow--
+    } while (prevRow >= 0 && prevCol >= 0 && grid[prevRow]?.[prevCol]?.isBlocked)
+    return prevRow >= 0 && prevCol >= 0 && grid[prevRow]?.[prevCol] ? { row: prevRow, col: prevCol } : null
+  }
+
+  /** Escribe una letra en la celda activa y avanza (teclado en pantalla). */
+  const typeLetter = (letter: string) => {
+    const { row, col } = activeCell
+    if (row < 0 || !grid[row]?.[col] || grid[row][col].isBlocked) return
+    const newGrid = grid.map((r) => r.map((c) => ({ ...c })))
+    newGrid[row][col].userInput = letter.toUpperCase().slice(-1)
+    setGrid(newGrid)
+    persistGrid(newGrid)
+    const next = nextCell(row, col)
+    if (next) setActiveCell(next)
+  }
+
+  /** ⌫ del teclado en pantalla: borra la celda o retrocede y borra. */
+  const deleteLetter = () => {
+    const { row, col } = activeCell
+    if (row < 0 || !grid[row]?.[col] || grid[row][col].isBlocked) return
+    const target = grid[row][col].userInput ? { row, col } : previousCell(row, col)
+    if (!target) return
+    const newGrid = grid.map((r) => r.map((c) => ({ ...c })))
+    newGrid[target.row][target.col].userInput = ''
+    setGrid(newGrid)
+    persistGrid(newGrid)
+    setActiveCell(target)
+  }
+
+  /** R-#19: pulsar una pista enfoca su primera casilla (lo inverso al resaltado). */
+  const selectClue = (placement: WordPlacement) => {
+    setDirection(placement.direction)
+    setActiveCell({ row: placement.row, col: placement.col })
+    setCluesOpen(false)
+    inputRefs.current[placement.row]?.[placement.col]?.focus()
+  }
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, row: number, col: number) => {
     if (e.key === 'Backspace' && grid[row][col].userInput === '') {
       e.preventDefault()
-      
-      let prevRow = row
-      let prevCol = col
-
-      do {
-        if (direction === 'across') {
-          prevCol--
-        } else {
-          prevRow--
-        }
-      } while (prevRow >= 0 && prevCol >= 0 && grid[prevRow]?.[prevCol]?.isBlocked)
-
-      if (prevRow >= 0 && prevCol >= 0 && grid[prevRow]?.[prevCol]) {
-        setActiveCell({ row: prevRow, col: prevCol })
-      }
+      const prev = previousCell(row, col)
+      if (prev) setActiveCell(prev)
     }
   }
 
@@ -340,43 +398,11 @@ export default function Page({
     const newGrid = grid.map((r) => r.map((c) => ({ ...c })))
     newGrid[row][col].userInput = value.slice(-1) // Take only the last character
     setGrid(newGrid)
-
-    if (course && guideNumber > 0 && address) {
-      const storageKey = `crossword-state-${address}`
-      const currentState = {
-        grid: newGrid,
-        placements: placements,
-        courseId: course.id,
-        guideId: guideNumber,
-      }
-      localStorage.setItem(storageKey, JSON.stringify(currentState))
-    }
+    persistGrid(newGrid)
 
     if (value.length > 0) {
-      let nextRow = row
-      let nextCol = col
-
-      // Keep searching for the next available cell
-      do {
-        if (direction === 'across') {
-          nextCol++
-        } else {
-          nextRow++
-        }
-        // Stop if we are out of bounds
-        if (!grid[nextRow] || !grid[nextRow][nextCol]) {
-          break
-        }
-      } while (
-        grid[nextRow][nextCol].isBlocked ||
-        (grid[nextRow][nextCol].userInput !== '' &&
-          grid[nextRow][nextCol].userInput !== undefined)
-      )
-
-      // If we found a valid cell within the bounds, activate it
-      if (grid[nextRow]?.[nextCol]) {
-        setActiveCell({ row: nextRow, col: nextCol })
-      }
+      const next = nextCell(row, col)
+      if (next) setActiveCell(next)
     }
   }
 
@@ -537,6 +563,7 @@ export default function Page({
       prevWord: 'Pista anterior',
       nextWord: 'Pista siguiente',
       returnCourse: 'Regresar a los contenidos del curso',
+      deleteLetter: 'Borrar letra',
     },
     en: {
       across: 'Across',
@@ -564,6 +591,7 @@ export default function Page({
       prevWord: 'Previous clue',
       nextWord: 'Next clue',
       returnCourse: 'Return to course contents',
+      deleteLetter: 'Delete letter',
     },
   }
 
@@ -631,10 +659,16 @@ export default function Page({
     return found ?? placements[0]
   })()
 
+  // R-#19: ‹ › recorren todas las pistas en orden de lectura (horizontales y
+  // verticales), no sólo las de la dirección actual.
   const goToWord = (delta: number) => {
     if (!Array.isArray(placements) || placements.length === 0 || !activeWord) return
-    const list = placements.filter((p) => p.direction === activeWord.direction)
-    const index = list.findIndex((p) => p.number === activeWord.number)
+    const list = [...placements].sort((a, b) =>
+      a.number !== b.number ? a.number - b.number : a.direction.localeCompare(b.direction),
+    )
+    const index = list.findIndex(
+      (p) => p.number === activeWord.number && p.direction === activeWord.direction,
+    )
     const next = list[(index + delta + list.length) % list.length]
     setDirection(next.direction)
     setActiveCell({ row: next.row, col: next.col })
@@ -772,9 +806,13 @@ export default function Page({
                       >
                         ‹
                       </Button>
-                      <div className="flex-1 min-w-0 flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-sm">
+                      {/* Sin recorte: la pista completa se ve junto a la rejilla (R-#19). */}
+                      <div
+                        className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-1 rounded-md bg-muted px-2 py-1 text-sm"
+                        data-testid="active-clue-text"
+                      >
                         <span className="font-bold shrink-0">{activeWord.number}.</span>
-                        <span className="truncate">{activeWord.clue}</span>
+                        <span className="min-w-0 break-words">{activeWord.clue}</span>
                         <span className="ml-auto shrink-0 text-[0.65rem] uppercase opacity-70">
                           {activeWord.direction === 'across' ? uiMsg[locale].across : uiMsg[locale].down}
                         </span>
@@ -833,7 +871,7 @@ export default function Page({
                                       }
                                     }}
                                     type="text"
-                                    inputMode="text"
+                                    inputMode="none"
                                     autoComplete="off"
                                     autoCorrect="off"
                                     autoCapitalize="characters"
@@ -862,6 +900,31 @@ export default function Page({
                         }),
                     )}
                   </div>
+
+                  {/* R-#19: teclado propio en pantalla; en móvil evita que el del
+                      sistema suba la página y tape la pista. En escritorio se usa el
+                      teclado físico. */}
+                  <div className="lg:hidden mt-2 grid grid-cols-7 gap-1" data-testid="crossword-keypad">
+                    {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => (
+                      <button
+                        key={letter}
+                        type="button"
+                        onClick={() => typeLetter(letter)}
+                        aria-label={letter}
+                        className="h-9 rounded-md border border-border bg-white dark:bg-background text-sm font-semibold active:bg-muted"
+                      >
+                        {letter}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={deleteLetter}
+                      aria-label={uiMsg[locale].deleteLetter}
+                      className="h-9 col-span-2 rounded-md border border-border bg-white dark:bg-background text-sm font-semibold active:bg-muted"
+                    >
+                      ⌫
+                    </button>
+                  </div>
                 </CardContent>
               </Card>
             </div>
@@ -884,15 +947,17 @@ export default function Page({
                   </CardHeader>
                   <CardContent className="space-y-2">
                     {acrossClues.map((placement) => (
-                      <div
+                      <button
+                        type="button"
+                        onClick={() => selectClue(placement)}
                         key={`across-${placement.number}`}
                         className={cn(
-                          'text-sm',
-                          isActiveClue(placement) && 'bg-blue-50 dark:bg-blue-900/30 rounded px-1 -mx-1',
+                          'block w-full text-left text-sm rounded px-1 -mx-1 hover:bg-muted',
+                          isActiveClue(placement) && 'bg-blue-50 dark:bg-blue-900/30',
                         )}
                       >
                         <span className="font-bold">{placement.number}.</span> {placement.clue}
-                      </div>
+                      </button>
                     ))}
                   </CardContent>
                 </Card>
@@ -903,15 +968,17 @@ export default function Page({
                   </CardHeader>
                   <CardContent className="space-y-2">
                     {downClues.map((placement) => (
-                      <div
+                      <button
+                        type="button"
+                        onClick={() => selectClue(placement)}
                         key={`down-${placement.number}`}
                         className={cn(
-                          'text-sm',
-                          isActiveClue(placement) && 'bg-blue-50 dark:bg-blue-900/30 rounded px-1 -mx-1',
+                          'block w-full text-left text-sm rounded px-1 -mx-1 hover:bg-muted',
+                          isActiveClue(placement) && 'bg-blue-50 dark:bg-blue-900/30',
                         )}
                       >
                         <span className="font-bold">{placement.number}.</span> {placement.clue}
-                      </div>
+                      </button>
                     ))}
                   </CardContent>
                 </Card>
