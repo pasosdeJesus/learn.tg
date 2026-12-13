@@ -4,7 +4,7 @@
 `Content-Security-Policy` on every route (per-request nonce; `report-uri`
 `/api/csp-report` still collects regressions) and the root layout forces dynamic
 rendering (`app/layout.tsx`) so Next.js injects the nonce. Phase 1 (Report-Only) ran
-on the development site first. The policy is in §4; the design comes from
+on the test site first. The policy is in §4; the design comes from
 https://github.com/pasosdeJesus/learn.tg/issues/247 (2026-09-18). Read this with
 [api-security.md](api-security.md) (route auth and origin checks).
 
@@ -43,7 +43,7 @@ The static headers live in `apps/web/next.config.ts`; the CSP is set by
 ## 3. Rollout phases
 
 **Phase 1 — report only** (nothing breaks) — **done 2026-10-08**: it ran on the
-development site first, with the collector at `/api/csp-report`.
+test site first, with the collector at `/api/csp-report`.
 
 ```
 Content-Security-Policy-Report-Only: <policy>; report-uri /api/csp-report
@@ -113,14 +113,14 @@ already exists).
 ## 6. How it was validated (and how to re-validate)
 
 1. Ship report-only and read the reports.
-2. Drive the app on the dev site with the existing E2E specs (landing, course,
+2. Drive the app on the test site with the existing E2E specs (landing, course,
    guide, profile, donation modal, in-app wallet, biometric unlock, offline) and by
    hand on a phone; every blocked resource shows up in the report.
 3. Watch the classic breakages: Next inline scripts without a nonce, the service
    worker registration (`components/ServiceWorkerRegistrar.tsx`), fonts, the QR
    library, and the WASM fallback (if SWC's WASM path is used on OpenBSD,
    `wasm-unsafe-eval` may be needed **for the build**, never in the browser).
-4. Enforce on the dev site first; the operator deploys production only after a full
+4. Enforce on the test site first; the operator deploys production only after a full
    manual pass on a phone (this VM cannot deploy: AGENTS.md §7 and
    [environments.md](environments.md)).
 
@@ -132,7 +132,7 @@ already exists).
    `script-src`).
 3. Update the table of §4 **in the same change** and say when it was verified.
 4. Re-run the wallet E2E specs (`make test-e2e-wallet`, `make test-e2e-biometric`,
-   `make test-e2e-offline`) on the dev site.
+   `make test-e2e-offline`) on the test site.
 5. A regression test must fail if the header disappears (a future `next.config.ts`
    or `proxy.ts` edit can drop it silently): `app/__tests__/proxy.test.ts`
    asserts the enforcing header and its directives on the proxy response (runs in
@@ -145,7 +145,7 @@ already exists).
 2. Do we need `'unsafe-eval'` in production (viem/ethers, QR library)? Measure, do
    not assume.
 3. Collector: log only, or `userevent`?
-4. Does production enforce in the same rollout as the dev site, or one release
+4. Does production enforce in the same rollout as the test site, or one release
    later?
 
 ## Related

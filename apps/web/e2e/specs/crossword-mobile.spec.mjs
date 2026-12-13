@@ -9,7 +9,8 @@
 //      y retroceder con ‹ ›;
 //   4. tocar una celda activa su palabra (la pista cambia);
 //   5. arrastrar sobre una palabra la selecciona (sin cambiar de dirección);
-//   6. las pistas empiezan plegadas en móvil y el botón las abre y cierra.
+//   6. las pistas empiezan plegadas en móvil y el botón las abre y cierra;
+//   7. en escritorio (1280 px) la barra móvil desaparece y la lista de pistas se ve.
 //
 // Ejecución contra el sitio de desarrollo:
 //   CHROME_PATH=/usr/local/bin/chrome IPDES=learn.tg PUERTOPRU=9001 \
@@ -84,6 +85,7 @@ function layoutOf(page) {
       maxX: rects.length ? Math.max(...rects.map((rect) => rect.right)) : null,
       gridRight: gridRect ? gridRect.right : null,
       clueBarText: bar ? (bar.textContent || '').trim() : null,
+      clueBarDisplay: bar ? getComputedStyle(bar).display : null,
       clueToggle: toggle ? (toggle.textContent || '').trim() : null,
       clueListsDisplay: lists ? getComputedStyle(lists).display : null,
     }
@@ -102,6 +104,8 @@ function cellCenter(page, row, col) {
     { row, col },
   )
 }
+
+const t0 = performance.now()
 
 async function main() {
   resetFailures()
@@ -230,15 +234,37 @@ async function main() {
     // La rejilla sigue cabiendo con todo abierto (sin regresión de maquetación).
     if (layout.scrollWidth <= layout.innerWidth + 1) ok('sin scroll horizontal tras abrir las pistas')
     else fail(`scroll horizontal al abrir las pistas: ${layout.scrollWidth} > ${layout.innerWidth}`)
+
+    // ── Escritorio: la barra móvil desaparece y las pistas están a la vista ──
+    // (el rediseño móvil no debe cambiar lo que ya funcionaba en pantalla grande)
+    // Cambiar isMobile/hasTouch hace que Puppeteer recargue: hay que esperar la rejilla.
+    await page.setViewport({ width: 1280, height: 900, isMobile: false, hasTouch: false })
+    await page.waitForSelector('input[data-row]', { timeout: 90000 }).catch(() => {})
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    layout = await layoutOf(page)
+
+    if (layout.scrollWidth <= layout.innerWidth + 1) ok('escritorio: sin scroll horizontal')
+    else fail(`escritorio: scroll horizontal ${layout.scrollWidth} > ${layout.innerWidth}`)
+
+    if (layout.clueBarDisplay === 'none') ok('escritorio: la barra de pista móvil se oculta')
+    else fail(`escritorio: la barra de pista móvil sigue visible (display: ${layout.clueBarDisplay})`)
+
+    if (layout.clueListsDisplay !== 'none') ok('escritorio: la lista de pistas se ve sin pulsar nada')
+    else fail('escritorio: la lista de pistas quedó plegada')
+
+    if (layout.maxX !== null && layout.maxX <= layout.innerWidth + 1 && layout.minX >= 0) {
+      ok('escritorio: celdas dentro de la pantalla')
+    } else {
+      fail(`escritorio: celdas fuera de pantalla: x ${layout.minX}..${layout.maxX}`)
+    }
   } finally {
     await browser.close()
   }
 }
 
 main()
-  .then(() => summary())
+  .then(() => process.exit(summary(t0) > 0 ? 1 : 0))
   .catch((error) => {
     fail(`error inesperado: ${error?.message || error}`)
-    summary()
-    process.exit(1)
+    process.exit(summary(t0) > 0 ? 1 : 0)
   })

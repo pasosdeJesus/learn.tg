@@ -47,7 +47,7 @@ Jesus is God incarnated, the Truth and the Logos.
 14. **[doc/how-to-create-a-course.md]**: Step-by-step course creation — script, DB migration, vault, credentials, SBT.
 15. **[resources/en/web3-and-ubi/guide*.md]**: User-facing course content — profile score breakdown, scholarship rules, UBI claiming, stable-sl integration.
 16. **[apps/web/node_modules/@pasosdejesus/m/src/debug/README.md]**: DebugConsole — floating debug panel for embedded browsers. Use `logger.info/error(tag)` instead of `console.log`. Appears in bottom-right corner when `NEXT_PUBLIC_M_DEBUGGER_CONSOLE=1`.
-17. **[doc/environments.md]**: Environments, wallets, and local run modes — production (`https://learn.tg`, one wallet per role) vs development (`https://learn.tg:9001`, single wallet), the local `.env` test wallet, the local run modes (Next-only, frontend-only proxy, browser/PWA), the separate optional Rails backoffice, and where contract addresses come from.
+17. **[doc/environments.md]**: the three names (production site `https://learn.tg`, one wallet per role; test site `https://learn.tg:9001`, single wallet; local environment), wallets, run modes, the local `.env` test wallet, the local run modes (Next-only, frontend-only proxy, browser/PWA), the separate optional Rails backoffice, and where contract addresses come from.
 18. **[doc/api-security.md]**: API route security rules (public vs authenticated vs admin-only) and the route audit (`apps/web/bin/audit-api-auth.mjs`) — run it after touching any `app/api` route.
 19. **[doc/pdj-wallet-testing.md]**: How to test the in-app wallet (consumed from `m`: core `@pasosdejesus/m/wallet`, React layer `@pasosdejesus/m/wallet/next`), the PWA shell, offline guides and the offline crossword — the fast loop instead of the full E2E suite.
 20. **[doc/pwa-user-guide.md]**: User-facing PWA guide — install on Android/Chrome and iOS/Safari, read offline, create the in-app wallet.
@@ -111,9 +111,9 @@ What follows is only what those files do not tell you.
 3. **`apps/contracts/deployments/` is gitignored**: contract addresses come from those JSON
    files. A missing network file fails at **runtime** (`ClusterFundsV2 not deployed —
    address not found`), never at build time.
-4. **This VM cannot deploy.** Production (`https://learn.tg`) and the official development
-   site (`https://learn.tg:9001`) run on other machines; the agent's sandbox is
-   `http://localhost:4000`. A change reaches the dev site only when the operator deploys
+4. **This VM cannot deploy.** The production site (`https://learn.tg`) and the official
+   **test site** (`https://learn.tg:9001`) run on other physical servers; the local environment is
+   `http://localhost:4000`. A change reaches the test site only when the operator deploys
    (`doc/environments.md`). While the deploy runs the site answers 502/503: wait for the new
    build with `EXPECT_CHANGE=1 TIMEOUT=1800 make wait-site` (from `apps/web`, in the
    background, and treat a spec run before it as measuring the old code) — it is

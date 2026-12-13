@@ -16,11 +16,11 @@ Related: [SIWE auth flow](siwe-auth-flow.md), [wallet auth](wallet-auth.md),
 
 | Environment | URL | Chain | How it is served |
 |-------------|-----|-------|------------------|
-| **Local** | `http://localhost:4000` | `11142220` | `bin/dev` / `next dev` on this machine |
-| **Dev site** | `https://learn.tg:9001` | `11142220` | Shared development server (operator deploys) |
+| **Local environment** | `http://localhost:4000` | `11142220` | `bin/dev` / `next dev` on this machine |
+| **Test site** | `https://learn.tg:9001` | `11142220` | Remote server, shared with production (operator deploys) |
 | **Production** | `https://learn.tg` | `42220` | Live site (operator deploys) |
 
-The default target of the `make` shortcuts is the **dev site**. Production has
+The default target of the `make` shortcuts is the **test site**. Production has
 its own section, [§2](#2-production-read-only-checks), because almost every
 suite writes.
 
@@ -29,22 +29,22 @@ suite writes.
 | Command | What | Chrome? | Target |
 |---------|------|:---:|--------|
 | `make test-smoke-prod` | Read-only smoke set (GET only) | no | **production** |
-| `make test-smoke` | All HTTP smoke tests | no | dev site `:9001` |
-| `make test-smoke-multiwallet` | `SPEC=multiwallet-rules` (R-#265) | no | dev site `:9001` |
-| `make test-e2e` | All browser specs | yes | dev site `:9001` |
-| `make test-e2e-retry` | Browser specs + per-spec retry of failures | yes | dev site `:9001` |
-| `make test-e2e-spec SPEC=<pattern>` | One spec (or a family) by name | yes | dev site `:9001` |
-| `make test-e2e-wallet` | `SPEC=in-app-wallet` (R-#245) | yes | dev site |
-| `make test-e2e-biometric` | `SPEC=biometric-unlock` (R-#246) | yes | dev site |
-| `make test-e2e-collectibles` | `SPEC=wallet-panel-collectibles` (R-#249) | yes | dev site |
-| `make test-e2e-offline` | `SPEC=offline` (guide + crossword + download) | yes | dev site |
-| `make test-e2e-two-courses` | `SPEC=offline-two-courses` (R-#242) | yes | dev site |
-| `make test-e2e-pwa` | wallet + offline | yes | dev site |
+| `make test-smoke` | All HTTP smoke tests | no | test site `:9001` |
+| `make test-smoke-multiwallet` | `SPEC=multiwallet-rules` (R-#265) | no | test site `:9001` |
+| `make test-e2e` | All browser specs | yes | test site `:9001` |
+| `make test-e2e-retry` | Browser specs + per-spec retry of failures | yes | test site `:9001` |
+| `make test-e2e-spec SPEC=<pattern>` | One spec (or a family) by name | yes | test site `:9001` |
+| `make test-e2e-wallet` | `SPEC=in-app-wallet` (R-#245) | yes | test site |
+| `make test-e2e-biometric` | `SPEC=biometric-unlock` (R-#246) | yes | test site |
+| `make test-e2e-collectibles` | `SPEC=wallet-panel-collectibles` (R-#249) | yes | test site |
+| `make test-e2e-offline` | `SPEC=offline` (guide + crossword + download) | yes | test site |
+| `make test-e2e-two-courses` | `SPEC=offline-two-courses` (R-#242) | yes | test site |
+| `make test-e2e-pwa` | wallet + offline | yes | test site |
 | `make test-e2e-gooddollar-not-whitelisted` | Browser check on mainnet, **no transactions** | yes | **production** |
 | `bin/m test:e2e:summary <log…>` | Compare the results of two or more runs | no | local files |
-| `make wait-site` | Wait until the dev site answers 200 | no | dev site `:9001` |
-| `EXPECT_CHANGE=1 make wait-site` | Wait for a **new build** (a real deploy) | no | dev site `:9001` |
-| `EXPECT_ASSET=/img/x.svg make wait-site` | Wait until a **static file** is deployed (§3.5) | no | dev site `:9001` |
+| `make wait-site` | Wait until the test site answers 200 | no | test site `:9001` |
+| `EXPECT_CHANGE=1 make wait-site` | Wait for a **new build** (a real deploy) | no | test site `:9001` |
+| `EXPECT_ASSET=/img/x.svg make wait-site` | Wait until a **static file** is deployed (§3.5) | no | test site `:9001` |
 
 The browser targets (`test-e2e`, `test-e2e-retry`, `test-e2e-spec` and the
 shortcuts) export `IPDES=learn.tg PUERTOPRU=9001 CHAIN_ID=11142220`; the smoke
@@ -216,7 +216,7 @@ change is not live.
 - Test wallet in `apps/.env` (`PRIVATE_KEY` + `NEXT_PUBLIC_ADDRESS`) for anything
   that signs in or pays. The wallet must be **registered**, a **verifier** when
   the spec says so, and have **profile score ≥ 50**.
-- The target site running. For the dev site no setup is needed; for local see
+- The target site running. For the test site no setup is needed; for local see
   §3.3.
 
 ### 3.2 Wallet prerequisites: `prerequisites.spec.mjs`
@@ -225,7 +225,7 @@ Run it before the browser specs that depend on an eligible wallet:
 
 ```sh
 cd apps/web
-make test-e2e-spec SPEC=prerequisites      # dev site (exports IPDES/CHAIN_ID)
+make test-e2e-spec SPEC=prerequisites      # test site (exports IPDES/CHAIN_ID)
 ```
 
 Do **not** run `bin/m test:e2e prerequisites` on its own: without the exported
@@ -281,19 +281,19 @@ Traps that cost time:
   (`0x84272a6d…`), which at that moment was **not** in the SLEARN
   `authorizedTransfers` list, so the contract reverted with
   `SLEARN: neither sender nor receiver authorized`; the real fund wallet
-  (`0x01a72816…`, used by the dev site) was authorized. **Updated 2026-09-21:**
+  (`0x01a72816…`, used by the test site) was authorized. **Updated 2026-09-21:**
   `authorizedTransfers(0x84272a6d…) = true` on the Sepolia SLEARN
   `0x9fBa3A2Ca0275c4D7A3eA341923f8c531e913BFA`, so the fixture can now send
-  SLEARN. If a step fails locally and passes on the dev site, check keys and the
+  SLEARN. If a step fails locally and passes on the test site, check keys and the
   local server (unmigrated database, `next dev`) before the code.
 
 ### 3.4 Dev-site warmup: `bin/warmup.mjs`
 
-Only applies when the dev site is served by the **dev server** (`next dev`):
+Only applies when the test site is served by the **dev server** (`next dev`):
 each route is compiled on demand and the first request is very slow (suite
 timeouts). With a **production build** (`make all` + `bin/start`, or `make prod`)
 the routes come precompiled and warmup is unnecessary (see
-[environments](environments.md), "Dos modos para servir el sitio de desarrollo").
+[environments](environments.md), "Dos modos para servir el sitio de pruebas").
 
 ```sh
 cd apps/web
@@ -309,7 +309,7 @@ client chunks and route handlers.
 
 ### 3.5 Waiting for a deploy: `m test:e2e:wait`
 
-When the operator deploys the dev site, the site goes through 502/503 while the build is
+When the operator deploys the test site, the site goes through 502/503 while the build is
 replaced and then comes back with a **new build mark**. Running a spec too early measures the old
 code (or a half-served site) and the failure looks like a product bug. The waiting step is
 `m test:e2e:wait`, used through `make wait-site`
@@ -374,7 +374,7 @@ node -e "process.env.NODE_TLS_REJECT_UNAUTHORIZED='0';fetch('https://learn.tg:90
 HTTP only, no browser, runnable in CI and without a display server. 26 specs as
 of 2026-10-27.
 
-Run with `make test-smoke` (dev site) or `make test-smoke-prod` (production,
+Run with `make test-smoke` (test site) or `make test-smoke-prod` (production,
 read-only subset, §2).
 
 **Writes** column: `—` = GET only; `Session` = SIWE sign-in (creates/reuses a
@@ -535,7 +535,7 @@ configured chain, `eth_sendTransaction` → a simulated hash, `eth_call` and
 
 | Prefix | Target | Port | Use |
 |--------|--------|------|-----|
-| *(none)* | Dev site | `:9001` | Daily development |
+| *(none)* | Test site | `:9001` | Daily work (specs run against the test site) |
 | `prod-` | Production | `:443` | Smoke-check the live site |
 
 `prod-landing-to-profile` **writes to production** (completes the test wallet's
@@ -563,7 +563,7 @@ and §2.4.
 | `guide-claims.spec.mjs` | Guide completion and claim flow |
 | `scholarship-account-rules.spec.mjs` | R-#303: with a **second wallet linked to the same account** it pays one guide from the first wallet and proves the two per-account rules — the same guide from the second wallet answers `already_paid` ("another wallet"), and another guide of the same course is refused with the 24-hour cooldown message. Verifies the profile first (`profilescore` must be ≥ 50 or the scholarship is not paid), spends one testnet scholarship per run and buys the course when no account is left with two unpaid guides; it submits twice on purpose (wallet A → guide n, linked wallet B → guide n+1) and "
       "uses a pre-existing cooldown as the starting state instead of skipping |
-| `crossword-submit-ends.spec.mjs` | F-#295: a crossword submission **always ends** — a wrong answer answers `200` with `points: 0` and `scholarship: 'not_paid'`, a correct one with `points: 1` and `scholarship` in `paid`/`already_paid`/`pending`/`not_paid`, both within `SUBMIT_BUDGET_MS` (45 s) and with the button leaving "Sending..." (~4 s each on the dev site; the GD course adds the two 10% transfers, bounded at 20 s). Walks `CROSSWORD_COURSES` (default `en/web3-and-ubi`, `en/a-relationship-with-Jesus`, `en/gdcluster`) until it finds a guide whose two scholarships are not paid; skips when there is none |
+| `crossword-submit-ends.spec.mjs` | F-#295: a crossword submission **always ends** — a wrong answer answers `200` with `points: 0` and `scholarship: 'not_paid'`, a correct one with `points: 1` and `scholarship` in `paid`/`already_paid`/`pending`/`not_paid`, both within `SUBMIT_BUDGET_MS` (45 s) and with the button leaving "Sending..." (~4 s each on the test site; the GD course adds the two 10% transfers, bounded at 20 s). Walks `CROSSWORD_COURSES` (default `en/web3-and-ubi`, `en/a-relationship-with-Jesus`, `en/gdcluster`) until it finds a guide whose two scholarships are not paid; skips when there is none |
 | `cluster-formation.spec.mjs` | R-#220: admin list with search and status/country filters, cluster CRUD, member add/remove, `PUT` alias (slug) + status, the **status field and column** in the ranking (API and UI), the public `GET /api/clusters` and `GET /api/clusters/[slug]` (never the internal name) and that `POST /api/cluster/join` is gone, the admin clusters page (`/{lang}/admin/clusters`), the **"Your cluster" card** on the purchased GD course page, and the disband (soft delete + exclusion from the ranking). The 3-pastor invitation flow (accept/reject/activation at 3 churches) is covered by the engine's unit tests; the steps that need that fixture print `[SKIP]` when it is missing |
 | `cluster-ready` / `cluster-flow` (fixtures) | **Membresía vieja**: desde REQ/161 §4.7 salir de un clúster aprobado está cerrado (`409 cluster_membership_locked`), así que un puesto que quedó dentro de un clúster anterior hace que la corrida siguiente responda `422 not_invitable/already_in_cluster`. El fixture de clúster listo disuelve ese clúster con la verificadora (`DELETE /api/admin/clusters/<id>`) cuando `leave` no contesta 200 (diagnosticado 2026-11-23: los dos puestos seguían en el clúster #230) |
 | `cluster-page.spec.mjs` | R-#220/R-#161: the cluster page while the cluster is **forming** — alias and its validation, the cluster wallet validation (an invalid or zero address answers `400`; a valid-but-foreign one is refused too, and when the church's previous wallet still holds funds or the initiator already approved, the answer is `409 cluster_wallet_has_funds` / `409 gd_fields_locked`), the fourth-year budget field, the invitations section and what is out of scope. Needs a pastor with the GD course |
@@ -585,7 +585,7 @@ and §2.4.
 | `offline-course-download.spec.mjs` | R-#256: full course download and offline reading of a guide that was never opened online. Test course `/en/web3-and-ubi` (free, no sensitive content) |
 | `in-app-wallet.spec.mjs` | R-#245: in-app wallet created in `/en/test/wallet`, unlocked, SIWE and session cookie (skips when the page is not deployed) |
 | `in-app-wallet-default.spec.mjs` | R-#270 §3.1/§3.2: the in-app wallet is the default option — without an injected provider it is the only path; with an extension (`isMetaMask`) it is primary, the external one secondary and the phrase import is offered |
-| `in-app-wallet-payments.spec.mjs` | Reproduces the 2026-09-19 bugs found by hand on the dev site: donation/purchase modals showing zero balances and failing with "Unsupported method: eth_call" (the in-app EIP-1193 provider) |
+| `in-app-wallet-payments.spec.mjs` | Reproduces the 2026-09-19 bugs found by hand on the test site: donation/purchase modals showing zero balances and failing with "Unsupported method: eth_call" (the in-app EIP-1193 provider) |
 | `wallet-panel-collectibles.spec.mjs` | R-#249: the in-app wallet panel shows its collectibles (credentials/SBT) by address via Blockscout, as Web3 & UBI guide 2 promises |
 | `wallet-event-disconnect.spec.mjs` | R-#227 problem 1: `WalletEventListener` does not lose the session or reload the page on transient wallet events (mobile/Rabby/OneKey emit `accountsChanged([])` or `disconnect`) |
 | `wallet-link-second-wallet.spec.mjs` | R-#265 §3.2: linking a **second** wallet to the account (the extension existed but the site had no `eth_accounts` permission yet) |
@@ -630,7 +630,7 @@ time out on SIWE under suite load (passes alone).
 | `interview-date` | `proposed_date_of_interview` migrated to `timestamptz` (`db/migrations/20260822000000_proposed_interview_timestamptz.ts`) |
 | `verified-city-gate`, `premium-course-checkout` | Verifier wallet (`apps/.env`) whitelisted; eligibility = verified worship city. With `FUND_FRESH=1` the fixture wallet also needs USDT (≥3), SLEARN and CELO for gas to fund the new pastor. Measured 2026-09-21: at the current price (SL: 0.70 USDT / 13.86 SLEARN) the 100% mix needs **15.94 SLEARN** and the 50/50 **7.97** (15% margin each); the `premium-purchase` smoke documents the three mixes |
 | `vault-both-donate` | Dev backend wallet (`0x01a728…`) with MINTER on dev SLEARN and CELO for gas; local `apps/.env` wallet with USDT+SLEARN |
-| `donate-campaign-real` | Campaign engine deployed (`donations/[slug]/verify`, network-aware); dev MockUSDT (`NEXT_PUBLIC_USDT_TESTNET`); `NEXT_PUBLIC_PDJ_TREASURY_ADDRESS` on the dev site (single-role wallet). Round C (cashback ON) needs MINTER_ROLE on the SLEARN of the dev site + CELO for gas; rounds A/B (cashback OFF) do not |
+| `donate-campaign-real` | Campaign engine deployed (`donations/[slug]/verify`, network-aware); dev MockUSDT (`NEXT_PUBLIC_USDT_TESTNET`); `NEXT_PUBLIC_PDJ_TREASURY_ADDRESS` on the test site (single-role wallet). Round C (cashback ON) needs MINTER_ROLE on the SLEARN of the test site + CELO for gas; rounds A/B (cashback OFF) do not |
 | `pastor-journey`, `referral-premium` | Dev churches/referral fund (`0x01a728…`, published by `/api/churches/fund`) with **≥22 SLEARN** for the pastor bonus, otherwise the on-chain `transfer` reverts. Top it up from the test wallet (e.g. 300 SLEARN) when the balance is low |
 | `cluster-ready`, `cluster-flow`, `cluster-funds-once` | The course vault must have funds (the fixture donates with `ensureCourseVault`) and the cluster's wallet must exist **before** the guides, or the 10% never reaches the cluster fund and `sent` cannot verify the cluster. A pastor with the GD course is bought automatically when the registry has none (§2.2), so the only external need is funds in the fixture wallet |
 | `diligent-records`, `diligent-jrs-demo`, `diligent-in-app-wallet` | La billetera que firma tiene que estar en la lista del piloto del **sitio** (`NEXT_PUBLIC_DILIGENT_WALLETS`, se incrusta al compilar): la compuerta falla cerrada y sin ella la página dice «en piloto» y la API contesta 403 |
@@ -663,14 +663,14 @@ The helper is `e2e/helpers/ephemeral-funds.mjs` (`loadTestWallet`,
 
 ## 6. Flakiness, retries and comparing runs
 
-The full suite runs 60 specs sequentially against the remote dev site from a
+The full suite runs 60 specs sequentially against the remote test site from a
 1-CPU VM. Under that load some specs fail on timing (a navigation race, a slow
 RPC, a route compiling on demand) and **the same spec passes alone**: those are
 **environmental, not product defects**. `make test-e2e-retry` runs the suite and
 re-runs each failed spec on its own (`bin/m test:e2e --retry $E2E_RETRIES`,
 default 2; `m/REQ/49` P3), so a transient failure does not poison the result. Use
 it for the final verification; use `make test-e2e` when you want the raw picture.
-Before either, warm the dev site (`bin/warmup.mjs`) **if it is served by the dev
+Before either, warm the test site (`bin/warmup.mjs`) **if it is served by the dev
 server**; a production build needs no warmup. `make test-e2e` and
 `test-e2e-retry` also space specs by 12s (`E2E_SPEC_DELAY_MS`) because the dev
 site rate-limits per wallet/IP. The shared helper provides `gotoWithRetry()` /
@@ -693,7 +693,7 @@ The `--retry` policy is per exit code, so a badly terminated spec is never
 retried.
 
 **Compare two runs** to tell a product failure from an environmental one (for
-example the dev site vs a local server):
+example the test site vs a local server):
 
 ```sh
 cd apps/web
@@ -703,7 +703,7 @@ cd apps/web
 `--retry` writes `<E2E_LOG_DIR>/e2e-<timestamp>.log` (`/tmp` by default) with one
 `[e2e-result] <spec> <ok|fail|skip>` line per spec; `summary` reads those lines
 (or the human format) and prints the results side by side, flagging the specs that
-differ: one that fails on the dev site and passes locally points at the
+differ: one that fails on the test site and passes locally points at the
 environment, not the code.
 
 ### 6.1 Traps that look like product bugs (measured 2026-11-06)
@@ -786,7 +786,7 @@ payload with an empty `pastor_whatsapp`.
 
 ### 7.2 Hydration / SIWE on the dev server (R-#208)
 
-The dev site `https://learn.tg:9001` sits behind an **nginx reverse proxy**. Two
+The test site `https://learn.tg:9001` sits behind an **nginx reverse proxy**. Two
 settings are required on Next 16, otherwise `ConnectWalletButton` never hydrates
 (broken HMR socket) and SIWE returns `401 CredentialsSignin` (domain mismatch):
 
@@ -820,7 +820,7 @@ or `[ConnectWallet] callback failed: 401`.
 | GitLab CI | The Rails app only (rspec/minitest + PostGIS) | `servidor/.gitlab-ci.yml` |
 
 `make test-smoke` and `make test-e2e` are run by hand (or by the agent) against
-the dev site; browser specs additionally need a display/`xvfb` and Chrome.
+the test site; browser specs additionally need a display/`xvfb` and Chrome.
 
 ---
 
@@ -860,7 +860,7 @@ the dev site; browser specs additionally need a display/`xvfb` and Chrome.
 
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
-| All specs fail with a connection error | Site not running | `bin/dev` on port 4000, or check the dev site |
+| All specs fail with a connection error | Site not running | `bin/dev` on port 4000, or check the test site |
 | Every request returns HTML `502 Bad Gateway` | The target site is down (nginx has no upstream) | Start it (`bin/dev`) or run `make test-smoke-prod` against production to confirm the code is fine |
 | SSL errors | Self-signed cert / wrong scheme | Set `SITE_URL` with the right scheme; tests already ignore self-signed certs |
 | "CHROME_PATH not set" | No Chrome binary | Install chromium, export `CHROME_PATH` |
@@ -873,7 +873,7 @@ the dev site; browser specs additionally need a display/`xvfb` and Chrome.
 | "Transaction … could not be found" on a donation/purchase | forno does not index fresh receipts | Already mitigated by `fetchTxWithReceipt` (multi-RPC) in `lib/backend-config.ts`; check the deploy includes the rebuild |
 | Donation/purchase 500 with "exceeds the balance" | Backend wallet out of CELO for gas | Fund `NEXT_PUBLIC_ADDRESS` with CELO ([runbook](runbook.md) §5) |
 | `premium-course-checkout` shows no Buy button | Wallet not eligible | The spec creates its own eligible pastor; if it still fails, check the verified city on the dev server |
-| `interview-date` shows another hour | `timestamptz` migration not applied on the dev DB | Apply `db/migrations/20260822000000_proposed_interview_timestamptz.ts` |
+| `interview-date` shows another hour | `timestamptz` migration not applied on the test site's database | Apply `db/migrations/20260822000000_proposed_interview_timestamptz.ts` |
 | A spec passes but prints `❌` | Missing `process.exit(1)` | See §6 |
 
 ---
@@ -883,6 +883,6 @@ the dev site; browser specs additionally need a display/`xvfb` and Chrome.
 - https://github.com/pasosdeJesus/learn.tg/issues/179 — E2E infrastructure spec
 - [SIWE auth flow](siwe-auth-flow.md) — authentication protocol
 - [Wallet auth](wallet-auth.md) — custom wallet implementation (no wagmi)
-- [Environments](environments.md) — production vs development, run modes, wallets
+- [Environments](environments.md) — production site, test site, local environment, run modes, wallets
 - [API security](api-security.md) — which routes are public, authenticated or admin
 - [apps/web/CONTRIBUTING.md](../apps/web/CONTRIBUTING.md) — testing policy and coverage targets

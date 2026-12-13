@@ -12,28 +12,50 @@ stack locally.
 > are served by Next.js. Rails is a **separate application** kept only as an
 > on-demand backoffice; see *Rails backoffice* below.
 
+## Names
+
+Three places, three names. Use them consistently in documentation, issues and chat
+(they are the ones a new contributor or an agent has to recognise):
+
+| Nombre | English | Qué es | Dónde corre |
+|---|---|---|---|
+| **Sitio de producción** | production site | `https://learn.tg`, cadena Celo (42220) | Servidor físico remoto (no esta VM) |
+| **Sitio de pruebas** | test site | `https://learn.tg:9001`, Celo Sepolia (11142220) | Servidor físico remoto (no esta VM) |
+| **Entorno local** | local environment | `http://localhost:4000` (`cd apps/web && bin/dev`) | Esta VM, el sandbox del agente |
+
+- **Sitio de pruebas** y no «sitio de ensayos»: en una plataforma educativa «ensayo» es
+  *essay* (contenido de un curso), así que el nombre sería ambiguo. «Sitio de pruebas» es
+  inequívoco al hablar de infraestructura; en el código y en las rutas, «prueba» es el
+  cuestionario de una guía (`/guide1/test`), por eso **nunca se abrevia a «las pruebas»**:
+  siempre «el sitio de pruebas».
+- Ninguno de los dos sitios remotos se llama «servidor de desarrollo»: `develop`, `dev server`
+  y `bin/dev` son el **entorno local**.
+- `doc/e2e-testing.md`, `AGENTS.md` §4b trap 4 y los README usan estos mismos nombres.
+
 ## Environments
 
-| | Production | Development |
+| | Production | Test |
 |---|---|---|
+| Nombre | Sitio de producción | Sitio de pruebas |
+| Server | own physical machine | own physical machine |
 | URL | `https://learn.tg` | `https://learn.tg:9001` |
 | Celo network | `celo` (chain 42220) | `celoSepolia` (chain 11142220) |
 | Rails admin API (optional) | `https://learn.tg:3250/learntg-admin` | `https://learn.tg:3500/learntg-admin` |
 | Next.js API | same host | same host (`:9001`) |
 | Wallets | one per role (below) | single wallet for all roles |
-| Data | real users | development data |
+| Data | real users | test data |
 
 **La red decide qué billetera sirve.** La app fija su red con `NEXT_PUBLIC_NETWORK`
 (`lib/app-chain.ts` → `getAppChain()`). Una billetera **in-app** puede cambiar de red
 (`wallet_switchEthereumChain` mueve la red que declara entre Celo y Celo Sepolia: la llave es
-la misma), así que una billetera creada en el sitio de desarrollo **sí puede pagar** en
+la misma), así que una billetera creada en el sitio de pruebas **sí puede pagar** en
 producción desde que el pago hace el pre-flight de red (`lib/ensure-chain.ts`). El pre-flight
 también cambia la red de una billetera externa cuando puede y, si el cambio no se aplica, lo
 explica en el modal en vez de dejar caer el error de viem (reporte del operador, 2026-09-27).
 
 The Rails admin app listens on a **different port per environment** (both under
 `https://learn.tg`, behind nginx): **`:3250` in production** and **`:3500` in
-development**. The dev port is the one used by the frontend quickstart proxy
+the test site**. The `:3500` port is the one used by the frontend quickstart proxy
 (`NEXT_PUBLIC_API_BASE=https://learn.tg:3500/learntg-admin`). The course list and
 detail are served by the app itself (`/api/course-catalog`, R-#233 §4.4), so the
 public site no longer depends on those Rails ports. Rails is therefore a
@@ -48,15 +70,15 @@ report `chain: 11142220` (Sepolia).
 
 Both sites above run on **other machines**. This VM (where the agent works) has
 **no access to either**: the agent cannot deploy to `learn.tg` or to the official
-development site `learn.tg:9001` (no shell there), and Git writes (`commit`,
+test site `learn.tg:9001` (no shell there), and Git writes (`commit`,
 `push`, `tag`) are reserved for the human operator (`AGENTS.md` §7). A change
-reaches the dev site **only when the operator deploys the branch**; until then the
-dev site keeps serving the previous build, so a fix can be in the tree and still
+reaches the test site **only when the operator deploys the branch**; until then the
+test site keeps serving the previous build, so a fix can be in the tree and still
 not be visible in a manual test there.
 
 The agent's own sandbox is **`http://localhost:4000`** (`cd apps/web &&
 bin/dev`, on this VM), used for unit/E2E/smoke checks. It is **not** the official
-development site and is **not** a place for the operator's manual testing.
+test site and is **not** a place for the operator's manual testing.
 `bin/dev` runs `make engines-dist` first and **aborts on failure** (a stale
 `dist/` would otherwise be served along the new app), so a broken engine surfaces
 before the server starts.
@@ -72,11 +94,11 @@ code with the new app (or vice versa). `engines-dist` compiles the app's engines
 `engines-dist`**: `generated-wallet` imports `generated-msip`, which only resolves
 through the `node_modules` link that the install creates
 (`link:packages/generated/msip`); compiling first fails with
-`TS2307: Cannot find module 'generated-msip'`. Measured 2026-10-15: the dev site's
+`TS2307: Cannot find module 'generated-msip'`. Measured 2026-10-15: the test site's
 `make all` failed there because `engines-dist` used to run before the recipe's
 `pnpm i` (fixed in the Makefile). That mismatch is a **runtime**
 error, not a
-compile one. Measured 2026-09-20: after a deploy the dev site could not create an
+compile one. Measured 2026-09-20: after a deploy the test site could not create an
 in-app wallet (the e2e specs waited forever for the recovery words and the test page
 logged "The password must have at least 8 characters") because the deployed
 the wallet React layer still passed `pin` to the renamed core
@@ -101,8 +123,8 @@ operator s), so a variable added here does not reach `learn.tg:9001` or
 
 | Group | Where it must be set | What happens when it is missing on the site |
 |---|---|---|
-| `CLAIMS_AUDIENCES`, `CLAIMS_SECRET_<AUD>`, `CLAIMS_ISSUER` | The machine serving the site (its `.env` or process environment), then restart (no rebuild: they are read at runtime) | `/api/claims` answers `404 unknown_audience` (fail closed). `CLAIMS_ISSUER` is per environment: `https://learn.tg` in production, `https://learn.tg:9001` in development |
-| `AUTHORIZED_VERIFIERS` (partner signers) | Same machine | Partner-signed routes answer `403 Unauthorized partner` even with a valid signature. `*` works on the dev site and is ignored only on `IS_PRODUCTION` (`NEXT_PUBLIC_AUTH_URL=https://learn.tg`) |
+| `CLAIMS_AUDIENCES`, `CLAIMS_SECRET_<AUD>`, `CLAIMS_ISSUER` | The machine serving the site (its `.env` or process environment), then restart (no rebuild: they are read at runtime) | `/api/claims` answers `404 unknown_audience` (fail closed). `CLAIMS_ISSUER` is per environment: `https://learn.tg` in production, `https://learn.tg:9001` on the test site |
+| `AUTHORIZED_VERIFIERS` (partner signers) | Same machine | Partner-signed routes answer `403 Unauthorized partner` even with a valid signature. `*` works on the test site and is ignored only on `IS_PRODUCTION` (`NEXT_PUBLIC_AUTH_URL=https://learn.tg`) |
 | `NEXT_PUBLIC_*` (contract addresses aside, see *Contract addresses*) | Baked at **build** time | The site keeps serving the previous bundle until `make prod` runs there |
 
 `doc/claims-emitter.md` §4 lists the claims variables. The secret is per site and
@@ -147,9 +169,9 @@ on mainnet:
 `.env.example` states: *"Separate wallet addresses (set to different addresses
 for mainnet)"*.
 
-### Development — single wallet
+### Test site — single wallet
 
-The development site (`https://learn.tg:9001`) uses **one wallet** for all
+The test site (`https://learn.tg:9001`) uses **one wallet** for all
 roles. In the local `apps/.env`, every address collapses to the same account
 (backend = treasury = referral = churches = verifier).
 
@@ -166,8 +188,8 @@ wallets:
 - Address: `0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C` (`NEXT_PUBLIC_ADDRESS`)
 - Private key: `PRIVATE_KEY` (`0x81b9…`) — the "Hardhat test key" used by the
   E2E suites.
-- Registered on **both** development and production.
-- On the development site it is a **verifier** (confirmed by
+- Registered on **both** the test site and production.
+- On the test site it is a **verifier** (confirmed by
   `e2e/smoke/prerequisites.spec.mjs`: "Verifier confirmed", 3 configured). It
   has a dev profile (userId 191, "DS Dev", profile score 75) and can claim
   CELO UBI (0.75 CELO, mined on Sepolia).
@@ -182,13 +204,13 @@ mode that covers your change:
 
 | Mode | Needs | Use it for |
 |---|---|---|
-| 1. Frontend-only (proxy) | Node only | UI work; `/api` proxied to the dev site |
+| 1. Frontend-only (proxy) | Node only | UI work; `/api` proxied to the test site |
 | 2. Next-only (no Rails) | DB | API, auth and rewards against the shared PostgreSQL |
 | 3. Local browser / PWA | Node (+ Chrome) | Service worker, offline, install prompt |
 
-### 1. Frontend-only (proxy to development) — light
+### 1. Frontend-only (proxy to the test site) — light
 
-Run only the Next.js client and proxy API requests to the development site.
+Run only the Next.js client and proxy API requests to the test site.
 
 `apps/.env` (default in this repo):
 
@@ -263,11 +285,11 @@ that used it for data fixes or `usuarios#foto`, and any email sent from Rails
 ### 3. Local browser / PWA testing (`bin/dev` + Chrome)
 
 The app (and most of the PWA) can be exercised in a local browser without
-deploying to the dev site. This is how the service worker registration, the
+deploying to the test site. This is how the service worker registration, the
 manifest and the install prompt were first checked (2026-09-15).
 
 This local server is the **agent's sandbox** (and where local E2E specs are run);
-it is not the official development site (`learn.tg:9001`, another machine, see
+it is not the official test site (`learn.tg:9001`, another machine, see
 *Who runs what* above) and the operator does not need it for manual testing.
 
 ```sh
@@ -288,7 +310,7 @@ bin/dev          # Next.js on http://localhost:4000 (PORT in apps/.env)
 - Chrome treats `http://localhost` as a **secure context**, so the service worker
   registers and the install prompt can appear **over plain HTTP**: no certificate
   is needed for local PWA checks.
-- **The worker is generated in development too** (next-pwa is only disabled with
+- **The worker is generated locally too** (next-pwa is only disabled with
   `NEXT_PUBLIC_PWA_DISABLE=1`), so `bin/dev` serves `/sw.js` and
   `components/ServiceWorkerRegistrar.tsx` registers it. Locally you can verify:
   DevTools > Application > Service Workers (`sw.js` activated, page controlled),
@@ -309,7 +331,7 @@ bin/dev          # Next.js on http://localhost:4000 (PORT in apps/.env)
 - What the local instance talks to comes from `apps/.env`: with
   `NEXT_PUBLIC_API_URL` empty it serves `/api` from the shared PostgreSQL DB
   (run mode 2); set `NEXT_PUBLIC_API_URL=https://learn.tg:9001/api` to proxy to
-  the development site instead (run mode 1).
+  the test site instead (run mode 1).
 
 **Driving the browser from Node.** The E2E helpers (`@pasosdejesus/m/e2e`)
 resolve from `apps/web`, so a throwaway script placed inside the app
@@ -348,7 +370,7 @@ https://github.com/pasosdeJesus/learn.tg/issues/213
 (`Execution context was destroyed`), `town-autocomplete` needs data/keys the dev
 site has (`Failed to fetch`), `offline-guide` needs a production build and
 `offline-crossword` leaves one answer queued locally (the replay needs the rewards
-stack). So: **use local for the UI/session specs** and the dev site for the specs
+stack). So: **use local for the UI/session specs** and the test site for the specs
 that write on-chain or need the deployed content; the throwaway script remains the
 fastest path for a one-off UI probe.
 
@@ -360,7 +382,7 @@ Note: `page.waitForTimeout()` no longer exists in the bundled Puppeteer
 `http://localhost` ya es contexto seguro para Chrome (service worker y WebAuthn
 funcionan sin TLS: medido el 2026-09-21, el desbloqueo con passkey se completó en
 `http://localhost:4000`), así que los specs corren en HTTP. HTTPS solo hace falta
-para probar desde otro dispositivo, o para reproducir el proxy del dev site
+para probar desde otro dispositivo, o para reproducir el proxy del test site
 (`Host $http_host` y el upgrade de `/_next/hmr`, ver `doc/siwe-auth-flow.md` §4).
 Alternativa sin root: `pnpm dev` (HTTPS en `:4300` con el certificado de `.cert/`).
 Con nginx hay que agregar a `/etc/nginx/nginx.conf`, dentro del bloque `http {}`
@@ -529,12 +551,13 @@ Contract addresses are **not** read from `.env`. They come from:
   usa `fetchTxWithReceipt` (multi-RPC: forno/ankr/drpc/publicnode). Ver
   [runbook.md](runbook.md) §7.
 
-## Operación en la máquina compartida (prod + dev, 16G RAM)
+## Operación en la máquina compartida (producción + sitio de pruebas, 16G RAM)
 
-La misma máquina aloja **producción** (`https://learn.tg`) y **desarrollo**
-(`https://learn.tg:9001`) con **16G RAM + 16G swap** y otras aplicaciones.
+Esa máquina remota aloja el **sitio de producción** (`https://learn.tg`) y el **sitio de
+pruebas** (`https://learn.tg:9001`) con **16G RAM + 16G swap** y otras aplicaciones. Ninguna
+de las dos es esta VM: aquí sólo corre el **entorno local** (`bin/dev`).
 
-### Dos modos para servir el sitio de desarrollo
+### Dos modos para servir el sitio de pruebas
 
 `learn.tg:9001` puede correr de dos maneras y **no son equivalentes**:
 
@@ -556,7 +579,7 @@ ver `doc/e2e-testing.md`).
 (Lección https://gitlab.com/pasosdeJesus/m/-/work_items/35 §12.8: un `next build` con 15 workers × heap grande
 derribó el dev server por OOM.)
 
-1. **NO compilar mientras el dev site sirve requests ni mientras corre la
+1. **NO compilar mientras el test site sirve requests ni mientras corre la
    suite E2E.** `make all`/`make prod` verifican con `build-guard` que no haya
    `next dev` activo (aborta con instrucciones). Si la suite E2E está en
    marcha, espera a que termine antes de compilar.
@@ -568,11 +591,11 @@ derribó el dev server por OOM.)
    webpack está **apagada** a propósito (`config.cache = false`): `make all` hace
    `rm -rf .next`, la caché nacía vacía y sólo costaba escritura — con ella `.next`
    eran 919 MB y sin ella 44 MB.
-3. **La suite E2E agrega carga al dev site** (SIWE + claims + páginas). Correr
-   en horas de bajo tráfico de prod, o desde la VM de desarrollo (ya tiene
+3. **La suite E2E agrega carga al sitio de pruebas** (SIWE + claims + páginas). Correr
+   en horas de bajo tráfico del sitio de producción, o desde esta VM (ya tiene
    Chromium en `/usr/local/bin/chrome`), con `PUERTOPRU=9001 CHAIN_ID=11142220`.
-4. **Secuencia recomendada al desplegar cambios en dev** (modo build de producción):
-   1. Detener el servidor del dev site (`make prod-stop` o `pkill -f 'next dev'`).
+4. **Secuencia recomendada al desplegar cambios en el sitio de pruebas** (modo build de producción):
+   1. Detener el servidor del test site (`make prod-stop` o `pkill -f 'next dev'`).
    2. `make all` (compila sin competencia de memoria; incluye `engines-dist`, obligatorio si cambió `packages/`).
    3. Arrancar (`make prod`, que ya compila y verifica, o `bin/prod-restart`).
    4. `make test-smoke` y luego `make test-e2e` (m 0.20.1+ rota billeteras y
@@ -604,7 +627,7 @@ derribó el dev server por OOM.)
 
    **La identidad del servidor es el puerto, no el título del proceso.** Next reescribe el
    título a `node: next-server (v16.5.1)`, así que `pgrep -f "next start -p<puerto>"` devuelve
-   vacío con el servidor arriba (medido el 2026-12-09 en el sitio de desarrollo, que comparte
+   vacío con el servidor arriba (medido el 2026-12-09 en el sitio de pruebas, que comparte
    máquina con producción y con sivel.xyz). `bin/prod-restart` toma el pid de la línea de
    `fstat -u $(id -un)` (`vtamara node 98426 15* internet stream tcp 0x0 *:3024`), o de
    `lsof -t -iTCP:<puerto> -sTCP:LISTEN` donde no hay `fstat` (Linux/macOS), o de `ss -ltnp`;
@@ -619,12 +642,12 @@ derribó el dev server por OOM.)
    para que el propio target termine siguiendo el log (ahí Ctrl-C cierra sólo la vista y el sitio
    sigue).
 
-   Si en cambio el dev site se sirve con **dev server** (`bin/dev`), después de arrancar hay que
+   Si en cambio el test site se sirve con **dev server** (`bin/dev`), después de arrancar hay que
    **calentar con `bin/warmup.mjs`** antes de los specs (paso que en el modo build no existe).
 5. **Diligent Records (R-#258) va cerrado por lista.** `NEXT_PUBLIC_DILIGENT_WALLETS`
    se incrusta al compilar y **falla
    cerrada**: sin lista nadie ve el menú, la página dice «está en piloto» y la API
-   contesta 403. En el sitio de desarrollo la lista debe incluir la billetera de los
+   contesta 403. En el sitio de pruebas la lista debe incluir la billetera de los
    specs; en producción, sólo las del piloto. Definirla **antes** de `make all`.
 6. **Parche de Next para OpenBSD** (`patches/next@<versión>-pr100607.patch` en la raíz del
    workspace; tras subir Next se regenera con `bin/m next:fix-codeframe-99348`,
@@ -660,7 +683,7 @@ Sus pruebas unitarias corren en el repo `m` (`pnpm -r test`).
 `build-guard` (en `make all`/`make prod`) aborta si el dev server está activo
 (no compilar mientras sirve: máquina compartida, ver arriba).
 
-### E2E contra el sitio de desarrollo
+### E2E contra el sitio de pruebas
 
 ```sh
 node bin/warmup.mjs      # solo si el sitio se sirve con dev server; pre-compila ~34 rutas (compilación ≠ ausencia de respuesta)

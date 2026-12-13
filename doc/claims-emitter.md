@@ -104,7 +104,7 @@ with the index form a **restart** is enough.
 - Enabling a site is adding its `aud` to `CLAIMS_AUDIENCES` and its secret; rotating
   is changing one secret. No deploy is needed for the other sites.
 - `AUTHORIZED_VERIFIERS=*` (test mode) is **ignored on the production site**
-  (`IS_PRODUCTION`, i.e. `NEXT_PUBLIC_AUTH_URL=https://learn.tg`). The development site
+  (`IS_PRODUCTION`, i.e. `NEXT_PUBLIC_AUTH_URL=https://learn.tg`). The test site
   `learn.tg:9001` builds with `NODE_ENV=production` too, so `NODE_ENV` is not the signal:
   there the wildcard still works.
 

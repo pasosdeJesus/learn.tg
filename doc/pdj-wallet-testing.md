@@ -93,7 +93,7 @@ What these cover:
   `lib/__tests__/ensure-chain-in-app.test.ts` (2, con `// @vitest-environment node`
   porque hace cifrado real). Cubre el reporte del operador del 2026-09-27: una billetera
   creada en Celo Sepolia cambia de red y termina pagando en Celo. Es la forma de cubrirlo
-  sin mover fondos en mainnet (el sitio de desarrollo corre en Celo Sepolia, así que su
+  sin mover fondos en mainnet (el sitio de pruebas corre en Celo Sepolia, así que su
   red no discrepa de la billetera y el E2E no reproduce el desajuste).
 
 If a hook test fails to resolve `@pasosdejesus/m/wallet/next` (or the core), the
@@ -104,7 +104,7 @@ before `@pasosdejesus/m/wallet`.
 ## 3. Minimal E2E
 
 `e2e/specs/in-app-wallet.spec.mjs` creates the wallet in `/en/test/wallet`,
-unlocks it, signs in with SIWE and checks the session cookie. On the dev site
+unlocks it, signs in with SIWE and checks the session cookie. On the test site
 (which serves this branch since 2026-09-15) it passes in ~18 s; it **skips**
 instead of failing where that page is not deployed:
 
@@ -227,7 +227,7 @@ make test-e2e-offline      # = SPEC=offline: corre offline-guide y offline-cross
 CHROME_PATH=/usr/local/bin/chrome make test-e2e-spec SPEC=offline-guide
 ```
 
-Medido el 2026-09-21 contra el dev site con el build de `make prod`: los dos specs
+Medido el 2026-09-21 contra el test site con el build de `make prod`: los dos specs
 en **0 failures** (el worker se registra y controla la página, la guía se sirve de
 `learntg-pages` sin conexión, 289 caracteres, con el banner, y vuelve a cargar al
 recuperar la conexión). En local con `make all` + `bin/start` y
@@ -308,7 +308,7 @@ quedan como el procedimiento humano:
 - If Puppeteer hangs, remove `/tmp/puppeteer*`.
 - A service worker makes "I changed the code but the browser still shows the old
   page" the most likely failure: clear site data before blaming the build.
-- Do not run `pnpm build` (or `make all`) while the dev site is serving requests
+- Do not run `pnpm build` (or `make all`) while the test site is serving requests
   or while the E2E suite runs: the shared machine has 16 GB RAM and a build
   competes with production.
 

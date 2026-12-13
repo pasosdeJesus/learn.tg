@@ -28,7 +28,7 @@ The diligent-records app served by the same Next app keeps its own manifest
 
 `register: true` **does not work with the App Router**: next-pwa injects its
 `register.js` into the webpack `main.js` entry, which the App Router does not
-have, and the injection is skipped silently. Verified on the dev site on
+have, and the injection is skipped silently. Verified on the test site on
 2026-09-15: `/sw.js` answered 200 while `navigator.serviceWorker
 .getRegistrations()` was empty and no client chunk contained the registration
 code (a manual `register('/sw.js')` worked, so it was not a certificate issue).
@@ -39,7 +39,7 @@ So the config keeps `register: false` and `components/ServiceWorkerRegistrar.tsx
 `http://localhost:4000`: one registration, activated, page controlled.
 
 **The PWA is enabled by default, in development and in production builds.** The
-reason is that the install flow has to be tried on the dev site
+reason is that the install flow has to be tried on the test site
 (`learn.tg:9001`); `NEXT_PUBLIC_PWA_DISABLE=1` turns it off in a build.
 `next.config.ts` computes `pwaDisabled = NEXT_PUBLIC_PWA_DISABLE === '1'`, passes
 `disable: pwaDisabled` and injects `NEXT_PUBLIC_PWA_ENABLED` (via `env`); the
@@ -55,7 +55,7 @@ offline.
 
 Consequence for testing: **offline** (guide cache, offline page) can only be
 verified on a **production build** (`make all` / `make prod`, the deployed site).
-Installability, by contrast, can be tried on the dev site.
+Installability, by contrast, can be tried on the test site.
 
 Alternatives if this ever breaks: `serwist` (App Router native) or registering
 in a `next/script` with `strategy="afterInteractive"`.
@@ -125,7 +125,7 @@ next-router-segment-prefetch`, so the request headers are part of the cache key.
 The warm-up request (a plain `fetch`) and the later offline navigation carry
 different headers, `NetworkFirst` finds no match, its handler fails and
 `fallbacks.document` answers `/offline` instead of the downloaded guide (measured on
-the dev site on 2026-09-22). Do not remove `ignoreVary` from that entry without
+the test site on 2026-09-22). Do not remove `ignoreVary` from that entry without
 re-testing `offline-course-download`.
 
 The hand-warmed **images** need it too: the `<img>` request and the warm-up `fetch()`
@@ -287,7 +287,7 @@ connection state, `useOfflineStatus`.
    Network throttling > Offline and reload.
 
 `next-pwa` is disabled in development by default; this repo sets
-`disable: false` because the demo and the manual tests run against the dev site
+`disable: false` because the demo and the manual tests run against the test site
 with a production build. If a service worker starts to hide local changes, clear
 site data before debugging anything else.
 
