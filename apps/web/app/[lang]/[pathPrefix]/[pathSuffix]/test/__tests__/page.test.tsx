@@ -383,6 +383,30 @@ describe('Crossword Page', () => {
         expect(screen.getByRole('link', { name: 'Return to guide' })).toBeInTheDocument();
     });
 
+    // R-#19: cabecera con progreso (diseño de referencia). Cuenta casillas
+    // jugables: la negra del mock no debe contar como letra pendiente.
+    it('shows a progress header that counts only playable cells', async () => {
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        const progress = await screen.findByTestId('crossword-progress');
+        expect(progress).toHaveTextContent('Progress');
+        expect(screen.getByTestId('crossword-progress-text')).toHaveTextContent('0 of 3 letters');
+        expect(progress).toHaveTextContent('0%');
+
+        const inputs = await waitFor(() => {
+          const found = screen.getAllByRole('textbox') as HTMLInputElement[]
+          expect(found.length).toBe(3)
+          return found
+        })
+        fireEvent.change(inputs[0], { target: { value: 'A' } })
+
+        await waitFor(() => {
+          expect(screen.getByTestId('crossword-progress-text')).toHaveTextContent('1 of 3 letters')
+        })
+        expect(screen.getByTestId('crossword-progress-text')).toHaveTextContent('33%');
+        expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '33');
+    });
+
     it('should show success message on correct submission', async () => {
         vi.mocked(axios.post).mockResolvedValue({ 
             data: { 

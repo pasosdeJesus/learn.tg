@@ -564,6 +564,8 @@ export default function Page({
       nextWord: 'Pista siguiente',
       returnCourse: 'Regresar a los contenidos del curso',
       deleteLetter: 'Borrar letra',
+      progress: 'Progreso',
+      progressDetail: '{{0}} de {{1}} letras',
     },
     en: {
       across: 'Across',
@@ -592,6 +594,8 @@ export default function Page({
       nextWord: 'Next clue',
       returnCourse: 'Return to course contents',
       deleteLetter: 'Delete letter',
+      progress: 'Progress',
+      progressDetail: '{{0}} of {{1}} letters',
     },
   }
 
@@ -676,6 +680,12 @@ export default function Page({
   const isActiveClue = (placement: WordPlacement) =>
     Boolean(activeWord && activeWord.number === placement.number && activeWord.direction === placement.direction)
 
+  // R-#19: cabecera con progreso, como en el diseño de referencia.
+  // Cuenta sólo casillas jugables: las negras no son letras que falten.
+  const playableCells = grid.flat().filter((cell) => cell && !cell.isBlocked)
+  const filledCells = playableCells.filter((cell) => cell.userInput !== '')
+  const progressPct = playableCells.length > 0 ? Math.round((filledCells.length / playableCells.length) * 100) : 0
+
   return (
     <>
       <MaintenanceBanner />
@@ -707,6 +717,36 @@ export default function Page({
                       {isSubmitting ? uiMsg[locale].sending : uiMsg[locale].submit}
                     </Button>
                   </CardTitle>
+                  {/* R-#19: progreso en la cabecera (diseño de referencia). */}
+                  <div className="pt-2" data-testid="crossword-progress">
+                    <div className="mb-1 flex items-baseline justify-between text-xs">
+                      <span className="font-semibold uppercase opacity-70">{uiMsg[locale].progress}</span>
+                      <span
+                        className="tabular-nums"
+                        aria-live="polite"
+                        data-testid="crossword-progress-text"
+                      >
+                        {uiMsg[locale].progressDetail
+                          .replace('{{0}}', String(filledCells.length))
+                          .replace('{{1}}', String(playableCells.length))}
+                        {' · '}
+                        {progressPct}%
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 w-full overflow-hidden rounded bg-muted"
+                      role="progressbar"
+                      aria-label={uiMsg[locale].progress}
+                      aria-valuenow={progressPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      <div
+                        className="h-full bg-blue-500 transition-all duration-300"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                  </div>
                   {myGuide.receivedScholarship && myGuide.receivedSlearnScholarship && (
                     <div className="p-4 mb-4 text-sm text-blue-700 bg-blue-100 rounded-lg dark:bg-blue-200 dark:text-blue-800">
                       {uiMsg[locale].scholarshipPaid}

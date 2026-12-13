@@ -148,6 +148,26 @@ async function main() {
       fail(`la celda no es cuadrada: ${JSON.stringify(layout.firstCell)}`)
     }
 
+    // 2b. R-#19: cabecera con progreso, como en el diseño de referencia.
+    const readProgress = () =>
+      page.evaluate(() => {
+        const bar = document.querySelector('[data-testid="crossword-progress"]')
+        const text = document.querySelector('[data-testid="crossword-progress-text"]')
+        const meter = document.querySelector('[data-testid="crossword-progress"] [role="progressbar"]')
+        if (!bar || !text) return null
+        return {
+          text: (text.textContent || '').replace(/\s+/g, ' ').trim(),
+          pct: meter ? Number(meter.getAttribute('aria-valuenow')) : null,
+          visible: getComputedStyle(bar).display !== 'none',
+        }
+      })
+    const progressBefore = await readProgress()
+    if (progressBefore?.visible && /(\d+) (of|de) (\d+)/.test(progressBefore.text)) {
+      ok(`cabecera con progreso: "${progressBefore.text}"`)
+    } else {
+      fail(`no se vio la cabecera con progreso: ${JSON.stringify(progressBefore)}`)
+    }
+
     // 3. Pista activa junto a la rejilla, con las flechas para recorrerlas.
     const first = puzzleData.placements[0]
     if (layout.clueBarText && layout.clueBarText.includes(first.clue)) {
@@ -245,6 +265,20 @@ async function main() {
       if (after === 'A') ok(`el teclado en pantalla escribe en la celda activa (${target.row},${target.col})`)
       else fail(`el teclado en pantalla no escribió en (${target.row},${target.col}): "${after}"`)
 
+      // 5c-bis. R-#19: el progreso de la cabecera avanza al escribir.
+      const progressAfter = await readProgress()
+      if (
+        progressBefore?.pct !== null &&
+        progressAfter?.pct !== null &&
+        progressAfter.pct > progressBefore.pct
+      ) {
+        ok(`el progreso avanza al escribir (${progressBefore.pct}% → ${progressAfter.pct}%)`)
+      } else {
+        fail(
+          `el progreso no avanzó al escribir: ${JSON.stringify(progressBefore)} → ${JSON.stringify(progressAfter)}`,
+        )
+      }
+
       await page.click('[data-testid="crossword-keypad"] button[aria-label="Delete letter"], [data-testid="crossword-keypad"] button[aria-label="Borrar letra"]')
       await new Promise((resolve) => setTimeout(resolve, 200))
       const cleared = await cellValue(page, target.row, target.col)
@@ -335,6 +369,14 @@ async function main() {
       ok('escritorio: celdas dentro de la pantalla')
     } else {
       fail(`escritorio: celdas fuera de pantalla: x ${layout.minX}..${layout.maxX}`)
+    }
+
+    // R-#19: la cabecera con progreso también se ve en escritorio.
+    const progressDesktop = await readProgress()
+    if (progressDesktop?.visible && /(\d+) (of|de) (\d+)/.test(progressDesktop.text)) {
+      ok(`escritorio: cabecera con progreso "${progressDesktop.text}"`)
+    } else {
+      fail(`escritorio: no se vio la cabecera con progreso: ${JSON.stringify(progressDesktop)}`)
     }
   } finally {
     await browser.close()
