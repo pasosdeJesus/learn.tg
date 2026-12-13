@@ -196,7 +196,7 @@ describe('Crossword Page', () => {
         render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
         await waitFor(() => {
           expect(axios.get).toHaveBeenCalled();
-          expect(screen.getByText('Clue 1')).toBeInTheDocument();
+          expect(screen.getAllByText('Clue 1').length).toBeGreaterThan(0);
         });
     });
 
@@ -213,7 +213,7 @@ describe('Crossword Page', () => {
 
         await waitFor(() => {
           expect(axios.get).toHaveBeenCalled();
-          expect(screen.getByText('Clue 1')).toBeInTheDocument();
+          expect(screen.getAllByText('Clue 1').length).toBeGreaterThan(0);
         });
     });
   });
@@ -245,7 +245,7 @@ describe('Crossword Page', () => {
         render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
         
         await waitFor(() => {
-            expect(screen.getByText('Clue 1')).toBeInTheDocument();
+            expect(screen.getAllByText('Clue 1').length).toBeGreaterThan(0);
         })
         
         const firstInput = screen.getAllByRole('textbox')[0];
@@ -257,6 +257,53 @@ describe('Crossword Page', () => {
           const savedData = JSON.parse(localStorageMock.setItem.mock.calls[lastCallIndex][1]);
           expect(savedData.grid[0][0].userInput).toBe('X');
         });
+    });
+
+    // R-#19: la pista de la palabra activa junto a la rejilla y la navegación
+    // entre pistas con los botones ‹ ›.
+    it('shows the active clue next to the grid and navigates between clues', async () => {
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        const bar = await screen.findByTestId('active-clue');
+        expect(bar).toHaveTextContent('Clue 1');
+        expect(bar).toHaveTextContent('Across');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Next clue' }));
+        await waitFor(() => {
+          expect(screen.getByTestId('active-clue')).toHaveTextContent('Clue 2');
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Previous clue' }));
+        await waitFor(() => {
+          expect(screen.getByTestId('active-clue')).toHaveTextContent('Clue 1');
+        });
+    });
+
+    // R-#19: en móvil las pistas empiezan plegadas; el botón las abre y cierra.
+    it('toggles the clue list from the mobile button', async () => {
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        const toggle = await screen.findByRole('button', { name: 'Show clues' });
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        const clueList = screen.getAllByText('Clue 1')[1].closest('div.space-y-4')
+        expect(clueList?.className).toContain('hidden');
+
+        fireEvent.click(toggle);
+
+        await waitFor(() => {
+          const opened = screen.getByRole('button', { name: 'Hide clues' });
+          expect(opened).toHaveAttribute('aria-expanded', 'true');
+        });
+        expect(screen.getAllByText('Clue 1')[1].closest('div.space-y-4')?.className).not.toContain('hidden');
+    });
+
+    // R-#19: junto a "Return to guide" va un enlace a los contenidos del curso.
+    it('links back to the course contents next to the guide link', async () => {
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        const link = await screen.findByRole('link', { name: 'Return to course contents' });
+        expect(link).toHaveAttribute('href', mockGuideData.coursePath);
+        expect(screen.getByRole('link', { name: 'Return to guide' })).toBeInTheDocument();
     });
 
     it('should show success message on correct submission', async () => {
@@ -316,7 +363,7 @@ describe('Crossword Page', () => {
         render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
 
         await waitFor(() => {
-            expect(screen.getByText('Pista descargada')).toBeInTheDocument();
+            expect(screen.getAllByText('Pista descargada').length).toBeGreaterThan(0);
         });
     });
   });

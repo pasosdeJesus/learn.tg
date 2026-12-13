@@ -1,0 +1,244 @@
+#!/usr/bin/env node
+// E2E móvil del crucigrama (R-#19, https://github.com/pasosdeJesus/learn.tg/issues/19).
+//
+// Qué comprueba, en un viewport de teléfono (390x844, con toque):
+//
+//   1. la rejilla cabe: sin scroll horizontal y sin celdas fuera de la pantalla;
+//   2. las celdas son cuadradas;
+//   3. la pista de la palabra activa se ve junto a la rejilla y se puede avanzar
+//      y retroceder con ‹ ›;
+//   4. tocar una celda activa su palabra (la pista cambia);
+//   5. arrastrar sobre una palabra la selecciona (sin cambiar de dirección);
+//   6. las pistas empiezan plegadas en móvil y el botón las abre y cierra.
+//
+// Ejecución contra el sitio de desarrollo:
+//   CHROME_PATH=/usr/local/bin/chrome IPDES=learn.tg PUERTOPRU=9001 \
+//     CHAIN_ID=11142220 node e2e/specs/crossword-mobile.spec.mjs
+//
+// Contra un `bin/dev` local:
+//   SITE_URL=http://localhost:4000 IPDES=localhost PUERTOPRU=4000 CHAIN_ID=11142220 \
+//     CHROME_PATH=/usr/local/bin/chrome node e2e/specs/crossword-mobile.spec.mjs
+
+import { fail, initTestEnv, launchBrowser, ok, resetFailures, resolveSiteTarget, setupFullWalletMock, summary } from '@pasosdejesus/m/e2e'
+import { loadSelectedWallet } from '../helpers/e2e-wallet.mjs'
+import { signInWithCoreWallet } from '../helpers/in-app-wallet.mjs'
+import { openCrosswordOnline } from '../helpers/crossword.mjs'
+
+const COURSES = (process.env.CROSSWORD_COURSES || 'en/web3-and-ubi,en/a-relationship-with-Jesus,en/gdcluster')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean)
+  .map((value) => {
+    const [lang, prefix] = value.split('/')
+    return { lang, prefix }
+  })
+
+const VIEWPORT = { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
+
+/**
+ * Guías del curso. El catálogo es público, así que se lee desde Node: con
+ * `page.evaluate` el primer `fetch` contra `bin/dev` compila la ruta y la llamada
+ * se pasa del `protocolTimeout` de Puppeteer.
+ */
+async function guidesOf(base, { lang, prefix }) {
+  const list = await (
+    await fetch(`${base}/api/course-catalog?filtro[busprefijoRuta]=/${prefix}&filtro[busidioma]=${lang}`)
+  ).json()
+  if (!Array.isArray(list) || list.length !== 1) return null
+  const detail = await (await fetch(`${base}/api/course-catalog/${list[0].id}`)).json()
+  return { guides: (detail.guias || []).map((guide) => guide.sufijoRuta).filter(Boolean) }
+}
+
+/** Primer curso/guía cuyo crucigrama se sirve (reutiliza el helper de los specs). */
+async function findPuzzle(page, base) {
+  for (const course of COURSES) {
+    const info = await guidesOf(base, course).catch(() => null)
+    if (!info?.guides?.length) continue
+    for (const suffix of info.guides.slice(0, 3)) {
+      const url = `${base}/${course.lang}/${course.prefix}/${suffix}/test`
+      const { puzzleData, cells } = await openCrosswordOnline(page, url, { timeout: 45000 })
+      if (puzzleData && cells > 0) return { url, puzzleData }
+    }
+  }
+  return null
+}
+
+/** Medidas de la rejilla y de las pistas, para las aserciones de maquetación. */
+function layoutOf(page) {
+  return page.evaluate(() => {
+    const inputs = [...document.querySelectorAll('input[data-row]')]
+    const rects = inputs.map((input) => input.parentElement.getBoundingClientRect())
+    const grid = document.querySelector('[data-testid="crossword-grid"]')
+    const gridRect = grid?.getBoundingClientRect()
+    const bar = document.querySelector('[data-testid="active-clue"]')
+    const lists = document.querySelector('[data-testid="clue-lists"]')
+    const toggle = [...document.querySelectorAll('button')].find((button) =>
+      ['Show clues', 'Hide clues', 'Ver pistas', 'Ocultar pistas'].includes((button.textContent || '').trim()),
+    )
+    return {
+      innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      cells: inputs.length,
+      firstCell: rects[0] ? { w: Math.round(rects[0].width), h: Math.round(rects[0].height) } : null,
+      minX: rects.length ? Math.min(...rects.map((rect) => rect.left)) : null,
+      maxX: rects.length ? Math.max(...rects.map((rect) => rect.right)) : null,
+      gridRight: gridRect ? gridRect.right : null,
+      clueBarText: bar ? (bar.textContent || '').trim() : null,
+      clueToggle: toggle ? (toggle.textContent || '').trim() : null,
+      clueListsDisplay: lists ? getComputedStyle(lists).display : null,
+    }
+  })
+}
+
+/** Centro de la celda (row,col) en coordenadas de la página. */
+function cellCenter(page, row, col) {
+  return page.evaluate(
+    ({ row, col }) => {
+      const input = document.querySelector(`input[data-row="${row}"][data-col="${col}"]`)
+      if (!input) return null
+      const rect = input.parentElement.getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    },
+    { row, col },
+  )
+}
+
+async function main() {
+  resetFailures()
+  const wallet = loadSelectedWallet()
+  if (!wallet) {
+    console.error('No credentials found in apps/.env')
+    process.exit(1)
+  }
+  if (!process.env.IPDES) process.env.IPDES = 'learn.tg'
+  if (!process.env.PUERTOPRU) process.env.PUERTOPRU = '9001'
+  if (!process.env.CHAIN_ID) process.env.CHAIN_ID = '11142220'
+
+  const env = await initTestEnv()
+  const { chainId } = env
+  const { base } = resolveSiteTarget(env)
+  const browser = await launchBrowser(env.headless)
+
+  try {
+    const page = await browser.newPage()
+    await page.setDefaultNavigationTimeout(120000)
+    await page.setViewport(VIEWPORT)
+    await setupFullWalletMock(page, { privateKey: wallet.pk, address: wallet.addr, chainId })
+    await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' })
+    await signInWithCoreWallet(page, { privateKey: wallet.pk, address: wallet.addr, chainId, baseUrl: base })
+
+    const found = await findPuzzle(page, base)
+    if (!found) {
+      console.log('[SKIP] ningún crucigrama de los cursos configurados se sirve en este sitio.')
+      return
+    }
+    const { url, puzzleData } = found
+    console.log(`\nR-#19 | ${url} (${puzzleData.placements.length} pistas)\n`)
+
+    // 1-2. Rejilla que cabe y celdas cuadradas.
+    let layout = await layoutOf(page)
+    if (layout.scrollWidth <= layout.innerWidth + 1) ok('sin scroll horizontal')
+    else fail(`scroll horizontal: ${layout.scrollWidth} > ${layout.innerWidth}`)
+
+    if (layout.maxX !== null && layout.maxX <= layout.innerWidth + 1 && layout.minX >= 0) {
+      ok('todas las celdas dentro de la pantalla')
+    } else {
+      fail(`celdas fuera de pantalla: x ${layout.minX}..${layout.maxX} (ancho ${layout.innerWidth})`)
+    }
+
+    if (layout.firstCell && Math.abs(layout.firstCell.w - layout.firstCell.h) <= 2) {
+      ok(`celdas cuadradas (${layout.firstCell.w}x${layout.firstCell.h})`)
+    } else {
+      fail(`la celda no es cuadrada: ${JSON.stringify(layout.firstCell)}`)
+    }
+
+    // 3. Pista activa junto a la rejilla, con las flechas para recorrerlas.
+    const first = puzzleData.placements[0]
+    if (layout.clueBarText && layout.clueBarText.includes(first.clue)) {
+      ok(`la pista activa se ve junto a la rejilla: "${layout.clueBarText.slice(0, 40)}..."`)
+    } else {
+      fail(`la pista activa no muestra "${first.clue}": ${layout.clueBarText}`)
+    }
+
+    const before = layout.clueBarText
+    await page.click('button[aria-label="Next clue"], button[aria-label="Pista siguiente"]')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    layout = await layoutOf(page)
+    if (layout.clueBarText && layout.clueBarText !== before) ok('› pasa a la pista siguiente')
+    else fail(`› no cambió la pista: ${layout.clueBarText}`)
+
+    await page.click('button[aria-label="Previous clue"], button[aria-label="Pista anterior"]')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    layout = await layoutOf(page)
+    if (layout.clueBarText === before) ok('‹ vuelve a la pista anterior')
+    else fail(`‹ no volvió a la pista anterior: ${layout.clueBarText}`)
+
+    // 4. Tocar una celda activa su palabra y la pista lo refleja.
+    const acrossWord = puzzleData.placements.find((p) => p.direction === 'across' && p.word.length >= 3)
+      || puzzleData.placements.find((p) => p.word.length >= 2)
+    if (acrossWord) {
+      const center = await cellCenter(page, acrossWord.row, acrossWord.col)
+      if (center) {
+        await page.touchscreen.tap(center.x, center.y)
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        layout = await layoutOf(page)
+        if (layout.clueBarText && layout.clueBarText.includes(acrossWord.clue)) {
+          ok(`tocar la celda activa su pista ("${acrossWord.clue}")`)
+        } else {
+          fail(`tocar la celda no activó "${acrossWord.clue}": ${layout.clueBarText}`)
+        }
+      }
+    }
+
+    // 5. Arrastrar selecciona la palabra: de la primera a la última celda.
+    if (acrossWord && acrossWord.word.length >= 2) {
+      const start = await cellCenter(page, acrossWord.row, acrossWord.col)
+      const endCol = acrossWord.direction === 'across' ? acrossWord.col + acrossWord.word.length - 1 : acrossWord.col
+      const endRow = acrossWord.direction === 'across' ? acrossWord.row : acrossWord.row + acrossWord.word.length - 1
+      const end = await cellCenter(page, endRow, endCol)
+      if (start && end) {
+        await page.mouse.move(start.x, start.y)
+        await page.mouse.down()
+        await page.mouse.move(end.x, end.y, { steps: 8 })
+        await page.mouse.up()
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        layout = await layoutOf(page)
+        if (layout.clueBarText && layout.clueBarText.includes(acrossWord.clue)) {
+          ok('arrastrar mantiene la palabra seleccionada')
+        } else {
+          fail(`arrastrar perdió la palabra: ${layout.clueBarText}`)
+        }
+      }
+    }
+
+    // 6. Pistas plegadas al entrar y el botón las abre y cierra.
+    if (layout.clueListsDisplay === 'none') ok('las pistas empiezan plegadas en móvil')
+    else fail(`las pistas no empiezan plegadas (display: ${layout.clueListsDisplay})`)
+
+    await page.click('button[aria-expanded="false"]')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    layout = await layoutOf(page)
+    if (layout.clueListsDisplay !== 'none') ok(`el botón abre las pistas ("${layout.clueToggle}")`)
+    else fail('el botón no abrió las pistas')
+
+    await page.click('button[aria-expanded="true"]')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    layout = await layoutOf(page)
+    if (layout.clueListsDisplay === 'none') ok('el botón vuelve a plegarlas')
+    else fail('el botón no volvió a plegar las pistas')
+
+    // La rejilla sigue cabiendo con todo abierto (sin regresión de maquetación).
+    if (layout.scrollWidth <= layout.innerWidth + 1) ok('sin scroll horizontal tras abrir las pistas')
+    else fail(`scroll horizontal al abrir las pistas: ${layout.scrollWidth} > ${layout.innerWidth}`)
+  } finally {
+    await browser.close()
+  }
+}
+
+main()
+  .then(() => summary())
+  .catch((error) => {
+    fail(`error inesperado: ${error?.message || error}`)
+    summary()
+    process.exit(1)
+  })

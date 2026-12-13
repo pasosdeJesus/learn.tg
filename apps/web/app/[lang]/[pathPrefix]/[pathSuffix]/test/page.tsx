@@ -87,6 +87,9 @@ export default function Page({
   const [direction, setDirection] = useState<'across' | 'down'>('across')
   const [activeCell, setActiveCell] = useState({ row: -1, col: -1 })
   const inputRefs = useRef<Array<Array<HTMLInputElement | null>>>([]);
+  // R-#19: selección táctil (arrastrar) y lista de pistas plegable en móvil.
+  const draggingRef = useRef(false)
+  const [cluesOpen, setCluesOpen] = useState(false)
 
 
   useEffect(() => {
@@ -265,18 +268,33 @@ export default function Page({
     loadCrossword()
   }, [course, guideNumber, address, session, ready, mismatch, lang, pathPrefix, pathSuffix, authedGet, puzzleRetry])
 
+  // R-#19: un puntero que se suelta fuera de la rejilla termina el arrastre igual.
+  useEffect(() => {
+    const stopDragging = () => { draggingRef.current = false }
+    window.addEventListener('pointerup', stopDragging)
+    window.addEventListener('pointercancel', stopDragging)
+    return () => {
+      window.removeEventListener('pointerup', stopDragging)
+      window.removeEventListener('pointercancel', stopDragging)
+    }
+  }, [])
+
   // New useEffect for robust navigation
   useEffect(() => {
     if (activeCell.row === -1 || !inputRefs.current[activeCell.row]?.[activeCell.col]) return
+    // Mientras se arrastra no se enfoca (en móvil abriría el teclado en cada celda).
+    if (draggingRef.current) return
     inputRefs.current[activeCell.row][activeCell.col]?.focus()
   }, [activeCell, direction]) // Re-run when direction changes too
 
 
-  const handleCellClick = (row: number, col: number) => {
+  const handleCellClick = (row: number, col: number, opts: { keepDirection?: boolean } = {}) => {
     const newActiveCell = { row, col }
     if (activeCell.row === row && activeCell.col === col) {
       const cell = grid[row][col]
-      if (cell.belongsToWords.length > 1) {
+      // Sin `keepDirection`: tocar la misma celda alterna horizontal/vertical.
+      // Al arrastrar se conserva la dirección de la palabra que se está marcando.
+      if (cell.belongsToWords.length > 1 && !opts.keepDirection) {
         setDirection(d => d === 'across' ? 'down' : 'across')
       }
     } else {
@@ -514,6 +532,11 @@ export default function Page({
       puzzleStale:
         'El crucigrama en pantalla ya no es el último de tu cuenta. Vuelve a cargarlo y resuelve el nuevo: no se gastó ningún intento.',
       puzzleRetry: 'Reintentar',
+      showClues: 'Ver pistas',
+      hideClues: 'Ocultar pistas',
+      prevWord: 'Pista anterior',
+      nextWord: 'Pista siguiente',
+      returnCourse: 'Regresar a los contenidos del curso',
     },
     en: {
       across: 'Across',
@@ -536,6 +559,11 @@ export default function Page({
       puzzleStale:
         'The puzzle on screen is no longer the latest one in your account. Reload it and solve the new one: no attempt was used up.',
       puzzleRetry: 'Try again',
+      showClues: 'Show clues',
+      hideClues: 'Hide clues',
+      prevWord: 'Previous clue',
+      nextWord: 'Next clue',
+      returnCourse: 'Return to course contents',
     },
   }
 
@@ -583,16 +611,47 @@ export default function Page({
   const downClues = Array.isArray(placements) ? 
     placements.filter((p) => p.direction === 'down') : []
 
+  // R-#19: la pista de la palabra activa, para mostrarla junto a la rejilla en
+  // móvil. Sin celda activa se muestra la primera palabra (sin enfocar nada, para
+  // no abrir el teclado al cargar).
+  const activeWord = (() => {
+    if (!Array.isArray(placements) || placements.length === 0) return null
+    if (activeCell.row < 0) return placements[0]
+    const found = placements.find((p) => {
+      if (p.direction !== direction) return false
+      const endRow = p.direction === 'down' ? p.row + p.word.length - 1 : p.row
+      const endCol = p.direction === 'across' ? p.col + p.word.length - 1 : p.col
+      return (
+        activeCell.row >= Math.min(p.row, endRow) &&
+        activeCell.row <= Math.max(p.row, endRow) &&
+        activeCell.col >= Math.min(p.col, endCol) &&
+        activeCell.col <= Math.max(p.col, endCol)
+      )
+    })
+    return found ?? placements[0]
+  })()
+
+  const goToWord = (delta: number) => {
+    if (!Array.isArray(placements) || placements.length === 0 || !activeWord) return
+    const list = placements.filter((p) => p.direction === activeWord.direction)
+    const index = list.findIndex((p) => p.number === activeWord.number)
+    const next = list[(index + delta + list.length) % list.length]
+    setDirection(next.direction)
+    setActiveCell({ row: next.row, col: next.col })
+  }
+  const isActiveClue = (placement: WordPlacement) =>
+    Boolean(activeWord && activeWord.number === placement.number && activeWord.direction === placement.direction)
+
   return (
     <>
       <MaintenanceBanner />
       <div className="mt-8 pt-2 dark:bg-gray-100 dark:text-gray-800">
-        <div className="container p-2 px-8 md:px-16 mx-auto pt-16 space-y-1">
+        <div className="container p-2 px-3 sm:px-8 md:px-16 mx-auto pt-16 space-y-1">
           <h3 className="pb-1 text-1xl font-bold md:text-1xl text-center">
             {locale === 'en' ? 'Course: ' : 'Curso: '}{course.titulo}
           </h3>
         </div>
-        <h1 className="py-3 px-16 text-[2rem] font-bold text-left">
+        <h1 className="py-3 px-3 sm:px-16 text-[1.5rem] sm:text-[2rem] font-bold text-left">
           {locale === 'en' ? 'Guide' : 'Guía'}
           &nbsp;
           <span>{guideNumber}</span>: {myGuide.titulo}
@@ -602,7 +661,7 @@ export default function Page({
         </h1>
         <div className="space-y-6">
           <div className="grid lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 overflow-x-auto">
+            <div className="lg:col-span-2 min-w-0">
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
@@ -701,20 +760,64 @@ export default function Page({
                       </Button>
                     </div>
                   )}
-                  <div className="grid gap-1 p-4 bg-muted rounded-lg overflow-auto">
-                    {grid.map((row, rowIndex) => (
-                      <div key={rowIndex} className="flex gap-1">
-                        {row.map((cell, colIndex) => {
+                  {/* R-#19: la pista activa junto a la rejilla (sólo móvil/tableta). */}
+                  {activeWord && grid.length > 0 && (
+                    <div className="lg:hidden mb-2 flex items-stretch gap-2" data-testid="active-clue">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={uiMsg[locale].prevWord}
+                        onClick={() => goToWord(-1)}
+                        className="px-2"
+                      >
+                        ‹
+                      </Button>
+                      <div className="flex-1 min-w-0 flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-sm">
+                        <span className="font-bold shrink-0">{activeWord.number}.</span>
+                        <span className="truncate">{activeWord.clue}</span>
+                        <span className="ml-auto shrink-0 text-[0.65rem] uppercase opacity-70">
+                          {activeWord.direction === 'across' ? uiMsg[locale].across : uiMsg[locale].down}
+                        </span>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={uiMsg[locale].nextWord}
+                        onClick={() => goToWord(1)}
+                        className="px-2"
+                      >
+                        ›
+                      </Button>
+                    </div>
+                  )}
+                  <div
+                    className="grid gap-1 sm:gap-1.5 p-2 sm:p-4 bg-muted rounded-lg touch-none select-none mx-auto w-full max-w-[26rem] lg:max-w-[30rem] overflow-hidden"
+                    data-testid="crossword-grid"
+                    style={{ gridTemplateColumns: `repeat(${grid[0]?.length ?? 1}, minmax(0, 1fr))` }}
+                  >
+                    {grid.flatMap((row, rowIndex) =>
+                      row.map((cell, colIndex) => {
                           const isActive = activeCell.row === rowIndex && activeCell.col === colIndex;
                           return (
                             <div
                               key={`${rowIndex}-${colIndex}`}
                               className={cn(
-                                'w-8 h-8 border border-border relative',
+                                'min-w-0 aspect-square border border-border relative overflow-hidden',
                                 !cell || cell.isBlocked ? 'bg-black' : 'bg-white dark:bg-background',
-                                { 'outline outline-2 outline-blue-500': isActive }
+                                { 'outline outline-2 outline-blue-500 z-10': isActive }
                               )}
-                              onClick={() => !cell.isBlocked && handleCellClick(rowIndex, colIndex)}
+                              onPointerDown={() => {
+                                if (cell?.isBlocked) return
+                                draggingRef.current = true
+                                handleCellClick(rowIndex, colIndex)
+                              }}
+                              onPointerEnter={() => {
+                                if (!draggingRef.current || cell?.isBlocked) return
+                                handleCellClick(rowIndex, colIndex, { keepDirection: true })
+                              }}
+                              onPointerUp={() => {
+                                draggingRef.current = false
+                              }}
                             >
                               {cell && !cell.isBlocked && (
                                 <>
@@ -730,71 +833,105 @@ export default function Page({
                                       }
                                     }}
                                     type="text"
+                                    inputMode="text"
+                                    autoComplete="off"
+                                    autoCorrect="off"
+                                    autoCapitalize="characters"
+                                    enterKeyHint="next"
+                                    spellCheck={false}
                                     value={cell.userInput}
                                     onChange={(e) =>
                                       handleInputChange(e, rowIndex, colIndex)
                                     }
                                     onKeyDown={(e) => handleKeyDown(e, rowIndex, colIndex)}
-                                    onClick={() => handleCellClick(rowIndex, colIndex)}
+                                    onFocus={(e) => {
+                                      e.currentTarget.select()
+                                      if (activeCell.row !== rowIndex || activeCell.col !== colIndex) {
+                                        setActiveCell({ row: rowIndex, col: colIndex })
+                                      }
+                                    }}
                                     data-row={rowIndex}
                                     data-col={colIndex}
-                                    className="w-full h-full text-center text-sm font-bold border-none outline-none bg-transparent"
+                                    className="w-full h-full p-0 text-center text-base leading-none font-bold border-none outline-none bg-transparent"
                                     maxLength={1}
                                   />
                                 </>
                               )}
                             </div>
                           )
-                        })}
-                      </div>
-                    ))}
+                        }),
+                    )}
                   </div>
                 </CardContent>
               </Card>
             </div>
 
             <div className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>{uiMsg[locale].across}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {acrossClues.map((placement) => (
-                    <div key={`across-${placement.number}`} className="text-sm">
-                      <span className="font-bold">{placement.number}.</span> {placement.clue}
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
+              {/* R-#19: en móvil las pistas empiezan plegadas y se abren con un
+                  toque; en escritorio siempre están visibles (`lg:block`). */}
+              <Button
+                variant="outline"
+                className="lg:hidden w-full"
+                aria-expanded={cluesOpen}
+                onClick={() => setCluesOpen((open) => !open)}
+              >
+                {cluesOpen ? uiMsg[locale].hideClues : uiMsg[locale].showClues}
+              </Button>
+              <div className={cn('space-y-4', !cluesOpen && 'hidden lg:block')} data-testid="clue-lists">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{uiMsg[locale].across}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {acrossClues.map((placement) => (
+                      <div
+                        key={`across-${placement.number}`}
+                        className={cn(
+                          'text-sm',
+                          isActiveClue(placement) && 'bg-blue-50 dark:bg-blue-900/30 rounded px-1 -mx-1',
+                        )}
+                      >
+                        <span className="font-bold">{placement.number}.</span> {placement.clue}
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>{uiMsg[locale].down}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {downClues.map((placement) => (
-                    <div key={`down-${placement.number}`} className="text-sm">
-                      <span className="font-bold">{placement.number}.</span> {placement.clue}
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{uiMsg[locale].down}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {downClues.map((placement) => (
+                      <div
+                        key={`down-${placement.number}`}
+                        className={cn(
+                          'text-sm',
+                          isActiveClue(placement) && 'bg-blue-50 dark:bg-blue-900/30 rounded px-1 -mx-1',
+                        )}
+                      >
+                        <span className="font-bold">{placement.number}.</span> {placement.clue}
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              </div>
             </div>
           </div>
         </div>
-        <table className="mx-auto text-center mt-12">
-          <tbody>
-            <tr>
-              <td>
-                <Button asChild>
-                  <a className="text-primary-foreground!" href={thisGuidePath}>
-                    {uiMsg[locale].returnGuide}
-                  </a>
-                </Button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        {/* R-#19: regreso a la guía y a los contenidos del curso, también en móvil. */}
+        <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-3 px-3 sm:px-0">
+          <Button asChild>
+            <a className="text-primary-foreground!" href={thisGuidePath}>
+              {uiMsg[locale].returnGuide}
+            </a>
+          </Button>
+          {coursePath && (
+            <Button asChild variant="outline">
+              <a href={coursePath}>{uiMsg[locale].returnCourse}</a>
+            </Button>
+          )}
+        </div>
       </div>
 
       <div>&nbsp;</div>
