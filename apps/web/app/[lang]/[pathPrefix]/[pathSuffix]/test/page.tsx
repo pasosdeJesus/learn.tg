@@ -794,40 +794,6 @@ export default function Page({
                       </Button>
                     </div>
                   )}
-                  {/* R-#19: la pista activa junto a la rejilla (sólo móvil/tableta). */}
-                  {activeWord && grid.length > 0 && (
-                    <div className="lg:hidden mb-2 flex items-stretch gap-2" data-testid="active-clue">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={uiMsg[locale].prevWord}
-                        onClick={() => goToWord(-1)}
-                        className="px-2"
-                      >
-                        ‹
-                      </Button>
-                      {/* Sin recorte: la pista completa se ve junto a la rejilla (R-#19). */}
-                      <div
-                        className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-1 rounded-md bg-muted px-2 py-1 text-sm"
-                        data-testid="active-clue-text"
-                      >
-                        <span className="font-bold shrink-0">{activeWord.number}.</span>
-                        <span className="min-w-0 break-words">{activeWord.clue}</span>
-                        <span className="ml-auto shrink-0 text-[0.65rem] uppercase opacity-70">
-                          {activeWord.direction === 'across' ? uiMsg[locale].across : uiMsg[locale].down}
-                        </span>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={uiMsg[locale].nextWord}
-                        onClick={() => goToWord(1)}
-                        className="px-2"
-                      >
-                        ›
-                      </Button>
-                    </div>
-                  )}
                   <div
                     className="grid gap-1 sm:gap-1.5 p-2 sm:p-4 bg-muted rounded-lg touch-none select-none mx-auto w-full max-w-[26rem] lg:max-w-[30rem] overflow-hidden"
                     data-testid="crossword-grid"
@@ -901,6 +867,42 @@ export default function Page({
                     )}
                   </div>
 
+                  {/* R-#19: la pista activa bajo la rejilla (sólo móvil/tableta).
+                      Va después para que su alto no mueva las celdas al cambiar de
+                      pista, ni siquiera mientras se arrastra. */}
+                  {activeWord && grid.length > 0 && (
+                    <div className="lg:hidden mt-2 flex items-stretch gap-2" data-testid="active-clue">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={uiMsg[locale].prevWord}
+                        onClick={() => goToWord(-1)}
+                        className="px-2"
+                      >
+                        ‹
+                      </Button>
+                      {/* Sin recorte: la pista completa se ve junto a la rejilla (R-#19). */}
+                      <div
+                        className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-1 rounded-md bg-muted px-2 py-1 text-sm"
+                        data-testid="active-clue-text"
+                      >
+                        <span className="font-bold shrink-0">{activeWord.number}.</span>
+                        <span className="min-w-0 break-words">{activeWord.clue}</span>
+                        <span className="ml-auto shrink-0 text-[0.65rem] uppercase opacity-70">
+                          {activeWord.direction === 'across' ? uiMsg[locale].across : uiMsg[locale].down}
+                        </span>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={uiMsg[locale].nextWord}
+                        onClick={() => goToWord(1)}
+                        className="px-2"
+                      >
+                        ›
+                      </Button>
+                    </div>
+                  )}
                   {/* R-#19: teclado propio en pantalla; en móvil evita que el del
                       sistema suba la página y tape la pista. En escritorio se usa el
                       teclado físico. */}

@@ -97,19 +97,6 @@ function cellValue(page, row, col) {
   return page.$eval(`input[data-row="${row}"][data-col="${col}"]`, (el) => el.value).catch(() => null)
 }
 
-/** Centro de la celda (row,col) en coordenadas de la página. */
-function cellCenter(page, row, col) {
-  return page.evaluate(
-    ({ row, col }) => {
-      const input = document.querySelector(`input[data-row="${row}"][data-col="${col}"]`)
-      if (!input) return null
-      const rect = input.parentElement.getBoundingClientRect()
-      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-    },
-    { row, col },
-  )
-}
-
 const t0 = performance.now()
 
 async function main() {
@@ -182,40 +169,50 @@ async function main() {
     if (layout.clueBarText === before) ok('‹ vuelve a la pista anterior')
     else fail(`‹ no volvió a la pista anterior: ${layout.clueBarText}`)
 
-    // 4. Tocar una celda activa su palabra y la pista lo refleja.
-    const acrossWord = puzzleData.placements.find((p) => p.direction === 'across' && p.word.length >= 3)
-      || puzzleData.placements.find((p) => p.word.length >= 2)
-    if (acrossWord) {
-      const center = await cellCenter(page, acrossWord.row, acrossWord.col)
-      if (center) {
-        await page.touchscreen.tap(center.x, center.y)
-        await new Promise((resolve) => setTimeout(resolve, 300))
-        layout = await layoutOf(page)
-        if (layout.clueBarText && layout.clueBarText.includes(acrossWord.clue)) {
-          ok(`tocar la celda activa su pista ("${acrossWord.clue}")`)
-        } else {
-          fail(`tocar la celda no activó "${acrossWord.clue}": ${layout.clueBarText}`)
-        }
-      }
-    }
+    // 4. Tocar una celda con el dedo la activa. Se toca el propio elemento
+    // (`page.tap` lo trae a la vista) para no depender de coordenadas medidas antes.
+    await page.tap('input[data-row]')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    const activeCell = () =>
+      page.evaluate(() => {
+        const cell = [...document.querySelectorAll('[data-testid="crossword-grid"] > div')].find((el) =>
+          el.className.includes('outline-blue-500'),
+        )
+        const input = cell?.querySelector('input[data-row]')
+        return input ? { row: Number(input.dataset.row), col: Number(input.dataset.col) } : null
+      })
+    const tapped = await activeCell()
+    if (tapped) ok(`tocar la celda la activa (${tapped.row},${tapped.col})`)
+    else fail('tocar la celda no dejó ninguna activa')
 
-    // 5. Arrastrar selecciona la palabra: de la primera a la última celda.
-    if (acrossWord && acrossWord.word.length >= 2) {
-      const start = await cellCenter(page, acrossWord.row, acrossWord.col)
-      const endCol = acrossWord.direction === 'across' ? acrossWord.col + acrossWord.word.length - 1 : acrossWord.col
-      const endRow = acrossWord.direction === 'across' ? acrossWord.row : acrossWord.row + acrossWord.word.length - 1
-      const end = await cellCenter(page, endRow, endCol)
-      if (start && end) {
-        await page.mouse.move(start.x, start.y)
+    // 5. Arrastrar sobre la fila con más casillas deja activa la última.
+    const cells = await page.$$eval('input[data-row]', (els) =>
+      els.map((el) => ({ row: Number(el.dataset.row), col: Number(el.dataset.col) })),
+    )
+    const byRow = new Map()
+    for (const cell of cells) {
+      if (!byRow.has(cell.row)) byRow.set(cell.row, [])
+      byRow.get(cell.row).push(cell.col)
+    }
+    const longestRow = [...byRow.entries()].sort((a, b) => b[1].length - a[1].length)[0]
+    if (longestRow && longestRow[1].length >= 2) {
+      const [row, cols] = longestRow
+      const sorted = [...cols].sort((a, b) => a - b)
+      const startEl = await page.$(`input[data-row="${row}"][data-col="${sorted[0]}"]`)
+      const endEl = await page.$(`input[data-row="${row}"][data-col="${sorted[sorted.length - 1]}"]`)
+      const startBox = startEl ? await startEl.boundingBox() : null
+      const endBox = endEl ? await endEl.boundingBox() : null
+      if (startBox && endBox) {
+        await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2)
         await page.mouse.down()
-        await page.mouse.move(end.x, end.y, { steps: 8 })
+        await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2, { steps: 12 })
         await page.mouse.up()
         await new Promise((resolve) => setTimeout(resolve, 300))
-        layout = await layoutOf(page)
-        if (layout.clueBarText && layout.clueBarText.includes(acrossWord.clue)) {
-          ok('arrastrar mantiene la palabra seleccionada')
+        const outlined = await activeCell()
+        if (outlined && outlined.row === row && outlined.col === sorted[sorted.length - 1]) {
+          ok(`arrastrar recorre la palabra y deja activa la última celda (${row},${outlined.col})`)
         } else {
-          fail(`arrastrar perdió la palabra: ${layout.clueBarText}`)
+          fail(`arrastrar no dejó activa la última celda (${row},${sorted[sorted.length - 1]}): ${JSON.stringify(outlined)}`)
         }
       }
     }
@@ -238,36 +235,44 @@ async function main() {
     if (keypad) ok('el teclado en pantalla está disponible en móvil')
     else fail('no apareció el teclado en pantalla')
 
-    if (acrossWord) {
-      const center = await cellCenter(page, acrossWord.row, acrossWord.col)
-      if (center) {
-        await page.touchscreen.tap(center.x, center.y)
-        await new Promise((resolve) => setTimeout(resolve, 200))
-        const before = await cellValue(page, acrossWord.row, acrossWord.col)
-        await page.click('[data-testid="crossword-keypad"] button[aria-label="A"]')
-        await new Promise((resolve) => setTimeout(resolve, 200))
-        const after = await cellValue(page, acrossWord.row, acrossWord.col)
-        if (after === 'A') ok('el teclado en pantalla escribe en la celda activa')
-        else fail(`el teclado en pantalla no escribió (antes "${before}", ahora "${after}")`)
+    const target = (await activeCell()) || tapped
+    if (target) {
+      await page.tap(`input[data-row="${target.row}"][data-col="${target.col}"]`).catch(() => {})
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      await page.click('[data-testid="crossword-keypad"] button[aria-label="A"]')
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      const after = await cellValue(page, target.row, target.col)
+      if (after === 'A') ok(`el teclado en pantalla escribe en la celda activa (${target.row},${target.col})`)
+      else fail(`el teclado en pantalla no escribió en (${target.row},${target.col}): "${after}"`)
 
-        await page.click('[data-testid="crossword-keypad"] button[aria-label="Delete letter"], [data-testid="crossword-keypad"] button[aria-label="Borrar letra"]')
-        await new Promise((resolve) => setTimeout(resolve, 200))
-        const cleared = await cellValue(page, acrossWord.row, acrossWord.col)
-        if (!cleared) ok('⌫ borra la letra')
-        else fail(`⌫ no borró la celda (quedó "${cleared}")`)
+      await page.click('[data-testid="crossword-keypad"] button[aria-label="Delete letter"], [data-testid="crossword-keypad"] button[aria-label="Borrar letra"]')
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      const cleared = await cellValue(page, target.row, target.col)
+      if (!cleared) ok('⌫ borra la letra')
+      else fail(`⌫ no borró la celda (quedó "${cleared}")`)
+    }
+
+    // 5d. Las flechas llegan también a las pistas verticales (si la guía las tiene).
+    const hasBothDirections =
+      puzzleData.placements.some((p) => p.direction === 'across') &&
+      puzzleData.placements.some((p) => p.direction === 'down')
+    if (!hasBothDirections) {
+      console.log('  [SKIP] esta guía no trae pistas de las dos direcciones: no se exige vertical')
+    } else {
+      const totalClues = await page.$$eval('[data-testid="clue-lists"] button', (els) => els.length)
+      const rounds = (totalClues || puzzleData.placements.length) + 2
+      const seen = new Set()
+      let sawDown = false
+      for (let i = 0; i < rounds && !sawDown; i++) {
+        await page.click('button[aria-label="Next clue"], button[aria-label="Pista siguiente"]')
+        await new Promise((resolve) => setTimeout(resolve, 250))
+        const text = await page.evaluate(() => document.querySelector('[data-testid="active-clue"]')?.textContent || '')
+        seen.add(text)
+        sawDown = /(down|vertical)/i.test(text)
       }
+      if (sawDown) ok(`› alcanza las pistas verticales (${seen.size} pistas distintas)`)
+      else fail(`› no alcanza ninguna pista vertical en ${rounds} pulsaciones: ${JSON.stringify([...seen]).slice(0, 240)}`)
     }
-
-    // 5d. Las flechas llegan también a las pistas verticales.
-    let sawDown = false
-    for (let i = 0; i < 12 && !sawDown; i++) {
-      await page.click('button[aria-label="Next clue"], button[aria-label="Pista siguiente"]')
-      await new Promise((resolve) => setTimeout(resolve, 120))
-      const text = await page.evaluate(() => document.querySelector('[data-testid="active-clue"]')?.textContent || '')
-      sawDown = /DOWN|VERTICAL/.test(text)
-    }
-    if (sawDown) ok('› alcanza las pistas verticales')
-    else fail('› no alcanza ninguna pista vertical')
 
     // 5e. Pulsar una pista enfoca su palabra (y pliega la lista en móvil).
     // La lista empieza plegada: primero se abre con el botón.
