@@ -410,6 +410,19 @@ async function main() {
     await closePayModal(page)
     let unlocked = false
     if (await openDialog(page)) {
+      // La píldora abre el PANEL cuando hay sesión (R-#249); su botón de desbloqueo
+      // vive en la pestaña "Enviar" y es el que abre el diálogo. Sin este paso se
+      // esperaba `wallet-unlock` en el panel y C1 se omitía siempre (2026-12-13).
+      if (!(await exists(page, '[data-testid="wallet-dialog"]'))) {
+        if (await exists(page, '[data-testid="wallet-panel"]')) {
+          await page.click('[data-testid="wallet-panel-tab-send"]').catch(() => {})
+          await sleep(600)
+          if (await exists(page, '[data-testid="wallet-panel-unlock"]')) {
+            await page.click('[data-testid="wallet-panel-unlock"]').catch(() => {})
+            await sleep(1000)
+          }
+        }
+      }
       for (let i = 0; i < 20; i++) {
         if (await exists(page, '[data-testid="wallet-unlock"]')) break
         await sleep(1000)

@@ -84,6 +84,12 @@ not break.
   opened with a password (≥ 8 characters, no PIN) or an optional biometric gesture
   (WebAuthn passkey + PRF); the wallet locks on reload and after one idle hour, and a
   lock bumps a generation that invalidates in-flight signatures.
+- **The dialog is mounted only while it is open** (`WalletSelector`). The shared dialog
+  starts the biometric gesture as soon as its status is `locked`, without looking at
+  `open`; mounted while closed it asked for the fingerprint on every page load (twice
+  while the session resolved and the tree re-mounted). The `OPEN_IN_APP_WALLET_DIALOG`
+  listener lives in `WalletSelector`, so mounting it on demand loses nothing
+  (2026-12-13). If you add another mount, keep the same rule.
 - Detecting it: `useWalletProvider().isInApp`, `useAuthAddress().isInAppUnlocked` /
   `inAppAddress`, `useInAppWallet().status`, and `provider.isPdJWallet` for libraries.
   `wallet_watchAsset` is **not** implemented (the panel lists CELO, USDT and SLEARN).
