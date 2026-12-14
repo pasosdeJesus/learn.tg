@@ -37,9 +37,9 @@ público](https://commons.wikimedia.org/wiki/File:Jesus_walks_on_the_sea.jpg)
 5. Los discípulos gritaron porque pensaron que el que caminaba sobre el
    lago era un ___ Versículo 49. (fantasma)
 6. Como los discípulos se asustaron, Jesús les dijo: "¡Tened ánimo; yo soy,
-   no ___!" --sin tilde. Versículo 50. (temais)
+   no ___!" Versículo 50. (temais)
 7. Entonces Jesús subió a la barca con ellos y además el viento
-   se ___ --sin tilde. Versículo 51. (calmo)
+   se ___ Versículo 51. (calmo)
 8. Si lees el pasaje anterior a este en la Biblia, se trata de una
   multiplicación milagrosa del pan, los discípulos no podían entender eso
   y sus corazones estaban ___ Versículo 52. (endurecidos)

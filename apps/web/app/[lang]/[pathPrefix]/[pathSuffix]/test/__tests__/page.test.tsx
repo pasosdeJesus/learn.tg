@@ -39,6 +39,7 @@ const mockParams = Promise.resolve({
   pathSuffix: 'guide1',
 })
 
+
 const mockSession = {
   data: {
     address: '0x1234567890123456789012345678901234567890',
@@ -411,6 +412,9 @@ describe('Crossword Page', () => {
         await waitFor(() => {
           expect((screen.getAllByRole('textbox')[0] as HTMLInputElement).value).toBe('')
         })
+
+        // R-#19: en inglés no hace falta la Ñ.
+        expect(within(keypad).queryByRole('button', { name: 'Ñ' })).not.toBeInTheDocument()
     });
 
     // R-#19: junto a "Return to guide" va un enlace a los contenidos del curso.

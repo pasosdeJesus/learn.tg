@@ -19,6 +19,7 @@ import { MaintenanceBanner } from '@/components/MaintenanceBanner'
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@pasosdejesus/m/shadcn-components/ui/card'
 import { cn } from '@pasosdejesus/m/shadcn-components/cn'
+import { keypadLetters } from '@/lib/crossword-keypad'
 
 interface WordPlacement {
   word: string
@@ -963,7 +964,9 @@ export default function Page({
                       sistema suba la página y tape la pista. En escritorio se usa el
                       teclado físico. */}
                   <div className="lg:hidden mt-2 grid grid-cols-7 gap-1" data-testid="crossword-keypad">
-                    {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => (
+                    {/* R-#19: la Ñ solo en español (hay respuestas como «enseñare»). */}
+                    {keypadLetters(locale)
+                      .map((letter) => (
                       <button
                         key={letter}
                         type="button"

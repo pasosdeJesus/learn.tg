@@ -44,15 +44,15 @@ de Felipe bautizando al Eunuco")
 
 1. De acuerdo al versículo 26 un ___ le hablo a Felipe. (angel)
 2. El nombre de la reina de los etiopes era ___. (Candace)
-3. El eunuco estaba leyendo al profeta ___ --sin tilde. (Isaias)
+3. El eunuco estaba leyendo al profeta ___. (Isaias)
 4. En el versículo 29 el Espíritu le dice a Felipe "___ y 
-   júntate a ese carro." --sin tilde (Acercate)
+   júntate a ese carro." (Acercate)
 5. Completa la frase:  ¿entiendes lo que ___? (lees)
 6. En el versículo 31 el eunuco responde "¿Y cómo podré, si alguno 
    no me ___? (enseñare)
-7. De acuerdo al texto la profecía hablaba de ___ --sin tilde. (Jesus)
-8. Felipe ___ al eunuco --sin tilde. (bautizo)
-9. De acuerdo al versículo 39 el ___ del Señor arrebató a Felipe --sin tilde. (Espiritu)
+7. De acuerdo al texto la profecía hablaba de ___. (Jesus)
+8. Felipe ___ al eunuco. (bautizo)
+9. De acuerdo al versículo 39 el ___ del Señor arrebató a Felipe. (Espiritu)
 
 ## 2. Reflexión
 
