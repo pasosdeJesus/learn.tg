@@ -9,7 +9,7 @@
 //      y retroceder con ‹ ›;
 //   4. tocar una celda activa su palabra (la pista cambia);
 //   5. arrastrar sobre una palabra la selecciona (sin cambiar de dirección);
-//   6. las pistas empiezan plegadas en móvil y el botón las abre y cierra;
+//   6. las pistas se ven en móvil sin pulsar nada (no hay botón de plegarlas);
 //   7. en escritorio (1280 px) la barra móvil desaparece y la lista de pistas se ve.
 //
 // Ejecución contra el sitio de desarrollo:
@@ -308,10 +308,7 @@ async function main() {
       else fail(`› no alcanza ninguna pista vertical en ${rounds} pulsaciones: ${JSON.stringify([...seen]).slice(0, 240)}`)
     }
 
-    // 5e. Pulsar una pista enfoca su palabra (y pliega la lista en móvil).
-    // La lista empieza plegada: primero se abre con el botón.
-    await page.click('button[aria-expanded="false"]')
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    // 5e. Pulsar una pista enfoca su palabra (la lista está siempre visible).
     const clueButtons = await page.$$('[data-testid="clue-lists"] button')
     if (clueButtons.length >= 2) {
       const targetClue = await clueButtons[1].evaluate((el) => (el.textContent || '').trim())
@@ -328,25 +325,17 @@ async function main() {
       fail('no se encontraron las pistas para pulsar')
     }
 
-    // 6. Pistas plegadas al entrar y el botón las abre y cierra.
-    if (layout.clueListsDisplay === 'none') ok('las pistas empiezan plegadas en móvil')
-    else fail(`las pistas no empiezan plegadas (display: ${layout.clueListsDisplay})`)
+    // 6. R-#19 (2026-12-13): las pistas se ven siempre, también en móvil; se quitó
+    //    el botón "Show clues / Hide clues" que las plegaba.
+    if (layout.clueListsDisplay !== 'none') ok('las pistas se ven en móvil sin pulsar nada')
+    else fail(`las pistas están ocultas en móvil (display: ${layout.clueListsDisplay})`)
 
-    await page.click('button[aria-expanded="false"]')
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    layout = await layoutOf(page)
-    if (layout.clueListsDisplay !== 'none') ok(`el botón abre las pistas ("${layout.clueToggle}")`)
-    else fail('el botón no abrió las pistas')
+    if (!layout.clueToggle) ok('no hay botón de plegar las pistas')
+    else fail(`sigue el botón de pistas ("${layout.clueToggle}")`)
 
-    await page.click('button[aria-expanded="true"]')
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    layout = await layoutOf(page)
-    if (layout.clueListsDisplay === 'none') ok('el botón vuelve a plegarlas')
-    else fail('el botón no volvió a plegar las pistas')
-
-    // La rejilla sigue cabiendo con todo abierto (sin regresión de maquetación).
-    if (layout.scrollWidth <= layout.innerWidth + 1) ok('sin scroll horizontal tras abrir las pistas')
-    else fail(`scroll horizontal al abrir las pistas: ${layout.scrollWidth} > ${layout.innerWidth}`)
+    // La rejilla sigue cabiendo con las pistas abiertas (sin regresión de maquetación).
+    if (layout.scrollWidth <= layout.innerWidth + 1) ok('sin scroll horizontal con las pistas visibles')
+    else fail(`scroll horizontal con las pistas visibles: ${layout.scrollWidth} > ${layout.innerWidth}`)
 
     // ── Escritorio: la barra móvil desaparece y las pistas están a la vista ──
     // (el rediseño móvil no debe cambiar lo que ya funcionaba en pantalla grande)

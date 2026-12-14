@@ -280,21 +280,60 @@ describe('Crossword Page', () => {
     });
 
     // R-#19: en móvil las pistas empiezan plegadas; el botón las abre y cierra.
-    it('toggles the clue list from the mobile button', async () => {
+    // R-#19 (2026-12-13): las pistas se ven siempre, también en móvil; el botón
+    // "Show clues / Hide clues" se quitó porque sobraba.
+    it('shows the clue lists without a Show clues button', async () => {
         render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
 
-        const toggle = await screen.findByRole('button', { name: 'Show clues' });
-        expect(toggle).toHaveAttribute('aria-expanded', 'false');
-        const clueList = screen.getAllByText('Clue 1')[1].closest('div.space-y-4')
-        expect(clueList?.className).toContain('hidden');
+        const list = await screen.findByTestId('clue-lists');
+        expect(list).toHaveTextContent('Clue 1');
+        expect(screen.queryByRole('button', { name: /Show clues|Hide clues/i })).not.toBeInTheDocument();
+        expect(list.className).not.toContain('hidden');
+    });
 
-        fireEvent.click(toggle);
+    // Regresión 2026-12-13: la API envía `word: '-'` (no filtra la respuesta). La
+    // página medía la palabra con `p.word.length` (= 1), así que `activeWord` sólo
+    // reconocía la primera casilla: al tocar la 2.ª letra de `afraid` (cruzada con
+    // `ceased`) la pista activa no cambiaba.
+    it('selects the crossing word by its clue when the API hides the answer (word "-")', async () => {
+        const N = 6
+        const grid = Array.from({ length: N }, (_, r) =>
+          Array.from({ length: N }, (_, c) => {
+            const belongs: number[] = []
+            if (c === 0) belongs.push(1) // ceased, vertical en la columna 0
+            if (r === 2) belongs.push(2) // afraid, horizontal en la fila 2
+            return {
+              letter: '',
+              isBlocked: belongs.length === 0,
+              userInput: '',
+              belongsToWords: belongs,
+            }
+          }),
+        )
+        vi.mocked(axios.get).mockResolvedValue({
+          data: {
+            grid,
+            placements: [
+              { word: '-', row: 0, col: 0, direction: 'down', number: 1, clue: 'ceased clue' },
+              { word: '-', row: 2, col: 0, direction: 'across', number: 2, clue: 'afraid clue' },
+            ],
+          },
+        } as any)
 
-        await waitFor(() => {
-          const opened = screen.getByRole('button', { name: 'Hide clues' });
-          expect(opened).toHaveAttribute('aria-expanded', 'true');
-        });
-        expect(screen.getAllByText('Clue 1')[1].closest('div.space-y-4')?.className).not.toContain('hidden');
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+        const inputs = await waitFor(() => {
+          const found = screen.getAllByRole('textbox') as HTMLInputElement[]
+          expect(found.length).toBe(11)
+          return found
+        })
+        const at = (r: number, c: number) =>
+          inputs.find((i) => i.dataset.row === String(r) && i.dataset.col === String(c))!
+
+        fireEvent.pointerDown(at(0, 0))
+        await waitFor(() => expect(screen.getByTestId('active-clue-text')).toHaveTextContent('ceased clue'))
+        // La 2.ª letra de afraid (no la casilla que cruza).
+        fireEvent.pointerDown(at(2, 1))
+        await waitFor(() => expect(screen.getByTestId('active-clue-text')).toHaveTextContent('afraid clue'))
     });
 
     // R-#19: pulsar una pista enfoca su primera casilla (lo inverso al resaltado).

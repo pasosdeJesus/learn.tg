@@ -87,9 +87,8 @@ export default function Page({
   const [direction, setDirection] = useState<'across' | 'down'>('across')
   const [activeCell, setActiveCell] = useState({ row: -1, col: -1 })
   const inputRefs = useRef<Array<Array<HTMLInputElement | null>>>([]);
-  // R-#19: selección táctil (arrastrar) y lista de pistas plegable en móvil.
+  // R-#19: selección táctil (arrastrar).
   const draggingRef = useRef(false)
-  const [cluesOpen, setCluesOpen] = useState(false)
 
 
   useEffect(() => {
@@ -377,7 +376,6 @@ export default function Page({
   const selectClue = (placement: WordPlacement) => {
     setDirection(placement.direction)
     setActiveCell({ row: placement.row, col: placement.col })
-    setCluesOpen(false)
     inputRefs.current[placement.row]?.[placement.col]?.focus()
   }
 
@@ -558,8 +556,6 @@ export default function Page({
       puzzleStale:
         'El crucigrama en pantalla ya no es el último de tu cuenta. Vuelve a cargarlo y resuelve el nuevo: no se gastó ningún intento.',
       puzzleRetry: 'Reintentar',
-      showClues: 'Ver pistas',
-      hideClues: 'Ocultar pistas',
       prevWord: 'Pista anterior',
       nextWord: 'Pista siguiente',
       returnCourse: 'Regresar a los contenidos del curso',
@@ -588,8 +584,6 @@ export default function Page({
       puzzleStale:
         'The puzzle on screen is no longer the latest one in your account. Reload it and solve the new one: no attempt was used up.',
       puzzleRetry: 'Try again',
-      showClues: 'Show clues',
-      hideClues: 'Hide clues',
       prevWord: 'Previous clue',
       nextWord: 'Next clue',
       returnCourse: 'Return to course contents',
@@ -646,13 +640,35 @@ export default function Page({
   // R-#19: la pista de la palabra activa, para mostrarla junto a la rejilla en
   // móvil. Sin celda activa se muestra la primera palabra (sin enfocar nada, para
   // no abrir el teclado al cargar).
+  // La API no envía las respuestas: `placement.word` es '-' (len 1) a propósito.
+  // La extensión de una palabra se deduce de la cuadrícula: celdas consecutivas
+  // desde su inicio que la incluyen en `belongsToWords`. Usar `p.word.length` hacía
+  // que sólo la primera casilla de cada palabra la identificara: al tocar cualquier
+  // otra letra (p. ej. la 2.ª de `afraid`) la pista activa no cambiaba (2026-12-13).
+  const wordLength = (p: WordPlacement): number => {
+    let len = 0
+    let r = p.row
+    let c = p.col
+    while (
+      grid[r]?.[c] &&
+      !grid[r][c].isBlocked &&
+      (grid[r][c].belongsToWords || []).includes(p.number)
+    ) {
+      len++
+      if (p.direction === 'across') c++
+      else r++
+    }
+    return len
+  }
+
   const activeWord = (() => {
     if (!Array.isArray(placements) || placements.length === 0) return null
     if (activeCell.row < 0) return placements[0]
     const found = placements.find((p) => {
       if (p.direction !== direction) return false
-      const endRow = p.direction === 'down' ? p.row + p.word.length - 1 : p.row
-      const endCol = p.direction === 'across' ? p.col + p.word.length - 1 : p.col
+      const len = wordLength(p)
+      const endRow = p.direction === 'down' ? p.row + len - 1 : p.row
+      const endCol = p.direction === 'across' ? p.col + len - 1 : p.col
       return (
         activeCell.row >= Math.min(p.row, endRow) &&
         activeCell.row <= Math.max(p.row, endRow) &&
@@ -972,17 +988,10 @@ export default function Page({
             </div>
 
             <div className="space-y-4">
-              {/* R-#19: en móvil las pistas empiezan plegadas y se abren con un
-                  toque; en escritorio siempre están visibles (`lg:block`). */}
-              <Button
-                variant="outline"
-                className="lg:hidden w-full"
-                aria-expanded={cluesOpen}
-                onClick={() => setCluesOpen((open) => !open)}
-              >
-                {cluesOpen ? uiMsg[locale].hideClues : uiMsg[locale].showClues}
-              </Button>
-              <div className={cn('space-y-4', !cluesOpen && 'hidden lg:block')} data-testid="clue-lists">
+              {/* R-#19 (2026-12-13): las pistas están siempre visibles, también en
+                  móvil. Antes había un botón "Show clues / Hide clues" y la lista
+                  empezaba plegada; el operador prefirió que se presenten todas. */}
+              <div className="space-y-4" data-testid="clue-lists">
                 <Card>
                   <CardHeader>
                     <CardTitle>{uiMsg[locale].across}</CardTitle>
