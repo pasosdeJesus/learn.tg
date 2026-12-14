@@ -236,7 +236,12 @@ describe('Crossword Page', () => {
         render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
 
         await waitFor(() => {
-          expect(axios.get).not.toHaveBeenCalled();
+          // R-#314: la página ahora también consulta /api/scholarship; lo que no
+          // debe pedirse es un crucigrama nuevo.
+          const crosswordCalls = vi.mocked(axios.get).mock.calls.filter(([url]) =>
+            String(url).includes('/api/crossword'),
+          );
+          expect(crosswordCalls).toHaveLength(0);
           const input = screen.getByDisplayValue('A') as HTMLInputElement;
           expect(input).toBeInTheDocument();
         });
@@ -415,6 +420,72 @@ describe('Crossword Page', () => {
 
         // R-#19: en inglés no hace falta la Ñ.
         expect(within(keypad).queryByRole('button', { name: 'Ñ' })).not.toBeInTheDocument()
+    });
+
+    // R-#314: sin billetera/sesión el crucigrama se puede resolver igual y el aviso
+    // prominente dice que todavía no se podrá reclamar la beca.
+    it('lets you solve without wallet and says the scholarship cannot be claimed yet', async () => {
+        vi.mocked(useAuthAddress).mockReturnValue({
+          address: undefined, sessionAddress: undefined, storedAddress: undefined,
+          inAppAddress: undefined, isInAppUnlocked: false, isSessionLoading: false,
+          isWalletAvailable: false, isWalletCheckComplete: true,
+        } as any)
+        vi.mocked(useSession).mockReturnValue({ data: null, status: 'unauthenticated' } as any)
+        vi.mocked(axios.get).mockImplementation(async (url: string) =>
+          String(url).includes('/api/scholarship')
+            ? ({ data: { vaultBalance: 10, vaultBalanceSlearn: 0, profileScore: 0 } } as any)
+            : ({ data: mockCrosswordData } as any),
+        )
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        const inputs = await waitFor(() => {
+          const found = screen.getAllByRole('textbox') as HTMLInputElement[]
+          expect(found.length).toBeGreaterThan(0)
+          return found
+        })
+        expect(inputs.length).toBe(3)
+        const status = await screen.findByTestId('scholarship-status')
+        expect(status).toHaveTextContent(/will not be able to claim/i)
+        expect(screen.getByTestId('scholarship-missing-wallet')).toBeInTheDocument()
+    });
+
+    // R-#314: con billetera local pero sin sesión, el aviso pide iniciar sesión y no
+    // se fía del saldo (la ruta autenticada no lo devuelve sin sesión).
+    it('asks to sign in when there is a wallet but no session, without claiming the fund is empty', async () => {
+        vi.mocked(useSession).mockReturnValue({ data: null, status: 'unauthenticated' } as any)
+        vi.mocked(useAuthAddress).mockReturnValue({
+          address: '0x1234567890123456789012345678901234567890',
+          sessionAddress: undefined,
+          storedAddress: '0x1234567890123456789012345678901234567890',
+          inAppAddress: undefined, isInAppUnlocked: false, isSessionLoading: false,
+          isWalletAvailable: false, isWalletCheckComplete: true,
+        } as any)
+        vi.mocked(axios.get).mockImplementation(async (url: string) =>
+          String(url).includes('/api/scholarship')
+            ? ({ data: { vaultBalance: 0, vaultBalanceSlearn: 0, profileScore: 0, message: 'Authentication failed.' } } as any)
+            : ({ data: mockCrosswordData } as any),
+        )
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        await screen.findByTestId('crossword-grid')
+        expect(await screen.findByTestId('scholarship-missing-session')).toBeInTheDocument()
+        expect(screen.queryByTestId('scholarship-missing-wallet')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('scholarship-missing-funds')).not.toBeInTheDocument()
+    });
+
+    // R-#314: con billetera, sesión, fondos en la bóveda y perfil ≥ 50 se anuncia que sí.
+    it('announces the scholarship can be claimed when wallet, session, funds and profile are ready', async () => {
+        vi.mocked(axios.get).mockImplementation(async (url: string) =>
+          String(url).includes('/api/scholarship')
+            ? ({ data: { vaultBalance: 10, vaultBalanceSlearn: 0, profileScore: 80 } } as any)
+            : ({ data: mockCrosswordData } as any),
+        )
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        await screen.findByTestId('crossword-grid')
+        await waitFor(() => {
+          expect(screen.getByTestId('scholarship-status')).toHaveTextContent(/will be able to claim/i)
+        })
     });
 
     // R-#19: junto a "Return to guide" va un enlace a los contenidos del curso.

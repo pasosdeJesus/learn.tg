@@ -11,6 +11,7 @@ import { useScholarshipData } from '../useScholarshipData'
 describe('useScholarshipData', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    apiAuthMocks.setupDefaultImplementations()
     mocks.mockGetCsrfToken.mockResolvedValue('mock-csrf-token')
     mocks.mockAxiosGet.mockResolvedValue({
       data: {
@@ -44,10 +45,22 @@ describe('useScholarshipData', () => {
     expect(mocks.mockAxiosGet).not.toHaveBeenCalled()
   })
 
-  it('does not fetch when address is missing', async () => {
+  it('does not fetch on its own; caller invokes fetchScholarship', async () => {
     renderHook(() => useScholarshipData({ courseId: 1, address: undefined }))
     await new Promise(r => setTimeout(r, 10))
     expect(mocks.mockAxiosGet).not.toHaveBeenCalled()
+  })
+
+  // R-#314: sin billetera también se consulta (sólo datos públicos del curso y bóveda).
+  it('fetches anonymously when there is no session or address', async () => {
+    mocks.mockUseSession.mockReturnValue({ data: null, status: 'unauthenticated' })
+    const { result } = renderHook(() => useScholarshipData({ courseId: 1, address: undefined }))
+    await act(async () => { await result.current.fetchScholarship() })
+
+    await waitFor(() => {
+      expect(result.current.vaultBalance).toBe(100)
+    })
+    expect(mocks.mockAxiosGet).toHaveBeenCalledWith('/api/scholarship?courseId=1')
   })
 
   it('fetches and returns scholarship data when courseId and address are provided', async () => {

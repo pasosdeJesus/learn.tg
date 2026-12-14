@@ -15,6 +15,7 @@ import { usePublicClient } from '@/lib/hooks/useWallet'
 import { useWriteContract } from '@/lib/hooks/useWriteContract'
 
 import { useGuideData } from '@/lib/hooks/useGuideData'
+import { useScholarshipData } from '@/lib/hooks/useScholarshipData'
 import { MaintenanceBanner } from '@/components/MaintenanceBanner'
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@pasosdejesus/m/shadcn-components/ui/card'
@@ -67,6 +68,18 @@ export default function Page({
     guideNumber,
     coursePath,
   } = useGuideData({ lang, pathPrefix, pathSuffix })
+
+  // R-#314: datos del curso y de la bóveda para el aviso prominente de si podrá
+  // reclamar la beca. Sin billetera también trae los fondos del curso (públicos).
+  const sData = useScholarshipData({ courseId: course?.id, address: address || undefined })
+  const { fetchScholarship } = sData
+
+  useEffect(() => {
+    if (!course?.id) return
+    // Sin conexión no hay ni que intentar: el crucigrama sale del dispositivo.
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return
+    fetchScholarship()
+  }, [course?.id, fetchScholarship])
 
   const [thisGuidePath, setThisGuidePath] = useState('')
   const [grid, setGrid] = useState<Cell[][]>([])
@@ -138,13 +151,13 @@ export default function Page({
       // conexión la sesión no se resuelve (su petición no sale) y el crucigrama
       // sale del store del dispositivo, así que no se espera a `ready`.
       if (!ready && !offline) return
-      if (!course || !guideNumber || (!address && !offline)) {
+      if (!course || !guideNumber) { // R-#314: se puede resolver sin billetera
         setIsLoading(false);
         return;
       }
       
       setIsLoading(true)
-      const storageKey = `crossword-state-${address}`
+      const storageKey = `crossword-state-${address || 'anon'}`
       const savedStateJSON = localStorage.getItem(storageKey)
 
       const fetchAndSetNewCrossword = async () => {
@@ -315,9 +328,9 @@ export default function Page({
    * teclado físico y con el teclado en pantalla del teléfono.
    */
   const persistGrid = (nextGrid: Cell[][]) => {
-    if (!course || guideNumber <= 0 || !address) return
+    if (!course || guideNumber <= 0) return
     localStorage.setItem(
-      `crossword-state-${address}`,
+      `crossword-state-${address || 'anon'}`,
       JSON.stringify({ grid: nextGrid, placements, courseId: course.id, guideId: guideNumber }),
     )
   }
@@ -451,8 +464,8 @@ export default function Page({
             (response.data.message || ''),
         )
       } else {
-        if (course && guideNumber > 0 && address) {
-            const storageKey = `crossword-state-${address}`
+        if (course && guideNumber > 0) {
+            const storageKey = `crossword-state-${address || 'anon'}`
             localStorage.removeItem(storageKey)
             console.log("Crossword completed. Cleared saved state.")
         }
@@ -485,8 +498,8 @@ export default function Page({
       // se descarta el tablero guardado y se ofrece recargarlo, en vez de dejar las
       // respuestas correctas marcadas como incorrectas.
       if (error?.response?.status === 409) {
-        if (course && guideNumber > 0 && address) {
-          localStorage.removeItem(`crossword-state-${address}`)
+        if (course && guideNumber > 0) {
+          localStorage.removeItem(`crossword-state-${address || 'anon'}`)
         }
         setGrid([])
         setPlacements([])
@@ -625,10 +638,14 @@ export default function Page({
     return <div className="p-10 mt-10">{t('notFound')}</div>
   }
 
+  // R-#314: no se bloquea el crucigrama por falta de billetera ni de sesión; se
+  // puede resolver y el aviso prominente de abajo dice si podrá reclamar la beca.
+  // Sólo un login parcial (sesión y billetera local distintas) detiene la página.
   if (
-    !course.sinBilletera &&
-    course.conBilletera &&
-    (!address || (session && session.address && session.address.toLowerCase() !== address.toLowerCase()))
+    session &&
+    session.address &&
+    address &&
+    session.address.toLowerCase() !== address.toLowerCase()
   ) {
     return <div className="mt-40">{uiMsg[locale].connectWallet}</div>
   }
@@ -703,6 +720,19 @@ export default function Page({
   const filledCells = playableCells.filter((cell) => cell.userInput !== '')
   const progressPct = playableCells.length > 0 ? Math.round((filledCells.length / playableCells.length) * 100) : 0
 
+  // R-#314: ¿podrá reclamar la beca de esta guía? Lo que exige el servidor:
+  // billetera, sesión, fondos en la bóveda del curso y perfil ≥ 50 puntos.
+  const hasWallet = !!address
+  const hasSession = !!session
+  const vaultKnown = sData.vaultBalance !== null || sData.vaultBalanceSlearn !== null
+  const vaultHasFunds =
+    Number(sData.vaultBalance ?? 0) > 0 || Number(sData.vaultBalanceSlearn ?? 0) > 0
+  const profileScore = sData.profileScore
+  const profileOk =
+    profileScore !== null && profileScore >= MIN_PROFILE_SCORE_FOR_SCHOLARSHIP
+  const canClaimScholarship =
+    hasWallet && hasSession && vaultKnown && vaultHasFunds && profileOk
+
   return (
     <>
       <MaintenanceBanner />
@@ -772,6 +802,71 @@ export default function Page({
                   {((myGuide.receivedScholarship && !myGuide.receivedSlearnScholarship) || (!myGuide.receivedScholarship && myGuide.receivedSlearnScholarship)) && (
                     <div className="p-4 mb-4 text-sm text-yellow-700 bg-yellow-100 rounded-lg dark:bg-yellow-200 dark:text-yellow-800">
                       {uiMsg[locale].scholarshipPaidPartial || 'Received one scholarship but you can receive a second one.'}
+                    </div>
+                  )}
+                  {/* R-#314: aviso prominente, igual que el de beca ya pagada, antes de
+                      empezar a llenar: el crucigrama se puede resolver sin billetera y
+                      esto dice si al enviar habrá beca, y qué falta. */}
+                  {!(myGuide.receivedScholarship && myGuide.receivedSlearnScholarship) && (
+                    <div
+                      data-testid="scholarship-status"
+                      role="status"
+                      aria-live="polite"
+                      className={cn(
+                        'p-4 mb-4 text-sm rounded-lg break-all whitespace-pre-wrap',
+                        canClaimScholarship
+                          ? 'text-green-700 bg-green-100 dark:bg-green-200 dark:text-green-800'
+                          : 'text-yellow-700 bg-yellow-100 dark:bg-yellow-200 dark:text-yellow-800',
+                      )}
+                    >
+                      <p className="font-semibold">
+                        {canClaimScholarship
+                          ? locale === 'es'
+                            ? 'Podrás reclamar la beca de esta guía al enviar la respuesta.'
+                            : 'You will be able to claim this guide’s scholarship when you submit your answer.'
+                          : locale === 'es'
+                            ? 'Puedes resolver el crucigrama, pero todavía no podrás reclamar la beca de esta guía.'
+                            : 'You can solve the crossword, but you will not be able to claim this guide’s scholarship yet.'}
+                      </p>
+                      {!canClaimScholarship && (
+                        <ul className="mt-1 list-disc pl-5 space-y-0.5">
+                          {!hasWallet && (
+                            <li data-testid="scholarship-missing-wallet">
+                              {locale === 'es'
+                                ? 'Falta tu billetera: créala en esta página o conecta una.'
+                                : 'Missing wallet: create one on this page or connect one.'}
+                            </li>
+                          )}
+                          {hasWallet && !hasSession && (
+                            <li data-testid="scholarship-missing-session">
+                              {locale === 'es'
+                                ? 'Falta iniciar sesión con tu billetera.'
+                                : 'Sign in with your wallet first.'}
+                            </li>
+                          )}
+                          {hasWallet && hasSession && vaultKnown && !vaultHasFunds && (
+                            <li data-testid="scholarship-missing-funds">
+                              {locale === 'es'
+                                ? 'El fondo del curso no tiene saldo para becas.'
+                                : 'The course fund has no balance for scholarships.'}
+                            </li>
+                          )}
+                          {!vaultKnown && (
+                            <li data-testid="scholarship-vault-unknown">
+                              {locale === 'es'
+                                ? 'Comprobando el fondo del curso…'
+                                : 'Checking the course fund…'}
+                            </li>
+                          )}
+                          {hasWallet && hasSession && profileScore !== null && !profileOk && (
+                            <li data-testid="scholarship-missing-profile">
+                              {locale === 'es'
+                                ? `Falta completar tu perfil: tienes ${profileScore} de ${MIN_PROFILE_SCORE_FOR_SCHOLARSHIP} puntos.`
+                                : `Complete your profile first: you have ${profileScore} of ${MIN_PROFILE_SCORE_FOR_SCHOLARSHIP} points.`}
+                            </li>
+                          )}
+                        </ul>
+                      )}
                     </div>
                   )}
 

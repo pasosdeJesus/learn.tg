@@ -43,7 +43,11 @@ export function useScholarshipData({ courseId, address }: UseScholarshipDataProp
 
   const fetchScholarship = useCallback(async () => {
     // Wait for the identity and never query anonymously for a connected user.
-    if (!courseId || !target || !ready) {
+    // Sin billetera también se consulta: `/api/scholarship` devuelve los datos del
+    // curso y de la bóveda (fondos) sin autenticar; los campos del estudiante
+    // (`profileScore`, `canSubmit`…) quedan neutros. Sirve al aviso prominente de
+    // «podrás reclamar la beca» del crucigrama (R-#314).
+    if (!courseId || !ready) {
       logger.info(
         `scholarship skipped: courseId=${courseId ?? 'none'} target=${target ? 'yes' : 'none'} ready=${ready}`, 'scholarship',
       )

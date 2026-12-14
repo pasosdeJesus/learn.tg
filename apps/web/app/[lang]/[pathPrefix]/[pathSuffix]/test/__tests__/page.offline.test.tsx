@@ -215,12 +215,14 @@ describe('Crossword page offline (R-#256)', () => {
       expect(document.body.textContent).toMatch(/has no crossword questions/)
     })
     expect(document.body.textContent).toMatch(/could not be loaded/)
-    expect(apiMocks.authedGet).toHaveBeenCalledTimes(1)
+    const crosswordCalls = () =>
+      apiMocks.authedGet.mock.calls.filter(([url]) => String(url).startsWith('/api/crossword')).length
+    expect(crosswordCalls()).toBe(1)
 
     await act(async () => {
       document.querySelector<HTMLButtonElement>('[data-testid="puzzle-unavailable"] button')?.click()
     })
-    await waitFor(() => expect(apiMocks.authedGet).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(crosswordCalls()).toBe(2))
   })
 
   it('paints the puzzle the server sends', async () => {

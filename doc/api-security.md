@@ -227,6 +227,15 @@ The public engine routes declared in `ENGINE_PUBLIC_ROUTES` are read-only:
 `ubi-report-wallet`, the campaign transparency endpoints
 (`donations/[slug]/balance|movements|transparency`) and `clusters/ranking/*`.
 
+Two routes are **mixed** (R-#314, https://github.com/pasosdeJesus/learn.tg/issues/314): they
+call `authenticateUser`, so the audit counts them as authenticated, but they answer without a
+session on purpose and expose only public data:
+- `GET /api/crossword`: serves the guide's puzzle anonymously and skips writing the
+  `answer_fib` slot/event; submitting answers still requires the session.
+- `GET /api/scholarship`: returns the course/vault fund figures anonymously; the student
+  fields (`profileScore`, `canSubmit`, progress/paid counts) stay neutral unless the session
+  authenticates, and an invalid `walletAddress` hint adds an `Authentication failed` message.
+
 ### When to run it
 
 - After **adding, removing, or modifying any `app/api/**/route.ts`** that
