@@ -93,6 +93,37 @@ bypass. NextAuth keeps its own internal CSRF for `/api/auth/*`.
 > collect regressions; the policy and how to change it are in [csp.md](csp.md)
 > (https://github.com/pasosdeJesus/learn.tg/issues/247).
 
+## 1c. Bot probes of Next.js Server Actions (2026-12-13)
+
+Scanner bots POST to site pages with a `Next-Action` header that cannot be a real
+Server Action id (observed value: `x`). Next tries to resolve it and fails with
+`The Server Reference ID did not match the expected format`, which is expensive
+(a full stack per request) and does not say who sent it. Those requests do not
+stand out in the nginx log, so `proxy.ts` now intercepts them:
+
+- `Next-Action` present and **not** 40 or 64 hex characters → **400**
+  immediately, before Next resolves anything.
+- Each one is logged as a JSON line (IP, method, path, user agent, value,
+  `x-forwarded-for`, host) to `ABUSE_LOG` (default
+  `/tmp/learn-tg-abuse.log`) and to stderr with an `[abuse]` prefix.
+
+The helpers live in `apps/web/lib/abuse-log.ts` (`clientIp`,
+`isServerActionProbe`, `logAbuse`) with unit tests in
+`lib/__tests__/abuse-log.test.ts`. To find who is scanning:
+
+```sh
+grep 'invalid-server-action' /tmp/learn-tg-abuse.log | \
+  sed -E 's/.*"ip":"([^"]+)".*/\1/' | sort | uniq -c | sort -rn | head
+```
+
+If the IP comes out empty, nginx is not forwarding `x-real-ip` /
+`x-forwarded-for` for that vhost; fix that before concluding the header is
+missing (the proxy reads the first hop of `x-forwarded-for`).
+
+> **Note:** legitimate Server Actions keep working: their ids are sha1
+> (40 hex) or sha256 (64 hex). The guard checks the format, not a list of
+> allowed actions.
+
 ## 2. The route audit script
 
 `apps/web/bin/audit-api-auth.mjs` statically scans every `route.ts` under

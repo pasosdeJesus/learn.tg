@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 
+import { isServerActionProbe, logAbuse } from '@/lib/abuse-log'
+
 // R-#227 Fase 2 (CSRF/origin checks, ver doc/api-security.md y https://github.com/pasosdeJesus/learn.tg/issues/227 §4.3):
 // las APIs autenticadas por cookie necesitan protección CSRF en métodos no
 // seguros. Los navegadores modernos mandan siempre `Sec-Fetch-Site`; se
@@ -74,6 +76,19 @@ function buildCsp(nonce: string): string {
 // R-#227 §4.3 + R-#247 (doc/csp.md). Next 16 renamed `middleware.ts` to `proxy.ts`
 // (the function is `proxy`); same API.
 export function proxy(req: NextRequest) {
+  // 0. Sondeos de Server Actions (doc/api-security.md): un `Next-Action` que no
+  //    puede ser un id (40/64 hex) lo manda un escáner. Se registra con su IP y
+  //    se responde 400, en vez de dejar que Next falle con un stack completo.
+  if (isServerActionProbe(req.headers)) {
+    logAbuse({
+      reason: 'invalid-server-action',
+      headers: req.headers,
+      method: req.method,
+      url: req.nextUrl.pathname + req.nextUrl.search,
+    })
+    return NextResponse.json({ error: 'Bad Request' }, { status: 400 })
+  }
+
   // 1. CSRF/origin guard for unsafe API methods (R-#227 §4.3).
   if (UNSAFE_METHODS.has(req.method.toUpperCase())) {
     const secFetchSite = req.headers.get('sec-fetch-site')

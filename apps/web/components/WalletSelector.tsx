@@ -167,11 +167,17 @@ export function WalletSelector({ lang = 'en' }: WalletSelectorProps) {
             ✕
           </Button>
         </div>
-        {/* Con sesión iniciada la billetera queda bloqueada tras recargar, así que
-            el diálogo tiene que seguir montado: es el único que atiende
-            OPEN_IN_APP_WALLET_DIALOG. Sin él, el botón "desbloquear" de los modales
-            de donación y de compra no hacía nada (reportado el 2026-09-16). */}
-        <WalletDialog lang={lang} open={dialogOpen} onOpenChange={setDialogOpen} sessionAddress={sessionAddress} />
+        {/* El diálogo se monta sólo al abrirse. Montado en cerrado, su gesto
+            automático de desbloqueo se disparaba al cargar la página: con la
+            billetera bloqueada y la huella activada, el teléfono pedía huella en
+            cada navegación (y dos veces cuando el árbol se re-montaba al resolver
+            la sesión), sin que el usuario hiciera nada. El evento
+            OPEN_IN_APP_WALLET_DIALOG lo atiende este componente (más arriba), así
+            que no hace falta tenerlo montado: lo abren el botón del panel, el
+            diálogo de donación y el de compra (2026-12-13). */}
+        {dialogOpen && (
+          <WalletDialog lang={lang} open onOpenChange={setDialogOpen} sessionAddress={sessionAddress} />
+        )}
         <WalletPanel
           lang={lang}
           open={panelOpen}
@@ -266,7 +272,11 @@ export function WalletSelector({ lang = 'en' }: WalletSelectorProps) {
         onSignIn={() => setDialogOpen(true)}
         renderBody={renderConnectBody}
       />
-      <WalletDialog lang={lang} open={dialogOpen} onOpenChange={setDialogOpen} sessionAddress={sessionAddress} />
+      {/* Igual que en la cabecera con sesión: sólo montado cuando se abre, para
+          que el gesto automático no pida huella al cargar (2026-12-13). */}
+      {dialogOpen && (
+        <WalletDialog lang={lang} open onOpenChange={setDialogOpen} sessionAddress={sessionAddress} />
+      )}
     </div>
   )
 }

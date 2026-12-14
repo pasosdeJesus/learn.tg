@@ -58,7 +58,14 @@ vi.mock('@/components/WalletPanel', () => ({
 vi.mock('@/components/WalletDialog', () => ({
   WalletDialog: ({ open }: { open: boolean }) => {
     mocks.dialogOpen = open
-    return open ? React.createElement('div', { 'data-testid': 'wallet-dialog-open' }) : null
+    // `wallet-dialog-mounted` existe aunque esté cerrado: sirve para comprobar que
+    // el diálogo NO queda montado cuando no se usa — su gesto automático de
+    // desbloqueo pediría huella en cada carga de página (2026-12-13).
+    return React.createElement(
+      'div',
+      { 'data-testid': 'wallet-dialog-mounted' },
+      open ? React.createElement('div', { 'data-testid': 'wallet-dialog-open' }) : null,
+    )
   },
 }))
 
@@ -222,6 +229,23 @@ describe('WalletSelector (R-#238/R-#244)', () => {
       window.dispatchEvent(new Event(OPEN_IN_APP_WALLET_DIALOG))
     })
     expect(screen.getByTestId('wallet-dialog-open')).toBeInTheDocument()
+  })
+
+  // Regresión 2026-12-13: el diálogo montado en cerrado disparaba su gesto
+  // automático de desbloqueo al cargar la página, así que un teléfono con huella
+  // pedía el gesto en cada navegación (y dos veces al re-montarse el árbol).
+  it('does not mount the wallet dialog until it is opened', async () => {
+    mocks.status = 'locked'
+    mocks.isInAppUnlocked = false
+    mocks.sessionAddress = ADDRESS
+    render(<WalletSelector lang="en" />)
+
+    expect(screen.queryByTestId('wallet-dialog-mounted')).not.toBeInTheDocument()
+
+    await act(async () => {
+      window.dispatchEvent(new Event(OPEN_IN_APP_WALLET_DIALOG))
+    })
+    expect(screen.getByTestId('wallet-dialog-mounted')).toBeInTheDocument()
   })
 
   // R-#270 §3.1: la billetera de la aplicación es la opción por defecto; la externa
