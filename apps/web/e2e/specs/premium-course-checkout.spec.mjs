@@ -36,7 +36,7 @@ import { celoSepolia } from 'viem/chains'
 import { fail, gotoWithRetry, initTestEnv, launchBrowser, newPage, ok, resetFailures, short, summary } from '@pasosdejesus/m/e2e'
 import { setupE2EAuth } from '../helpers/e2e-auth.mjs'
 import { loadSelectedWallet, walletSelector } from '../helpers/e2e-wallet.mjs'
-import { recentByRole, rememberWallet } from '../helpers/e2e-wallets-registry.mjs'
+import { markWalletUsed, recentByRole, rememberWallet, walletHasActiveCluster } from '../helpers/e2e-wallets-registry.mjs'
 import { markGdCourse } from '../helpers/e2e-pastors.mjs'
 
 const SITE = process.env.SITE_URL || 'https://learn.tg:9001'
@@ -220,10 +220,11 @@ async function main() {
     // With FUND_FRESH the point is to buy for a wallet that does not own the course
     // yet (and whose church has not closed a cluster cycle): that is what turns a
     // new purse into a cluster-initiator candidate for the other specs.
-    const pool = FUND_FRESH
+    const pool = (FUND_FRESH
       ? [...recentByRole('member', { count: 3 }), ...recentByRole('pastor', { count: 3 })]
           .filter((row) => !row.hasGdCourse && !row.clusterCompletedAt)
-      : [...recentByRole('pastor', { count: 3 }), ...recentByRole('member', { count: 3 })]
+      : [...recentByRole('pastor', { count: 3 }), ...recentByRole('member', { count: 3 })])
+      .sort((a, b) => Number(walletHasActiveCluster(a)) - Number(walletHasActiveCluster(b)))
     for (const row of pool) {
       if (!candidates.some((c) => c.address === row.address)) candidates.push({ ...row, from: 'registro' })
     }
@@ -293,11 +294,21 @@ async function main() {
   // 3. Verifier confirms the worship location → eligible to buy GD
   const vAuth = await siweSignIn(verifier.pk, verifier.addr)
   const profile = await axios.get(`${SITE}/api/profile?walletAddress=${encodeURIComponent(addr)}`, { httpsAgent, headers: { Cookie: pastorProfile.session.cookies } }).then(r => r.data)
+  markWalletUsed(addr, {
+    userId: profile.id,
+    profileScore: Number(profile.profilescore ?? 0),
+    paisId: 694,
+    religionId: 2,
+    positionIsraelGaza: 'no',
+    churchName: churchName(addr),
+    churchRelationship: 'pastor',
+  })
   await apiPatch(`/api/admin/user/${profile.id}`, {
     verified_place_of_worship_location: 'Freetown',
     verified_place_of_worship: churchName(addr),
     verified_church_relationship: 'pastor',
   }, { wallet: verifier.addr }, vAuth.cookies)
+  markWalletUsed(addr, { churchVerified: true, churchVerifiedAt: new Date().toISOString() })
 
   // 3b. Si la billetera elegida ya pagó el curso, no se repite la compra (la tabla
   // es única por usuario+curso): se abre la guía para comprobar el acceso.
@@ -307,6 +318,7 @@ async function main() {
     .catch(() => ({}))
   const ownsCourse = (mine.courses || []).some((row) => [10, 11].includes(Number(row.course_id)))
   if (ownsCourse) {
+    markWalletUsed(addr, { hasGdCourse: true })
     const ownedBrowser = await launchBrowser(env.headless)
     const ownedPage = await newPage(ownedBrowser, addr, 120000)
     await setupE2EAuth(ownedPage, addr, pk, chainId, base)

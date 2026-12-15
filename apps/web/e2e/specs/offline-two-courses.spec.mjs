@@ -33,6 +33,7 @@ import {
   answersFromGuideFile, clickSubmit, fillSolved, openCrosswordOnline,
   pendingCount, pendingInIndexedDb, sleep, solveCrossword, submitDiagnostics,
 } from '../helpers/crossword.mjs'
+import { rememberWallet } from '../helpers/e2e-wallets-registry.mjs'
 
 const LANG = 'en'
 // Contraseña del mock de la billetera en memoria (los specs la usan así, R-#239).
@@ -213,6 +214,16 @@ async function main() {
   const profile = await apiGet(page, `/api/profile?walletAddress=${encodeURIComponent(learner.addr)}`)
   const score = Number(profile.body?.profilescore ?? 0)
   if (score >= MIN_PROFILE_SCORE) {
+    rememberWallet({
+      privateKey: learner.pk,
+      address: learner.addr,
+      role: 'learner',
+      note: 'offline-two-courses',
+      userId,
+      profileScore: score,
+      paisId: PAIS_ID,
+      profileVerifiedAt: new Date().toISOString(),
+    })
     ok(`Perfil elegible dentro de la prueba: profilescore = ${score} (mínimo ${MIN_PROFILE_SCORE})`)
   } else {
     fail(`El perfil quedó en ${score} puntos: la beca no se pagaría (se necesitan ${MIN_PROFILE_SCORE})`)

@@ -30,6 +30,7 @@ import {
 } from '@pasosdejesus/m/e2e'
 import { setupE2EAuth } from '../helpers/e2e-auth.mjs'
 import { loadSelectedWallet } from '../helpers/e2e-wallet.mjs'
+import { markWalletUsed, rememberWallet } from '../helpers/e2e-wallets-registry.mjs'
 
 const slearnTransferAbi = [
   {
@@ -258,6 +259,12 @@ async function main() {
   // 1. Generate a brand-new pastor wallet.
   const pastorPk = generatePrivateKey()
   const pastorAddr = privateKeyToAddress(pastorPk)
+  rememberWallet({
+    privateKey: pastorPk,
+    address: pastorAddr,
+    role: 'pastor',
+    note: 'pastor-journey',
+  })
   // Unique per run — usuario.email has a UNIQUE index, so a fixed email
   // collides on the second run and makes the profile PATCH fail with 500.
   const testEmail = `pastor-e2e-${pastorAddr.slice(2, 10).toLowerCase()}@learn.tg`
@@ -363,6 +370,15 @@ async function main() {
   })
   if (!pastorProfile?.id) { fail('Could not read pastor profile id'); await browser.close(); process.exit(1) }
   const pastorUserId = pastorProfile.id
+  markWalletUsed(pastorAddr, {
+    userId: pastorUserId,
+    profileScore: Number(pastorProfile.profilescore ?? 0),
+    paisId: 694,
+    religionId: 2,
+    positionIsraelGaza: 'no',
+    churchRelationship: 'pastor',
+    churchName: 'E2E Test Church',
+  })
   ok(`Pastor userId: ${pastorUserId}, score: ${pastorProfile.profilescore}`)
 
   // ════════════════════════════════════════════════════════════════
@@ -399,6 +415,10 @@ async function main() {
     vAuth.cookies,
   )
   if (verifyRes?.success || verifyRes?.user) {
+    markWalletUsed(pastorAddr, {
+      profileScore: Number(verifyRes.user?.profilescore ?? 0),
+      profileVerifiedAt: new Date().toISOString(),
+    })
     ok(`Verifier verified pastor — new score: ${verifyRes.user?.profilescore}`)
   } else {
     fail(`Verifier PATCH failed: ${JSON.stringify(verifyRes).slice(0, 140)}`)
@@ -427,8 +447,10 @@ async function main() {
       { wallet: verifier.addr },
       vAuth.cookies,
     )
-    if (assignRes?.success || assignRes?.user) ok(`Pastor assigned to church #${churchId}`)
-    else fail(`Church assignment failed: ${JSON.stringify(assignRes).slice(0, 140)}`)
+    if (assignRes?.success || assignRes?.user) {
+      markWalletUsed(pastorAddr, { churchId, churchName: 'E2E Test Church' })
+      ok(`Pastor assigned to church #${churchId}`)
+    } else fail(`Church assignment failed: ${JSON.stringify(assignRes).slice(0, 140)}`)
 
     const churchVerifyRes = await apiPatch(
       `/api/admin/church/${churchId}`,
@@ -437,6 +459,10 @@ async function main() {
       vAuth.cookies,
     )
     if (churchVerifyRes?.success) {
+      markWalletUsed(pastorAddr, {
+        churchVerified: true,
+        churchVerifiedAt: new Date().toISOString(),
+      })
       ok('Church registration verified')
       if (churchVerifyRes.bonus?.awarded) ok(`22 SLEARN bonus awarded (tx ${churchVerifyRes.bonus.hash})`)
       else if (churchVerifyRes.bonus?.reason) console.log(`  [!] Bonus not awarded: ${churchVerifyRes.bonus.reason}`)
@@ -470,6 +496,7 @@ async function main() {
     return r.ok ? r.json() : null
   })
   const score = finalProfile?.profilescore ?? 0
+  markWalletUsed(pastorAddr, { profileScore: Number(score) })
   if (score > 90) ok(`Profile score ${score} (> 90 — pastor bonus eligible)`)
   else fail(`Profile score ${score} (expected > 90)`)
 
@@ -481,7 +508,10 @@ async function main() {
     return r.ok ? r.json() : null
   }, pastorUserId)
   const hasBonus = txRes && JSON.stringify(txRes).includes('pastor_bonus')
-  if (hasBonus) ok('22 SLEARN pastor bonus recorded')
+  if (hasBonus) {
+    markWalletUsed(pastorAddr, { pastorBonusAt: new Date().toISOString() })
+    ok('22 SLEARN pastor bonus recorded')
+  }
   else console.log('  [!] No pastor_bonus transaction yet (requires funded churches fund + verifier award step)')
 
   // ════════════════════════════════════════════════════════════════
@@ -588,8 +618,13 @@ async function main() {
     }, { courseId: gdCourseId, slearnHash })
     console.log(`  purchase POST: status ${purchaseRes.status} en ${purchaseRes.ms}ms`)
 
-    if (purchaseRes.status === 200 || purchaseRes.status === 201) ok('GD course purchased')
-    else fail(`Course purchase failed: ${purchaseRes.status} ${purchaseRes.body.slice(0, 160)}`)
+    if (purchaseRes.status === 200 || purchaseRes.status === 201) {
+      markWalletUsed(pastorAddr, {
+        hasGdCourse: true,
+        gdCoursePurchasedAt: new Date().toISOString(),
+      })
+      ok('GD course purchased')
+    } else fail(`Course purchase failed: ${purchaseRes.status} ${purchaseRes.body.slice(0, 160)}`)
 
     // 3b. Distribution (https://github.com/pasosdeJesus/learn.tg/issues/214 Paso 7 / https://github.com/pasosdeJesus/learn.tg/issues/128): the response carries the
     // processPayment breakdown. The pastor pays the course price (SL: 39.60

@@ -15,11 +15,15 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { setupE2EAuth } from './e2e-auth.mjs'
 import { apiOn } from './e2e-fixture.mjs'
 import { completeGuides } from './guides.mjs'
-import { rememberWallet } from './e2e-wallets-registry.mjs'
+import { getWallet, markClusterDisbanded, markClusterLeft, markWalletUsed, rememberWallet } from './e2e-wallets-registry.mjs'
 
 import { ensureCourseVault } from './course-vault.mjs'
 
 export const PDF_PATH = '/tmp/e2e-cluster-budget.pdf'
+
+function nowIso() {
+  return new Date().toISOString()
+}
 
 const LABELS = {
   en: { create: 'Create a cluster', name: 'Cluster name', code: '6-char code', join: 'Join', save: ['Save'], approve: /i know and approve/i },
@@ -137,7 +141,17 @@ async function createReferredPastor({ browser, base, timeout, chainId, verifierA
       method: 'PATCH',
       body: JSON.stringify({ referrer: String(referrerId) }),
     })
-    rememberWallet({ privateKey: key, address: account.address, role: 'pastor', note: 'cluster-ready-referral' })
+    rememberWallet({
+      privateKey: key,
+      address: account.address,
+      role: 'pastor',
+      note: 'cluster-ready-referral',
+      userId: id,
+      paisId,
+      religionId: 2,
+      churchRelationship: 'pastor',
+      referredByUserId: referrerId,
+    })
     return { ok: assigned.status === 200 && referred.status === 200, reason: `${assigned.status}/${referred.status}` }
   } finally {
     await session.page.goto('about:blank').catch(() => {})
@@ -210,10 +224,17 @@ export async function prepareReadyCluster({
       // (diagnosticado 2026-11-23: los dos puestos seguían en el clúster #230).
       if (left.status !== 200) {
         const disbanded = await verifierApi(`/api/admin/clusters/${status.body.clusterId}`, { method: 'DELETE' })
+        if ([200, 204].includes(disbanded.status)) markClusterDisbanded(status.body.clusterId)
+        markClusterLeft(session.pastor.address, {
+          gdClusterId: status.body.clusterId,
+          gdClusterState: [200, 204].includes(disbanded.status) ? 'disbanded' : 'left',
+        })
         console.log(
           `  [nota] ${session.pastor.variable}: no pudo salir del clúster #${status.body.clusterId} ` +
             `(${left.status}); la verificadora lo disolvió (${disbanded.status})`,
         )
+      } else {
+        markClusterLeft(session.pastor.address, { gdClusterId: status.body.clusterId })
       }
     }
     // Invitar exige una iglesia **verificada**: la verificadora la confirma (igual que
@@ -225,6 +246,17 @@ export async function prepareReadyCluster({
     if (verified.status !== 200) {
       fail(`${session.pastor.variable}: no se pudo verificar la iglesia #${fixture.churchId} (${verified.status})`)
     }
+    markWalletUsed(session.pastor.address, {
+      userId: fixture.userId,
+      churchId: fixture.churchId,
+      churchName: fixture.churchName,
+      churchRelationship: 'pastor',
+      religionId: 2,
+      paisId: 694,
+      churchVerified: verified.status === 200,
+      ...(verified.status === 200 ? { churchVerifiedAt: nowIso() } : {}),
+      ...(fixture.profileScore != null ? { profileScore: fixture.profileScore } : {}),
+    })
     session.fixture = fixture
     ok(`${session.pastor.variable}: perfil #${fixture.userId}, iglesia #${fixture.churchId}`)
   }
@@ -246,12 +278,22 @@ export async function prepareReadyCluster({
       const status = await apiOn(initiator.page, `/api/cluster/status?walletAddress=${initiator.pastor.address}`)
       if (status.body?.clusterId) {
         const disbanded = await verifierApi(`/api/admin/clusters/${status.body.clusterId}`, { method: 'DELETE' })
-        if ([200, 204].includes(disbanded.status)) ok(`clúster previo #${status.body.clusterId} disuelto`)
+        if ([200, 204].includes(disbanded.status)) {
+          markClusterDisbanded(status.body.clusterId)
+          ok(`clúster previo #${status.body.clusterId} disuelto`)
+        }
       }
     }
   }
   if (!clusterId) throw new Error('no se pudo crear el clúster por API')
   ok(`clúster #${clusterId}`)
+  markWalletUsed(initiator.pastor.address, {
+    gdClusterId: clusterId,
+    gdClusterRole: 'initiator',
+    gdClusterState: 'forming',
+    gdClusterJoinedAt: nowIso(),
+    gdClusterLeftAt: null,
+  })
 
   for (const session of sessions.slice(1)) {
     const invited = await apiOn(initiator.page, '/api/cluster/invitation/wallet', {
@@ -261,10 +303,19 @@ export async function prepareReadyCluster({
     const list = await apiOn(session.page, `/api/cluster/invitations?walletAddress=${session.pastor.address}`)
     const invitationId = (list.body?.invitations || [])[0]?.id
     if (invited.status === 200 && invitationId) {
-      await apiOn(session.page, '/api/cluster/invitation/accept', {
+      const accepted = await apiOn(session.page, '/api/cluster/invitation/accept', {
         method: 'POST',
         body: JSON.stringify({ walletAddress: session.pastor.address, invitationId }),
       })
+      if (accepted.status === 200) {
+        markWalletUsed(session.pastor.address, {
+          gdClusterId: clusterId,
+          gdClusterRole: 'member',
+          gdClusterState: 'forming',
+          gdClusterJoinedAt: nowIso(),
+          gdClusterLeftAt: null,
+        })
+      }
     } else {
       fail(`${session.pastor.variable}: no se pudo invitar/aceptar (${invited.status} ${JSON.stringify(invited.body).slice(0, 120)})`)
     }
@@ -280,10 +331,12 @@ export async function prepareReadyCluster({
   // puede tener dinero on-chain: quien necesite un fondo vacío (cluster-fund-guard)
   // tiene que saber si la billetera es nueva o heredada.
   let walletCreated = false
+  let clusterWalletAddress = existing.body?.cluster_wallet || null
   if (existing.body?.cluster_wallet) {
     ok('billetera del clúster ya configurada')
   } else {
-    const linked = privateKeyToAccount(generatePrivateKey())
+    const linkedKey = generatePrivateKey()
+    const linked = privateKeyToAccount(linkedKey)
     const nonce = await initiator.page.evaluate(async () => {
       const res = await fetch('/api/auth/csrf')
       return (await res.json()).csrfToken
@@ -297,28 +350,55 @@ export async function prepareReadyCluster({
       method: 'POST',
       body: JSON.stringify({ walletAddress: initiator.pastor.address, message, signature }),
     })
-    if (link.status === 200) ok('segunda billetera enlazada a la cuenta del iniciador')
-    else fail(`wallet/link → ${link.status}`)
+    if (link.status === 200) {
+      ok('segunda billetera enlazada a la cuenta del iniciador')
+      rememberWallet({
+        privateKey: linkedKey,
+        address: linked.address,
+        role: 'cluster-wallet',
+        note: `cluster ${clusterId} wallet`,
+        userId: initiator.fixture?.userId,
+        linkedTo: initiator.pastor.address,
+        gdClusterId: clusterId,
+        gdClusterRole: 'cluster-wallet',
+        gdClusterState: 'forming',
+        gdClusterJoinedAt: nowIso(),
+      })
+    } else fail(`wallet/link → ${link.status}`)
     const walletSet = await apiOn(initiator.page, `/api/cluster/${clusterId}`, {
       method: 'PATCH',
       body: JSON.stringify({ walletAddress: initiator.pastor.address, clusterWallet: linked.address }),
     })
     if (walletSet.status === 200) {
       walletCreated = true
+      clusterWalletAddress = linked.address
       ok('billetera del clúster configurada')
     } else fail(`billetera del clúster → ${walletSet.status}`)
+  }
+  if (clusterWalletAddress) {
+    for (const session of sessions) {
+      markWalletUsed(session.pastor.address, { gdClusterWallet: clusterWalletAddress })
+    }
   }
 
   // Fase `wallet` (REQ/161 §4.7): el iniciador aprueba primero; los otros dos después.
   // Con la tercera aprobación el estado pasa a `wallet_approved`, el fondo existe y las
   // tarjetas de datos se abren (por eso este orden y no la interfaz de antes).
+  let walletApprovals = 0
   for (const session of sessions) {
     const approved = await apiOn(session.page, `/api/cluster/${clusterId}/approval?phase=wallet`, {
       method: 'POST',
       body: JSON.stringify({ walletAddress: session.pastor.address, phase: 'wallet' }),
     })
-    if (approved.status === 200) ok(`${session.pastor.variable}: aprobó la billetera`)
-    else fail(`${session.pastor.variable}: no pudo aprobar la billetera (${approved.status} ${JSON.stringify(approved.body).slice(0, 120)})`)
+    if (approved.status === 200) {
+      walletApprovals++
+      ok(`${session.pastor.variable}: aprobó la billetera`)
+    } else fail(`${session.pastor.variable}: no pudo aprobar la billetera (${approved.status} ${JSON.stringify(approved.body).slice(0, 120)})`)
+  }
+  if (walletApprovals === sessions.length) {
+    for (const session of sessions) {
+      markWalletUsed(session.pastor.address, { gdClusterState: 'wallet_approved' })
+    }
   }
 
   // Presupuesto y oferta por API (la interfaz los abre en orden, uno tras otro).
@@ -387,8 +467,14 @@ export async function prepareReadyCluster({
     })
     if (patch.status === 200) {
       const after = await apiOn(session.page, `/api/profile?walletAddress=${session.pastor.address}`)
-      if (Number(after.body?.profilescore) > 90) ok(`${session.pastor.variable}: puntaje ${after.body.profilescore}`)
+      const score = Number(after.body?.profilescore ?? 0)
+      if (score > 90) ok(`${session.pastor.variable}: puntaje ${after.body.profilescore}`)
       else fail(`${session.pastor.variable}: puntaje ${after.body?.profilescore}`)
+      markWalletUsed(session.pastor.address, {
+        profileScore: score,
+        profileVerifiedAt: nowIso(),
+        churchVerified: true,
+      })
     } else {
       fail(`${session.pastor.variable}: no se pudo verificar (${patch.status})`)
     }
@@ -439,7 +525,19 @@ export async function prepareReadyCluster({
       body: JSON.stringify({ referrer: String(session.fixture.userId) }),
     })
     if (assigned.status === 200 && referred.status === 200) members++
-    rememberWallet({ privateKey: memberKey, address: member.address, role: 'member', note: 'cluster-ready' })
+    const memberUserId = profile.body?.id
+    rememberWallet({
+      privateKey: memberKey,
+      address: member.address,
+      role: 'member',
+      note: 'cluster-ready',
+      ...(memberUserId ? { userId: memberUserId } : {}),
+      paisId: 694,
+      religionId: 2,
+      churchId: session.fixture.churchId,
+      churchRelationship: 'member',
+      referredByUserId: session.fixture.userId,
+    })
     await memberSession.page.goto('about:blank').catch(() => {})
     await memberSession.context.close().catch(() => {})
   }
@@ -453,6 +551,14 @@ export async function prepareReadyCluster({
     for (const session of sessions) {
       const results = await completeGuides(session.page, base, { lang, prefix: course.prefix, suffixes })
       const done = results.filter((r) => r.accepted).length
+      const prev = getWallet(session.pastor.address) || {}
+      markWalletUsed(session.pastor.address, {
+        gdGuidesCompleted: {
+          ...(prev.gdGuidesCompleted || {}),
+          [course.prefix]: { done, total: suffixes.length },
+        },
+        ...(done === suffixes.length ? { gdGuidesCompletedAt: nowIso() } : {}),
+      })
       if (done === suffixes.length) ok(`${session.pastor.variable}: 6/6 guías`)
       else {
         const failed = results.filter((result) => !result.accepted)
@@ -503,6 +609,11 @@ export async function prepareReadyCluster({
 
   const presentation = await apiOn(initiator.page, `/api/cluster/${clusterId}/gd-presentation?walletAddress=${initiator.pastor.address}`)
   const ready = presentation.body || {}
+  if (typeof ready.request?.status === 'string') {
+    for (const session of sessions) {
+      markWalletUsed(session.pastor.address, { gdClusterState: ready.request.status })
+    }
+  }
   log(`ready=${ready.ready} missing=${JSON.stringify(ready.missing)}`)
   const onlyMissingApprovals = (ready.missing || []).length === 1 && ready.missing[0] === 'approvals'
   if ((ready.ready !== true || (ready.missing || []).length > 0) && !(fundEmpty && onlyMissingApprovals)) {

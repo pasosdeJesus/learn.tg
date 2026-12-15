@@ -15,6 +15,7 @@ import { loadVerifierWallet } from '../helpers/e2e-wallet.mjs'
 import { markClusterCompleted, resolveClusterPastors } from '../helpers/e2e-pastors.mjs'
 import { apiOn } from '../helpers/e2e-fixture.mjs'
 import { clickApprove, prepareReadyCluster } from '../helpers/cluster-ready-fixture.mjs'
+import { markClusterDisbanded, markWalletUsed } from '../helpers/e2e-wallets-registry.mjs'
 
 const LANG = process.env.E2E_LANG === 'es' ? 'es' : 'en'
 const COURSE = LANG === 'es' ? 'redgd' : 'gdcluster'
@@ -111,6 +112,11 @@ async function main() {
   const { clusterId, sessions, verifierPage } = prepared
   const initiator = sessions[0]
   const wallet = initiator.pastor.address
+  const recordState = (clusterState) => {
+    for (const session of sessions) {
+      markWalletUsed(session.pastor.address, { gdClusterState: clusterState })
+    }
+  }
   console.log(`  [info] clúster #${clusterId}`)
 
   // ── 2. La solicitud ya la hizo el iniciador al aprobar los datos ────
@@ -130,6 +136,7 @@ async function main() {
   else fail('el panel del iniciador no muestra la presentación como solicitada')
 
   let state = await stateOf(initiator.page, clusterId, wallet)
+  if (state.request?.status) recordState(state.request.status)
   if (state.request?.status === 'requested') ok('estado `requested`')
   else fail(`estado tras la solicitud: ${state.request?.status}`)
   if (state.request?.locked === true) ok('los datos quedaron fijos')
@@ -168,6 +175,7 @@ async function main() {
 
   await new Promise((r) => setTimeout(r, 4000))
   state = await stateOf(initiator.page, clusterId, wallet)
+  if (state.request?.status) recordState(state.request.status)
   if (state.request?.status === 'returned') ok('estado `returned` confirmado')
   else fail(`estado tras devolver: ${state.request?.status}`)
   if (state.request?.locked === false) ok('los datos se desbloquearon')
@@ -197,6 +205,7 @@ async function main() {
   await new Promise((r) => setTimeout(r, 3000))
 
   state = await stateOf(initiator.page, clusterId, wallet)
+  if (state.request?.status) recordState(state.request.status)
   if ((state.missing || []).includes('approvals')) ok('las aprobaciones caducaron con el cambio')
   else fail(`las aprobaciones no caducaron: ${JSON.stringify(state.missing)}`)
 
@@ -213,6 +222,7 @@ async function main() {
     await new Promise((r) => setTimeout(r, 2000))
   }
   state = await stateOf(initiator.page, clusterId, wallet)
+  if (state.request?.status) recordState(state.request.status)
   if (!(state.missing || []).includes('approvals')) ok('aprobaciones completas de nuevo')
   else fail('siguen faltando aprobaciones')
 
@@ -248,14 +258,17 @@ async function main() {
   }
 
   state = await stateOf(initiator.page, clusterId, wallet)
+  if (state.request?.status) recordState(state.request.status)
   if (state.request?.status === 'sent') ok('estado `sent` confirmado')
   else fail(`estado final: ${state.request?.status}`)
 
   // ── 7. Limpieza ─────────────────────────────────────────────────────
   console.log('\n── 7. Limpieza ──')
   const disband = await apiOn(verifierPage, `/api/admin/clusters/${clusterId}?wallet=${verifier.address}`, { method: 'DELETE' })
-  if ([200, 204].includes(disband.status)) ok(`clúster #${clusterId} disuelto`)
-  else fail(`no se pudo disolver el clúster (${disband.status})`)
+  if ([200, 204].includes(disband.status)) {
+    markClusterDisbanded(clusterId)
+    ok(`clúster #${clusterId} disuelto`)
+  } else fail(`no se pudo disolver el clúster (${disband.status})`)
 
   await browser.close()
   console.log(`\nDuración: ${((performance.now() - t0) / 1000).toFixed(1)}s`)

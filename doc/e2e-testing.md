@@ -485,9 +485,28 @@ await connectExternalWallet(page)   // R-#265 §3.9: header = WalletConnect; ope
   (`apps/.e2e-wallets.local.json`, gitignored) that already work and only creates a new
   one when none does (SIWE sign-in, profile with name and pilot country, the verifier's
   confirmation of name and nationality, then reads `profilescore` back and requires
-  >= 50). Every wallet it touches is traced in that JSON (`role`, `note`, `score`,
-  `lastUsedAt`). Specs that pay use it when the shared wallet cannot (all guides paid,
-  or its church already has a lead pastor) instead of skipping or failing.
+  >= 50). Every wallet it touches is traced in that JSON (`role`, `note`, `userId`,
+  `profileScore`, `paisId`, `lastUsedAt`). Specs that pay use it when the shared wallet
+  cannot (all guides paid, or its church already has a lead pastor) instead of skipping
+  or failing.
+- **El registro local no se versiona** (`apps/.e2e-wallets.local.json`, gitignored;
+  `E2E_WALLETS_REGISTRY` lo cambia para probar el ayudante): la mayoría de pruebas
+  interesantes **avanzan estado** (pagan una beca, compran el curso GD, completan sus
+  guías, cierran un ciclo de clúster) y no pueden repetirse con la misma billetera. Por
+  eso el registro guarda el estado observado y los helpers lo actualizan al avanzar:
+  `userId`, `profileScore`, `profileVerifiedAt`, `paisId`, `religionId`,
+  `positionIsraelGaza`, `churchId`, `churchName`, `churchRelationship`,
+  `churchVerified`/`churchVerifiedAt`, `hasGdCourse`/`gdCoursePurchasedAt`,
+  `gdGuidesCompleted` (`{ [prefix]: { done, total } }`), `gdClusterId`,
+  `gdClusterRole`, `gdClusterState` (`forming`, `wallet_approved`, `requested`,
+  `returned`, `sent`, `answered`, `left`, `disbanded`), `gdClusterJoinedAt`/
+  `gdClusterLeftAt`, `gdClusterWallet`, `clusterCompletedAt`, `pastorBonusAt` y
+  `linkedTo` (billeteras enlazadas a la misma cuenta). `e2e-wallets-registry.mjs`
+  ofrece `getWallet`, `walletHasActiveCluster`, `markWalletUsed`, `markClusterLeft`,
+  `markClusterDisbanded` y `rememberWallet` (mezcla campos sin pisar los existentes).
+  Las billeteras en un clúster activo se prefieren al final al elegir puestos o
+  compradores; las pruebas nuevas (`pastor-journey`, `cluster-*`, `premium-course-checkout`,
+  `offline-two-courses`, `scholarship-account-rules`) dejan su rastro con estos campos.
 - `e2e/helpers/course-vault.mjs` (`ensureCourseVault`) tops the course vault up (a real
   donation from the fixture wallet) before the guides are solved. Without money in the vault a
   guide is credited but the scholarship is not paid, so the 10% never reaches the cluster fund:

@@ -7,6 +7,8 @@
 // `premium-course-checkout` (así se prueba también la UI). Los mismos tres pastores
 // de `apps/.env` se reutilizan en cada corrida.
 
+import { markWalletUsed, rememberWallet } from './e2e-wallets-registry.mjs'
+
 export const GD_COURSE_ID = 10
 
 /**
@@ -156,5 +158,30 @@ export async function ensurePastorFixture({
   const owns = (mine.body?.courses || []).some((row) => Number(row.course_id) === GD_COURSE_ID)
   log.push(owns ? 'curso GD ya pagado' : 'curso GD pendiente (lo compra premium-course-checkout)')
 
-  return { userId, churchId, ownsGdCourse: owns, steps: log }
+  const profileScore = Number(current.body?.profilescore ?? profile.body?.profilescore)
+  const state = {
+    userId,
+    paisId: countryId,
+    religionId: 2,
+    positionIsraelGaza: 'no',
+    churchId,
+    churchName: current.body?.church_name || churchName || null,
+    churchRelationship: 'pastor',
+    ...(Number.isFinite(profileScore) ? { profileScore } : {}),
+    ...(owns ? { hasGdCourse: true } : {}),
+  }
+  const pk = pastor.pk || pastor.privateKey
+  const wallet = pk
+    ? rememberWallet({ privateKey: pk, address: pastor.address, role: 'pastor', ...state })
+    : markWalletUsed(pastor.address, state)
+
+  return {
+    userId,
+    churchId,
+    churchName: state.churchName,
+    profileScore: state.profileScore,
+    ownsGdCourse: owns,
+    steps: log,
+    wallet,
+  }
 }

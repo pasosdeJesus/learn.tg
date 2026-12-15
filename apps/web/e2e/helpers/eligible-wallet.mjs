@@ -21,7 +21,7 @@
 import { setupFullWalletMock } from '@pasosdejesus/m/e2e'
 
 import { createTestWallet, signInWithCoreWallet } from './in-app-wallet.mjs'
-import { markWalletUsed, recentByRole, rememberWallet } from './e2e-wallets-registry.mjs'
+import { markWalletUsed, recentByRole, rememberWallet, walletHasActiveCluster } from './e2e-wallets-registry.mjs'
 
 /** The contract (`LearnTGVaultsV5.payScholarship`) rejects below this score. */
 export const MIN_PROFILE_SCORE = 50
@@ -97,6 +97,7 @@ export async function createEligibleLearner({
 }) {
   const candidates = [...recentByRole('learner', { count: maxReuse }), ...recentByRole('member', { count: maxReuse })]
     .filter((row, index, all) => all.findIndex((other) => other.address === row.address) === index)
+    .sort((a, b) => Number(walletHasActiveCluster(a)) - Number(walletHasActiveCluster(b)))
     .slice(0, maxReuse)
 
   for (const candidate of candidates) {
@@ -106,7 +107,12 @@ export async function createEligibleLearner({
     const score = Number(profile.body?.profilescore ?? 0)
     const usable = !!userId && score >= MIN_PROFILE_SCORE && (!isUsable || (await isUsable(page, candidate)))
     if (usable) {
-      markWalletUsed(candidate.address, { score, note: candidate.note || namePrefix })
+      markWalletUsed(candidate.address, {
+        userId,
+        profileScore: score,
+        paisId: candidate.paisId || paisId,
+        note: candidate.note || namePrefix,
+      })
       return {
         learner: { pk: candidate.privateKey, addr: candidate.address, address: candidate.address },
         page,
@@ -185,7 +191,10 @@ export async function createEligibleLearner({
     address: learner.addr,
     role: 'learner',
     note: namePrefix,
+    userId,
+    profileScore: score,
+    paisId,
+    profileVerifiedAt: new Date().toISOString(),
   })
-  markWalletUsed(learner.addr, { score })
   return { learner, page, userId, score, reused: false }
 }

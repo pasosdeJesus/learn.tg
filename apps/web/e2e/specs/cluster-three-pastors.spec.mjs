@@ -22,10 +22,14 @@ import { setupE2EAuth } from '../helpers/e2e-auth.mjs'
 import { loadVerifierWallet } from '../helpers/e2e-wallet.mjs'
 import { resolveClusterPastors } from '../helpers/e2e-pastors.mjs'
 import { apiOn, ensurePastorFixture } from '../helpers/e2e-fixture.mjs'
-import { markWalletUsed } from '../helpers/e2e-wallets-registry.mjs'
+import { markClusterDisbanded, markWalletUsed } from '../helpers/e2e-wallets-registry.mjs'
 
 function skip(message) {
   console.log(`  [NOTE] ${message}`)
+}
+
+function nowIso() {
+  return new Date().toISOString()
 }
 
 async function main() {
@@ -78,8 +82,20 @@ async function main() {
       method: 'PATCH',
       body: JSON.stringify({ registration_verified: true }),
     })
-    if (verified.status === 200) ok(`${pastor.address.slice(0, 8)}: iglesia #${fixture.churchId} verificada`)
-    else fail(`${pastor.address.slice(0, 8)}: no se pudo verificar la iglesia (${verified.status})`)
+    if (verified.status === 200) {
+      markWalletUsed(pastor.address, {
+        churchVerified: true,
+        churchVerifiedAt: nowIso(),
+        userId: fixture.userId,
+        churchId: fixture.churchId,
+        churchName: fixture.churchName,
+        churchRelationship: 'pastor',
+        religionId: 2,
+        paisId: 694,
+        ...(fixture.profileScore != null ? { profileScore: fixture.profileScore } : {}),
+      })
+      ok(`${pastor.address.slice(0, 8)}: iglesia #${fixture.churchId} verificada`)
+    } else fail(`${pastor.address.slice(0, 8)}: no se pudo verificar la iglesia (${verified.status})`)
     sessions.push({ pastor, page, api, churchId: fixture.churchId })
   }
   const [initiator, second, third] = sessions
@@ -93,8 +109,10 @@ async function main() {
   console.log(`  [info] admin/clusters → ${leftovers.status}, ${all.length} clúster(es)`)
   for (const row of all.filter((entry) => /^E2E /.test(String(entry.name || '')))) {
     const cleaned = await admin(`/api/admin/clusters/${row.id}`, { method: 'DELETE' })
-    if ([200, 204].includes(cleaned.status)) ok(`clúster previo #${row.id} (${row.name}) disuelto`)
-    else fail(`no se pudo disolver el clúster previo #${row.id} (${cleaned.status})`)
+    if ([200, 204].includes(cleaned.status)) {
+      markClusterDisbanded(row.id)
+      ok(`clúster previo #${row.id} (${row.name}) disuelto`)
+    } else fail(`no se pudo disolver el clúster previo #${row.id} (${cleaned.status})`)
   }
 
   const name = `E2E Tres ${Date.now().toString(36)}`
@@ -103,8 +121,16 @@ async function main() {
     body: JSON.stringify({ walletAddress: initiator.pastor.address, name }),
   })
   const clusterId = created.body?.cluster?.id ?? created.body?.id
-  if ([200, 201].includes(created.status) && clusterId) ok(`clúster creado (#${clusterId}, ${name})`)
-  else {
+  if ([200, 201].includes(created.status) && clusterId) {
+    markWalletUsed(initiator.pastor.address, {
+      gdClusterId: clusterId,
+      gdClusterRole: 'initiator',
+      gdClusterState: 'forming',
+      gdClusterJoinedAt: nowIso(),
+      gdClusterLeftAt: null,
+    })
+    ok(`clúster creado (#${clusterId}, ${name})`)
+  } else {
     fail(`no se pudo crear el clúster (${created.status} ${JSON.stringify(created.body).slice(0, 160)})`)
     summary(t0)
     await browser.close()
@@ -133,8 +159,16 @@ async function main() {
       method: 'POST',
       body: JSON.stringify({ walletAddress: session.pastor.address, invitationId }),
     })
-    if (accepted.status === 200) ok(`${session.pastor.address.slice(0, 8)}: aceptó`)
-    else fail(`${session.pastor.address.slice(0, 8)}: no pudo aceptar (${accepted.status} ${JSON.stringify(accepted.body).slice(0, 120)})`)
+    if (accepted.status === 200) {
+      markWalletUsed(session.pastor.address, {
+        gdClusterId: clusterId,
+        gdClusterRole: 'member',
+        gdClusterState: 'forming',
+        gdClusterJoinedAt: nowIso(),
+        gdClusterLeftAt: null,
+      })
+      ok(`${session.pastor.address.slice(0, 8)}: aceptó`)
+    } else fail(`${session.pastor.address.slice(0, 8)}: no pudo aceptar (${accepted.status} ${JSON.stringify(accepted.body).slice(0, 120)})`)
   }
   const cluster = await initiator.api(`/api/cluster/${clusterId}?walletAddress=${initiator.pastor.address}`)
   if (cluster.body?.members?.length === 3) ok('el clúster tiene 3 iglesias')
@@ -197,8 +231,12 @@ async function main() {
   }
 
   const after = await initiator.api(`/api/cluster/${clusterId}?walletAddress=${initiator.pastor.address}`)
-  if (after.body?.gd_status === 'wallet_approved') ok('con la tercera aprobación el estado es wallet_approved')
-  else fail(`gd_status tras las tres aprobaciones: ${after.body?.gd_status}`)
+  if (after.body?.gd_status === 'wallet_approved') {
+    for (const session of sessions) {
+      markWalletUsed(session.pastor.address, { gdClusterState: 'wallet_approved' })
+    }
+    ok('con la tercera aprobación el estado es wallet_approved')
+  } else fail(`gd_status tras las tres aprobaciones: ${after.body?.gd_status}`)
   const approvals = await initiator.api(`/api/cluster/${clusterId}/approval?walletAddress=${initiator.pastor.address}&phase=wallet`)
   if (approvals.body?.approved === 3 && approvals.body?.pastors === 3) ok('aprobaciones de la billetera 3/3')
   else fail(`aprobaciones inesperadas: ${JSON.stringify(approvals.body).slice(0, 160)}`)
@@ -241,8 +279,10 @@ async function main() {
   // ── 6. Limpieza: la verificadora disuelve el clúster ────────────────
   console.log('\n── 6. Limpieza ──')
   const disbanded = await admin(`/api/admin/clusters/${clusterId}`, { method: 'DELETE' })
-  if ([200, 204].includes(disbanded.status)) ok(`clúster #${clusterId} disuelto`)
-  else fail(`no se pudo disolver el clúster (${disbanded.status})`)
+  if ([200, 204].includes(disbanded.status)) {
+    markClusterDisbanded(clusterId)
+    ok(`clúster #${clusterId} disuelto`)
+  } else fail(`no se pudo disolver el clúster (${disbanded.status})`)
   for (const session of sessions) {
     markWalletUsed(session.pastor.address, { note: 'cluster-three-pastors (wallet phase)' })
   }

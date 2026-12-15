@@ -23,7 +23,7 @@ import { SiweMessage } from 'siwe'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { setupE2EAuth } from '../helpers/e2e-auth.mjs'
 import { loadSelectedWallet, loadVerifierWallet, walletSelector } from '../helpers/e2e-wallet.mjs'
-import { oldestFreeWallet, rememberWallet } from '../helpers/e2e-wallets-registry.mjs'
+import { markClusterDisbanded, markClusterLeft, markWalletUsed, oldestFreeWallet, rememberWallet } from '../helpers/e2e-wallets-registry.mjs'
 import { apiOn, ensurePastorFixture } from '../helpers/e2e-fixture.mjs'
 
 const LANG = process.env.E2E_LANG === 'es' ? 'es' : 'en'
@@ -213,14 +213,19 @@ async function main() {
         })
         if (left.status !== 200) {
           const disbanded = await admin(`/api/admin/clusters/${mine.id}`, { method: 'DELETE' })
-          if ([200, 204].includes(disbanded.status)) ok(`clúster #${mine.id} disuelto para empezar de cero`)
-          else fail(`no se pudo liberar el clúster #${mine.id} (${left.status}/${disbanded.status})`)
+          if ([200, 204].includes(disbanded.status)) {
+            markClusterDisbanded(mine.id)
+            markClusterLeft(wallet, { gdClusterId: mine.id, gdClusterState: 'disbanded' })
+            ok(`clúster #${mine.id} disuelto para empezar de cero`)
+          } else fail(`no se pudo liberar el clúster #${mine.id} (${left.status}/${disbanded.status})`)
         } else {
+          markClusterLeft(wallet, { gdClusterId: mine.id })
           ok(`libera la iglesia del clúster #${mine.id}`)
         }
       }
     } else if (mine) {
-      await api(`/api/cluster/${mine.id}/leave`, { method: 'POST', body: JSON.stringify({ walletAddress: wallet }) })
+      const leftDead = await api(`/api/cluster/${mine.id}/leave`, { method: 'POST', body: JSON.stringify({ walletAddress: wallet }) })
+      if (leftDead.status === 200) markClusterLeft(wallet, { gdClusterId: mine.id })
       ok(`libera la iglesia del clúster disuelto #${mine.id}`)
     }
   }
@@ -236,6 +241,13 @@ async function main() {
     const failures = summary(t0)
     process.exit(failures > 0 ? 1 : 0)
   }
+  markWalletUsed(wallet, {
+    gdClusterId: clusterId,
+    gdClusterRole: 'initiator',
+    gdClusterState: 'forming',
+    gdClusterJoinedAt: new Date().toISOString(),
+    gdClusterLeftAt: null,
+  })
 
   // ── 2. Página del clúster en formación ─────────────────────────────
   // R-#299: hay una sola página privada, /{lang}/cluster, y mientras el clúster se
@@ -410,11 +422,15 @@ async function main() {
     method: 'POST',
     body: JSON.stringify({ walletAddress: wallet }),
   })
-  if (left.status === 200) ok(`la iglesia sale del clúster #${clusterId}`)
-  else {
+  if (left.status === 200) {
+    markClusterLeft(wallet, { gdClusterId: clusterId })
+    ok(`la iglesia sale del clúster #${clusterId}`)
+  } else {
     const disband = await admin(`/api/admin/clusters/${clusterId}`, { method: 'DELETE' })
-    if ([200, 204].includes(disband.status)) ok(`clúster #${clusterId} disuelto`)
-    else fail(`no se pudo limpiar el clúster #${clusterId} (${left.status}/${disband.status})`)
+    if ([200, 204].includes(disband.status)) {
+      markClusterDisbanded(clusterId)
+      ok(`clúster #${clusterId} disuelto`)
+    } else fail(`no se pudo limpiar el clúster #${clusterId} (${left.status}/${disband.status})`)
   }
 
   await browser.close()

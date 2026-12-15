@@ -24,7 +24,7 @@
 // curso sola (`ensureCoursePastors`, el mismo camino del comando manual) y vuelve a
 // elegir. Si la compra falla se devuelve `missing` y el llamador omite el spec.
 import { createTestWallet } from './in-app-wallet.mjs'
-import { listWallets, markWalletUsed, recentByRole, rememberWallet } from './e2e-wallets-registry.mjs'
+import { listWallets, markWalletUsed, recentByRole, rememberWallet, walletHasActiveCluster } from './e2e-wallets-registry.mjs'
 import { ensureCoursePastors, freeCoursePastors } from './seed-course-pastor.mjs'
 
 function credentials(row) {
@@ -64,11 +64,16 @@ export async function resolveClusterPastors({ count = 3, destructive = false, ex
   const reusable = (row) => row.hasGdCourse === true || !ownedByAnotherClusterSpec.test(String(row.note || ''))
   const excluded = new Set(exclude.map((address) => String(address).toLowerCase()))
   const free = (row) => !excluded.has(String(row.address).toLowerCase())
-  const pastors = recentByRole('pastor', { count: 50 }).filter(reusable).filter(free)
+  // Preferir las que no están en un clúster activo según el registro; si una corrida
+  // anterior no alcanzó a marcar la salida, el fixture aún puede salir/disolverlo.
+  const preferFreeCluster = (rows) => [...rows].sort(
+    (a, b) => Number(walletHasActiveCluster(a)) - Number(walletHasActiveCluster(b)),
+  )
+  const pastors = preferFreeCluster(recentByRole('pastor', { count: 50 }).filter(reusable).filter(free))
   // A spec that answers GD spends its pastors: it takes the ones reserved for that
   // (role 'pastor-burn') before touching the shared ones, so the rest of the suite
   // keeps a course-owning pastor to work with.
-  const burns = recentByRole('pastor-burn', { count: 50 }).filter((row) => !row.clusterCompletedAt).filter(free)
+  const burns = preferFreeCluster(recentByRole('pastor-burn', { count: 50 }).filter((row) => !row.clusterCompletedAt).filter(free))
   const pool = destructive ? [...burns, ...pastors] : pastors
   // El curso GD no lo tienen sólo los pastores: `premium-course-checkout` crea la
   // billetera como `member` y el curso se compra ahí mismo. Se buscan los dueños del
@@ -81,18 +86,21 @@ export async function resolveClusterPastors({ count = 3, destructive = false, ex
     // `e2e-seed-course-pastors`) conserva sus guías sin beca, así que al resolver guías el
     // 10 % entra al fondo del clúster y el flujo (cluster-flow) tiene con qué presentarse.
     // Con cuentas viejas las becas ya están pagadas y el fondo queda vacío (medido 2026-11-23).
-    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    .sort((a, b) =>
+      Number(walletHasActiveCluster(a)) - Number(walletHasActiveCluster(b)) ||
+      String(b.createdAt).localeCompare(String(a.createdAt)),
+    )
   const courseAddresses = new Set(withCourse.map((row) => String(row.address).toLowerCase()))
-  const spendable = pastors.filter(
+  const spendable = preferFreeCluster(pastors.filter(
     (row) => !row.clusterCompletedAt && !courseAddresses.has(String(row.address).toLowerCase()),
-  )
-  const members = recentByRole('member', { count: 50 })
+  ))
+  const members = preferFreeCluster(recentByRole('member', { count: 50 })
     .filter((row) => !row.clusterCompletedAt)
     // Un dueño del curso no se usa como puesto suelto: se reserva para el iniciador de
     // otro clúster (cluster-fund-split necesita dos).
     .filter((row) => !courseAddresses.has(String(row.address).toLowerCase()))
     .filter(reusable)
-    .filter(free)
+    .filter(free))
 
   const chosen = []
   if (withCourse.length > 0) chosen.push(withCourse[0])
@@ -136,11 +144,16 @@ export async function resolveClusterPastors({ count = 3, destructive = false, ex
 export function markClusterCompleted(addresses) {
   const now = new Date().toISOString()
   for (const address of addresses) {
-    markWalletUsed(address, { clusterCompletedAt: now })
+    markWalletUsed(address, {
+      clusterCompletedAt: now,
+      gdClusterState: 'answered',
+      gdClusterCompletedAt: now,
+    })
   }
 }
 
 /** Marks a wallet as owning the GD course (called after a real purchase). */
 export function markGdCourse(address) {
-  markWalletUsed(address, { hasGdCourse: true })
+  const now = new Date().toISOString()
+  markWalletUsed(address, { hasGdCourse: true, gdCoursePurchasedAt: now })
 }

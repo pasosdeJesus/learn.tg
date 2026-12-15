@@ -12,6 +12,7 @@ import { loadVerifierWallet } from '../helpers/e2e-wallet.mjs'
 import { resolveClusterPastors } from '../helpers/e2e-pastors.mjs'
 import { prepareReadyCluster } from '../helpers/cluster-ready-fixture.mjs'
 import { apiOn } from '../helpers/e2e-fixture.mjs'
+import { markClusterLeft } from '../helpers/e2e-wallets-registry.mjs'
 
 const LANG = process.env.E2E_LANG === 'es' ? 'es' : 'en'
 
@@ -80,10 +81,13 @@ async function main() {
 
   console.log('\n── Limpieza ──')
   for (const session of sessions) {
-    await apiOn(session.page, `/api/cluster/${clusterId}/leave`, {
+    const left = await apiOn(session.page, `/api/cluster/${clusterId}/leave`, {
       method: 'POST',
       body: JSON.stringify({ walletAddress: session.pastor.address }),
     })
+    if (left.status === 200) {
+      markClusterLeft(session.pastor.address, { gdClusterId: clusterId })
+    }
   }
   ok('los tres pastores salieron')
 
