@@ -80,7 +80,16 @@ export async function ensurePastorFixture({
 
   const profile = await apiOn(pastorPage, `/api/profile?walletAddress=${pastor.address}`)
   const userId = profile.body?.id
-  if (!userId) throw new Error('el pastor no tiene perfil: no pudo iniciar sesión')
+  if (!userId) {
+    const cookies = await pastorPage.cookies().catch(() => [])
+    const stored = await pastorPage.evaluate(() => localStorage.getItem('learn.tg.sessionAddress')).catch(() => null)
+    throw new Error(
+      `el pastor ${pastor.address.slice(0, 10)} no tiene perfil: no pudo iniciar sesión ` +
+      `(HTTP ${profile.status} ${JSON.stringify(profile.body).slice(0, 160)}; ` +
+      `cookies=${cookies.map((c) => `${c.name}@${c.domain}${c.httpOnly ? '(h)' : ''}`).join(',') || 'ninguna'}; ` +
+      `stored=${stored ? String(stored).slice(0, 10) : 'ninguna'})`,
+    )
+  }
   log.push(`perfil #${userId}`)
 
   await admin(`/api/admin/user/${userId}`, {

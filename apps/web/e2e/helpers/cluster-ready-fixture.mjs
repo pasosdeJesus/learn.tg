@@ -104,10 +104,12 @@ export async function openSession(browser, creds, base, timeout, chainId, attemp
     const page = await newIncognitoPage(context, creds.address, timeout)
     await page.setDefaultNavigationTimeout(180000)
     try {
+      console.log(`  [openSession] ${creds.address.slice(0, 10)} intento ${attempt + 1}: SIWE`)
       await setupE2EAuth(page, creds.address, creds.pk, chainId, base)
+      console.log(`  [openSession] ${creds.address.slice(0, 10)}: leyendo perfil`)
       const profile = await apiOn(page, `/api/profile?walletAddress=${creds.address}`)
       if (profile.status === 200 && profile.body?.id) return { page, context, profile: profile.body }
-      console.log(`  [retry] sesión sin perfil (${profile.status})`)
+      console.log(`  [retry] sesión sin perfil (${profile.status}) ${creds.address.slice(0, 10)} ${JSON.stringify(profile.body).slice(0, 160)}`)
     } catch (error) {
       console.log(`  [retry] sesión falló: ${error.message}`)
     }
@@ -525,6 +527,7 @@ export async function prepareReadyCluster({
       body: JSON.stringify({ referrer: String(session.fixture.userId) }),
     })
     if (assigned.status === 200 && referred.status === 200) members++
+    else console.log(`  [diag] miembro ${member.address.slice(0, 10)}: perfil #${profile.body?.id} asignación=${assigned.status} ${JSON.stringify(assigned.body).slice(0, 100)} referido=${referred.status} ${JSON.stringify(referred.body).slice(0, 100)}`)
     const memberUserId = profile.body?.id
     rememberWallet({
       privateKey: memberKey,
@@ -579,7 +582,14 @@ export async function prepareReadyCluster({
       await session.page.goto('about:blank').catch(() => {})
     }
     for (const session of sessions) {
-      await session.page.goto(`${base}/${lang}`, { waitUntil: 'domcontentloaded' }).catch(() => {})
+      try {
+        await session.page.goto(`${base}/${lang}`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+      } catch (error) {
+        console.log(`  [diag] volver a ${lang} falló para ${session.pastor.variable}: ${error.message} (url=${session.page.url()})`)
+        await session.page
+          .goto(`${base}/`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+          .catch((retryError) => console.log(`  [diag] reintento falló: ${retryError.message} (url=${session.page.url()})`))
+      }
     }
 
   }
@@ -588,10 +598,23 @@ export async function prepareReadyCluster({
   // pasa a `requested` si cumple las condiciones de REQ/161 §4.2.
   let fundEmpty = false
   for (const session of sessions) {
-    const approved = await apiOn(session.page, `/api/cluster/${clusterId}/approval?phase=data`, {
-      method: 'POST',
-      body: JSON.stringify({ walletAddress: session.pastor.address, phase: 'data' }),
-    })
+    if (!session.page.url().startsWith(base)) {
+      console.log(`  [diag] ${session.pastor.variable}: página fuera de ${base} (${session.page.url()}), volviendo`)
+      await session.page
+        .goto(`${base}/${lang}`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+        .catch((error) => console.log(`  [diag] no se pudo volver: ${error.message} (url=${session.page.url()})`))
+    }
+    let approved
+    try {
+      approved = await apiOn(session.page, `/api/cluster/${clusterId}/approval?phase=data`, {
+        method: 'POST',
+        body: JSON.stringify({ walletAddress: session.pastor.address, phase: 'data' }),
+      })
+    } catch (error) {
+      console.log(`  [diag] aprobación de datos falló para ${session.pastor.variable}: ${error.message} (url=${session.page.url()})`)
+      fail(`${session.pastor.variable}: no se pudo consultar la aprobación de datos (${error.message})`)
+      break
+    }
     if (approved.status === 200) {
       ok(`${session.pastor.variable}: aprobó los datos`)
     } else if (approved.body?.code === 'cluster_fund_empty') {

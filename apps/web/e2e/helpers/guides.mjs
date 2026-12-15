@@ -103,6 +103,18 @@ export async function completeGuide(page, base, { lang, prefix, suffix }) {
   }
 
   const body = outcome.body || {}
+  if (outcome.status !== 200) {
+    const diag = await page.evaluate(() => ({
+      url: location.href,
+      stored: localStorage.getItem('learn.tg.sessionAddress'),
+    })).catch(() => ({}))
+    const cookies = await page.cookies().catch(() => [])
+    console.log(
+      `  [diag] ${suffix}: HTTP ${outcome.status} url=${diag.url || '?'} ` +
+      `stored=${diag.stored ? String(diag.stored).slice(0, 10) : 'ninguna'} ` +
+      `cookies=${cookies.map((c) => `${c.name}@${c.domain}${c.httpOnly ? '(h)' : ''}`).join(',') || 'ninguna'}`,
+    )
+  }
   return {
     accepted: outcome.status === 200 && Number(body.points) === 1,
     cells,
