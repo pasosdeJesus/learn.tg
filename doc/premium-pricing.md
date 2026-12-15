@@ -23,17 +23,17 @@ The HDI table (`m_hdi`) stays: it is no longer used for the price.
 ## 2. Bands, prices and the factor
 
 The cuts are **fixed** (quintiles would move every time the World Bank adds a
-country). The price comes from one factor anchored at Sierra Leone
-(`factor = 0.50 / 3690`), applied to the **median GNI of each band** and rounded
-to multiples of 0.05, with a floor:
+country). The price comes from one factor anchored at Colombia
+(`factor = 2.00 / 22 250`, operator decision of 2026-12-15), applied to the
+**median GNI of each band** and rounded to multiples of 0.05, with a floor:
 
 | Band | GNI pc PPP (US$) | Countries | Median (2026-11 file) | Factor × median | Price |
 |---|---|---|---|---|---|
-| 1 | < 2 000 | 10 | 1 680 | 0.23 → floor | **0.30** |
-| 2 | 2 000 – 4 999 | 25 | 3 660 | 0.50 | **0.50** |
-| 3 | 5 000 – 14 999 | 46 | 9 235 | 1.25 | **1.25** |
-| 4 | 15 000 – 39 999 | 60 | 23 750 | 3.22 | **3.25** |
-| 5 | ≥ 40 000 | 61 | 64 900 | 8.80 | **8.80** |
+| 1 | < 2 000 | 10 | 1 680 | 0.15 → floor | **0.30** |
+| 2 | 2 000 – 4 999 | 25 | 3 660 | 0.33 → 0.35 | **0.35** |
+| 3 | 5 000 – 14 999 | 46 | 9 235 | 0.83 → 0.85 | **0.85** |
+| 4 | 15 000 – 39 999 | 60 | 23 750 | 2.13 → 2.15 | **2.15** |
+| 5 | ≥ 40 000 | 61 | 64 900 | 5.83 → 5.85 | **5.85** |
 
 **Average GNI of the band** — published next to the band (`gniBandAverage`) so another
 site can set its own price proportionally without learning the country. Computed over
@@ -52,10 +52,9 @@ file is refreshed and never disagrees with the bands.
   more than the course.
 - **Band 5 is the ceiling**: there is no per-country tail, so Iceland (83 250) and
   Singapore (135 750) pay the same.
-- The band-4 price was fixed at **3.25** by the operator while the 2026-11 file
-  gives 3.22 over its median (23 750; the REQ's table notes 24 020, which gives
-  3.25). `BAND_PRICES_USDT` is the authority; recalculating from a newer file is
-  a **product decision**, not something the code does on its own.
+- The prices were fixed at **0.30 / 0.35 / 0.85 / 2.15 / 5.85** by the operator
+  on 2026-12-15. `BAND_PRICES_USDT` is the authority; recalculating from a newer
+  file is a **product decision**, not something the code does on its own.
 - The table is a **constant** (`BAND_PRICES_USDT`), not a formula at runtime, so a
   price cannot drift with a data refresh. Changing it (or the cuts) is a release.
 
@@ -63,7 +62,7 @@ file is refreshed and never disagrees with the bands.
 
 ```
 banda  = 1 si GNI < 2000; 2 si < 5000; 3 si < 15000; 4 si < 40000; 5 en otro caso
-precio = PRICE[banda]                       // [0.30, 0.50, 1.25, 3.25, 8.80]
+precio = PRICE[banda]                       // [0.30, 0.35, 0.85, 2.15, 5.85]
 ```
 
 `packages/rewards/src/lib/premium-pricing.ts` is the single source:

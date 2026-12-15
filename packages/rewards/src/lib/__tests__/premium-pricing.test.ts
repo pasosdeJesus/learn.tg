@@ -10,9 +10,9 @@ import {
   isGniTooOld,
 } from '../premium-pricing.js'
 
-// Band cuts and prices (operator decision, 2026-12-10,
+// Band cuts and prices (operator decision, 2026-12-15,
 // https://github.com/pasosdeJesus/learn.tg/issues/312). Five prices, one factor
-// anchored at Sierra Leone, floor at band 1: the price reveals the band, never
+// anchored at Colombia, floor at band 1: the price reveals the band, never
 // the country.
 describe('gniBand', () => {
   it('puts the low edge of each band in that band', () => {
@@ -52,7 +52,7 @@ describe('gniBand', () => {
 
 describe('calculatePremiumPriceUsdt', () => {
   it('maps each band to its price', () => {
-    expect([1, 2, 3, 4, 5].map(calculatePremiumPriceUsdt)).toEqual([0.3, 0.5, 1.25, 3.25, 8.8])
+    expect([1, 2, 3, 4, 5].map(calculatePremiumPriceUsdt)).toEqual([0.3, 0.35, 0.85, 2.15, 5.85])
   })
 
   it('never returns a value outside the five prices', () => {
@@ -151,13 +151,13 @@ describe('gniBandStats and gniBandAverage', () => {
 
 describe('calculatePremiumPriceSlearn', () => {
   it('applies the 10% SLEARN discount', () => {
-    expect(calculatePremiumPriceSlearn(0.5, 22)).toBe(9.9)
-    expect(calculatePremiumPriceSlearn(1.25, 22)).toBe(24.75)
-    expect(calculatePremiumPriceSlearn(3.25, 22)).toBe(64.35)
+    expect(calculatePremiumPriceSlearn(0.35, 22)).toBe(6.93)
+    expect(calculatePremiumPriceSlearn(0.85, 22)).toBe(16.83)
+    expect(calculatePremiumPriceSlearn(2.15, 22)).toBe(42.57)
   })
 
   it('rounds to 2 decimals', () => {
     expect(calculatePremiumPriceSlearn(0.3, 22)).toBe(5.94)
-    expect(calculatePremiumPriceSlearn(8.8, 22)).toBe(174.24)
+    expect(calculatePremiumPriceSlearn(5.85, 22)).toBe(115.83)
   })
 })

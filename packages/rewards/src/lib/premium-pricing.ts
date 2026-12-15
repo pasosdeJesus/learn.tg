@@ -15,11 +15,12 @@ export const BAND_CUTS_VERSION = 1
 export const GNI_BAND_CUTS = [2000, 5000, 15000, 40000] as const
 
 /**
- * USDT price per band (operator decision, 2026-12-10). Band 1 is the floor:
- * below 0.30 the transaction gas can cost more than the course. Band 5 is the
- * ceiling, so the price reveals the band and never the country.
+ * USDT price per band (operator decision, 2026-12-15: 0.30 / 0.35 / 0.85 /
+ * 2.15 / 5.85, factor 2.00 / 22 250 anchored at Colombia). Band 1 is the
+ * floor: below 0.30 the transaction gas can cost more than the course. Band 5
+ * is the ceiling, so the price reveals the band and never the country.
  */
-export const BAND_PRICES_USDT = [0.3, 0.5, 1.25, 3.25, 8.8] as const
+export const BAND_PRICES_USDT = [0.3, 0.35, 0.85, 2.15, 5.85] as const
 
 /** A GNI older than this (years) yields no band and no price: no sale. */
 export const GNI_MAX_AGE_YEARS = 3

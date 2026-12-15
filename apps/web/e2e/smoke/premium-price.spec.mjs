@@ -122,12 +122,12 @@ async function main() {
       else fail(`${label}: tipo implícito fuera de rango (${implied.toFixed(2)})`)
     }
 
-    // Tabla de bandas (R-#312 §1): banda 2 = 0,50 y banda 4 = 3,25, y la versión
+    // Tabla de bandas (R-#312 §1): banda 2 = 0,35 y banda 4 = 2,15, y la versión
     // de los cortes viaja en la respuesta.
-    if (sl.gniBand === 2 && Math.abs(sl.priceUSDT - 0.5) < 0.01) ok('Sierra Leona: banda 2 → 0.50 USDT')
+    if (sl.gniBand === 2 && Math.abs(sl.priceUSDT - 0.35) < 0.01) ok('Sierra Leona: banda 2 → 0.35 USDT')
     else fail(`Sierra Leona fuera de la banda 2 (banda ${sl.gniBand}, ${sl.priceUSDT} USDT)`)
 
-    if (co.gniBand === 4 && Math.abs(co.priceUSDT - 3.25) < 0.01) ok('Colombia: banda 4 → 3.25 USDT')
+    if (co.gniBand === 4 && Math.abs(co.priceUSDT - 2.15) < 0.01) ok('Colombia: banda 4 → 2.15 USDT')
     else fail(`Colombia fuera de la banda 4 (banda ${co.gniBand}, ${co.priceUSDT} USDT)`)
 
     if (sl.bandCutsVersion === 1 && co.bandCutsVersion === 1) ok('bandCutsVersion = 1 en las dos respuestas')
