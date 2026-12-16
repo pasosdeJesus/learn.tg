@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Modal } from './Modal'
@@ -58,6 +59,7 @@ export function PremiumPurchasesWidget({ lang }: { lang: string }) {
       viewEnrolled: 'View enrolled',
       enrolledTitle: 'Enrolled in {course}',
       enrolledNone: 'No one has purchased this course yet.',
+      viewAllStudents: 'View students in All Users',
       student: 'Student',
       wallet: 'Wallet',
       country: 'Country',
@@ -77,6 +79,7 @@ export function PremiumPurchasesWidget({ lang }: { lang: string }) {
       viewEnrolled: 'Ver inscritos',
       enrolledTitle: 'Inscritos en {course}',
       enrolledNone: 'Nadie ha comprado este curso todavía.',
+      viewAllStudents: 'Ver estudiantes en Todos los Usuarios',
       student: 'Estudiante',
       wallet: 'Billetera',
       country: 'País',
@@ -179,6 +182,15 @@ function EnrolledModal({ course, lang, t, onClose }: { course: CourseRow; lang: 
 
   return (
     <Modal title={title} onClose={onClose}>
+      <div className="mb-3 text-right">
+        <Link
+          href={`/${lang}/admin/users?courseId=${course.courseId}`}
+          className="text-xs text-blue-600 hover:underline"
+          data-testid="view-course-students"
+        >
+          {t('viewAllStudents')}
+        </Link>
+      </div>
       {students === null ? (
         <p className="text-gray-500 text-sm">{t('loading')}</p>
       ) : error ? (

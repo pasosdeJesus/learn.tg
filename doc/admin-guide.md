@@ -36,9 +36,14 @@ Churches** (`/{lang}/admin/churches`).
 
 ## All Users (`/{lang}/admin/users`)
 
-Table with ID, name (and email), wallet, country, church, score and actions
-(`View Profile`, `Edit`). Search looks in username, name, email and wallet with a
-300 ms debounce.
+Table with ID, name (and email), WhatsApp, wallet, country, religion, church, score and actions
+(`View Profile`, `Edit`). Search looks in username, name, email, WhatsApp and wallet with a
+300 ms debounce. The **Course**, **Country** and **Religion** selects filter the list
+(R-#315): a course filter matches students with a premium purchase of that course or progress
+in one of its guides, and the filters are kept in the URL so a course roster can be linked
+directly (the **View enrolled** modal of Premium purchases links to `?courseId=<id>`). The
+course options come from the admin-only `GET /api/admin/courses`, which also returns each
+course's student count.
 
 **Pagination is server-side** (`@pasosdejesus/m/pagination`, `m` R-#81): the page asks for
 `pagina`/`limite` (50 rows) and the API counts and returns the page plus its metadata

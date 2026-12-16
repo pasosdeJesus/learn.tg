@@ -1,6 +1,6 @@
 'use client'
 
-import { use, useEffect, useState, useCallback, useMemo } from 'react'
+import { use, useEffect, useState, useCallback } from 'react'
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { adminFetch } from '@/lib/admin-fetch'
@@ -17,15 +17,49 @@ const VERIFIER_WALLETS = (process.env.NEXT_PUBLIC_VERIFIER_WALLET || '')
 const PAGE_SIZE = 50
 const DEBOUNCE_MS = 300
 
+interface CourseOption {
+  id: number
+  titulo?: string | null
+  prefijoRuta?: string | null
+  idioma?: string | null
+  porPagar?: number | null
+  students?: number
+}
+
+interface CountryOption {
+  id: number
+  nombre?: string
+  nombreiso_ingles?: string
+}
+
+interface ReligionOption {
+  id: number
+  nombre?: string
+  name_english?: string
+}
+
+type AdminUserRow = UserItem & {
+  religion_nombre?: string | null
+  religion_name_english?: string | null
+}
+
 export default function AdminUsersPage({ params }: PageProps) {
   const { lang } = use(params)
   const { address } = useAuthAddress()
-  const [users, setUsers] = useState<UserItem[]>([])
+  const [users, setUsers] = useState<AdminUserRow[]>([])
   const [total, setTotal] = useState(0)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState<UserItem | null>(null)
+  // R-#315: filtros por curso, país y religión (se conservan en la URL).
+  const [courses, setCourses] = useState<CourseOption[]>([])
+  const [countries, setCountries] = useState<CountryOption[]>([])
+  const [religions, setReligions] = useState<ReligionOption[]>([])
+  const [courseId, setCourseId] = useState('')
+  const [paisId, setPaisId] = useState('')
+  const [religionId, setReligionId] = useState('')
+  const [filtersReady, setFiltersReady] = useState(false)
   // Paginado del servidor (`@pasosdejesus/m/pagination`, R-#81 de `m`): antes se pedían
   // **todos** los usuarios y se cortaban en el navegador.
   const [pagination, setPagination] = useState<PaginationMeta | null>(null)
@@ -37,33 +71,68 @@ export default function AdminUsersPage({ params }: PageProps) {
     return () => clearTimeout(timer)
   }, [search])
 
+  // Leer filtros iniciales de la URL (?courseId=&pais_id=&religion_id=&search=)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    setCourseId(q.get('courseId') || '')
+    setPaisId(q.get('pais_id') || '')
+    setReligionId(q.get('religion_id') || '')
+    setSearch(q.get('search') || '')
+    setFiltersReady(true)
+  }, [])
+
+  // Catálogos de los filtros
+  useEffect(() => {
+    let cancelled = false
+    adminFetch<{ courses?: CourseOption[] }>('/api/admin/courses')
+      .then(d => { if (!cancelled) setCourses(d.courses || []) })
+      .catch(() => {})
+    fetch('/api/countries')
+      .then(r => r.json())
+      .then(d => { if (!cancelled) setCountries(Array.isArray(d) ? d : []) })
+      .catch(() => {})
+    fetch('/api/religions')
+      .then(r => r.json())
+      .then(d => { if (!cancelled) setReligions(Array.isArray(d) ? d : []) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
   const t = createComponentT(lang, {
     en: {
       title: 'All Users', accessDenied: 'Access denied. Verifier wallet required.',
-      search: 'Search by name, wallet or email...', loading: 'Loading...',
-      id: 'ID', name: 'Name', wallet: 'Wallet', country: 'Country',
-      church: 'Church', score: 'Score', actions: 'Actions',
+      search: 'Search by name, wallet, email, WhatsApp...', loading: 'Loading...',
+      id: 'ID', name: 'Name', whatsapp: 'WhatsApp', wallet: 'Wallet', country: 'Country',
+      religion: 'Religion', church: 'Church', score: 'Score', actions: 'Actions',
+      courseFilter: 'Course', countryFilter: 'Country', religionFilter: 'Religion',
+      allCourses: 'All courses', allCountries: 'All countries', allReligions: 'All religions',
       viewProfile: 'View Profile', edit: 'Edit', noUsers: 'No users found.',
       previous: 'Previous', next: 'Next', pageInfo: 'Page {page}',
     },
     es: {
       title: 'Todos los Usuarios', accessDenied: 'Acceso denegado. Se requiere billetera verificadora.',
-      search: 'Buscar por nombre, billetera o email...', loading: 'Cargando...',
-      id: 'ID', name: 'Nombre', wallet: 'Billetera', country: 'País',
-      church: 'Iglesia', score: 'Puntaje', actions: 'Acciones',
+      search: 'Buscar por nombre, billetera, email, WhatsApp...', loading: 'Cargando...',
+      id: 'ID', name: 'Nombre', whatsapp: 'WhatsApp', wallet: 'Billetera', country: 'País',
+      religion: 'Religión', church: 'Iglesia', score: 'Puntaje', actions: 'Acciones',
+      courseFilter: 'Curso', countryFilter: 'País', religionFilter: 'Religión',
+      allCourses: 'Todos los cursos', allCountries: 'Todos los países', allReligions: 'Todas las religiones',
       viewProfile: 'Ver Perfil', edit: 'Editar', noUsers: 'No se encontraron usuarios.',
       previous: 'Anterior', next: 'Siguiente', pageInfo: 'Página {page}',
     },
   })
 
   const fetchUsers = useCallback(async () => {
+    if (!filtersReady) return
     setLoading(true)
     try {
       const params = new URLSearchParams()
       if (debouncedSearch) params.set('search', debouncedSearch)
+      if (courseId) params.set('courseId', courseId)
+      if (paisId) params.set('pais_id', paisId)
+      if (religionId) params.set('religion_id', religionId)
       params.set('limite', String(PAGE_SIZE))
       params.set('pagina', String(page))
-      const data = await adminFetch<{ users: UserItem[]; total: number; pagination?: PaginationMeta }>(`/api/admin/users?${params}`)
+      const data = await adminFetch<{ users: AdminUserRow[]; total: number; pagination?: PaginationMeta }>(`/api/admin/users?${params}`)
       setUsers(data.users || [])
       setTotal(data.total || 0)
       setPagination(data.pagination ?? null)
@@ -71,11 +140,24 @@ export default function AdminUsersPage({ params }: PageProps) {
       console.error('Failed to fetch users:', err)
     }
     setLoading(false)
-  }, [debouncedSearch, page])
+  }, [debouncedSearch, page, courseId, paisId, religionId, filtersReady])
 
   useEffect(() => { fetchUsers() }, [fetchUsers])
+
   // Un filtro nuevo vuelve a la primera página (la página 7 de otra búsqueda no existe).
-  useEffect(() => { setPage(1) }, [debouncedSearch])
+  useEffect(() => { setPage(1) }, [debouncedSearch, courseId, paisId, religionId])
+
+  // Mantener los filtros en la URL para poder enlazar a los estudiantes de un curso.
+  useEffect(() => {
+    if (!filtersReady) return
+    const params = new URLSearchParams()
+    if (courseId) params.set('courseId', courseId)
+    if (paisId) params.set('pais_id', paisId)
+    if (religionId) params.set('religion_id', religionId)
+    if (debouncedSearch) params.set('search', debouncedSearch)
+    const qs = params.toString()
+    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
+  }, [courseId, paisId, religionId, debouncedSearch, filtersReady])
 
   const isVerifier = address && VERIFIER_WALLETS.includes(address.toLowerCase())
 
@@ -88,18 +170,80 @@ export default function AdminUsersPage({ params }: PageProps) {
   const shownFrom = pagination?.from ?? 0
   const shownTo = pagination?.to ?? 0
 
+  const countryName = (u: AdminUserRow) => {
+    if (!u.pais_nombre) return '—'
+    return u.pais_nombre
+  }
+  const religionName = (u: AdminUserRow) =>
+    lang === 'en' && u.religion_name_english
+      ? u.religion_name_english
+      : (u.religion_nombre || '—')
+  const whatsappHref = (raw?: string | null) => {
+    if (!raw) return null
+    const digits = raw.replace(/\D/g, '')
+    return digits.length >= 7 ? `https://wa.me/${digits}` : null
+  }
+
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6">
       <h1 className="text-2xl font-bold mb-4">{t('title')} ({users.length} / {total})</h1>
 
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap gap-3 items-end">
         <input
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder={t('search')}
-          className="w-full sm:w-96 border rounded px-3 py-2 text-sm"
+          className="w-full sm:w-80 border rounded px-3 py-2 text-sm"
         />
+        <label className="text-xs text-gray-600">
+          <span className="block mb-1">{t('courseFilter')}</span>
+          <select
+            data-testid="course-filter"
+            value={courseId}
+            onChange={e => setCourseId(e.target.value)}
+            className="border rounded px-2 py-2 text-sm text-gray-900 bg-white min-w-[14rem]"
+          >
+            <option value="">{t('allCourses')}</option>
+            {courses.map(c => (
+              <option key={c.id} value={String(c.id)}>
+                {c.titulo || c.prefijoRuta || `#${c.id}`} ({c.students ?? 0})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs text-gray-600">
+          <span className="block mb-1">{t('countryFilter')}</span>
+          <select
+            data-testid="country-filter"
+            value={paisId}
+            onChange={e => setPaisId(e.target.value)}
+            className="border rounded px-2 py-2 text-sm text-gray-900 bg-white min-w-[10rem]"
+          >
+            <option value="">{t('allCountries')}</option>
+            {countries.map(c => (
+              <option key={c.id} value={String(c.id)}>
+                {lang === 'en' && c.nombreiso_ingles ? c.nombreiso_ingles : (c.nombre || `#${c.id}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs text-gray-600">
+          <span className="block mb-1">{t('religionFilter')}</span>
+          <select
+            data-testid="religion-filter"
+            value={religionId}
+            onChange={e => setReligionId(e.target.value)}
+            className="border rounded px-2 py-2 text-sm text-gray-900 bg-white min-w-[10rem]"
+          >
+            <option value="">{t('allReligions')}</option>
+            {religions.map(r => (
+              <option key={r.id} value={String(r.id)}>
+                {lang === 'en' && r.name_english ? r.name_english : (r.nombre || `#${r.id}`)}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {loading ? <p className="text-gray-500">{t('loading')}</p>
@@ -111,51 +255,67 @@ export default function AdminUsersPage({ params }: PageProps) {
                 <tr>
                   <th className="px-3 py-2 text-left">{t('id')}</th>
                   <th className="px-3 py-2 text-left">{t('name')}</th>
+                  <th className="px-3 py-2 text-left">{t('whatsapp')}</th>
                   <th className="px-3 py-2 text-left hidden sm:table-cell">{t('wallet')}</th>
                   <th className="px-3 py-2 text-left hidden md:table-cell">{t('country')}</th>
-                  <th className="px-3 py-2 text-left hidden md:table-cell">{t('church')}</th>
+                  <th className="px-3 py-2 text-left hidden md:table-cell">{t('religion')}</th>
+                  <th className="px-3 py-2 text-left hidden lg:table-cell">{t('church')}</th>
                   <th className="px-3 py-2 text-right">{t('score')}</th>
                   <th className="px-3 py-2 text-center">{t('actions')}</th>
                 </tr>
               </thead>
               <tbody>
-                {pageUsers.map(u => (
-                  <tr key={u.id} className="border-b hover:bg-blue-50">
-                    <td className="px-3 py-2 font-mono text-xs">{u.id}</td>
-                    <td className="px-3 py-2">
-                      <div className="font-medium">{u.nombre || u.nusuario || '—'}</div>
-                      {u.email && <div className="text-xs text-gray-400">{u.email}</div>}
-                    </td>
-                    <td className="px-3 py-2 hidden sm:table-cell">
-                      <span className="font-mono text-xs text-gray-500">
-                        {u.billetera ? `${u.billetera.slice(0, 6)}...${u.billetera.slice(-4)}` : '—'}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 hidden md:table-cell text-xs">{u.pais_nombre || '—'}</td>
-                    <td className="px-3 py-2 hidden md:table-cell text-xs max-w-[120px] truncate">
-                      {(u as any).church_name || '—'}
-                    </td>
-                    <td className="px-3 py-2 text-right text-xs">
-                      <span className={((u.profilescore ?? 0) >= 50) ? 'text-green-600 font-medium' : 'text-gray-400'}>
-                        {u.profilescore ?? '—'}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      <div className="flex gap-1 justify-center">
-                        <Link href={`/${lang}/user/${u.id}`}
-                          target="_blank"
-                          className="text-xs text-blue-600 hover:underline px-2 py-1 rounded hover:bg-blue-100">
-                          {t('viewProfile')}
-                        </Link>
-                        <button
-                          onClick={() => { adminFetch(`/api/admin/user/${u.id}`).then(setSelected).catch(() => {}) }}
-                          className="text-xs text-gray-600 hover:text-blue-600 px-2 py-1 rounded hover:bg-gray-100">
-                          {t('edit')}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {pageUsers.map(u => {
+                  const wa = whatsappHref(u.whatsapp)
+                  const religionLabel = religionName(u)
+                  return (
+                    <tr key={u.id} className="border-b hover:bg-blue-50">
+                      <td className="px-3 py-2 font-mono text-xs">{u.id}</td>
+                      <td className="px-3 py-2">
+                        <div className="font-medium">{u.nombre || u.nusuario || '—'}</div>
+                        {u.email && <div className="text-xs text-gray-400" data-testid="user-email">{u.email}</div>}
+                      </td>
+                      <td className="px-3 py-2 text-xs" data-testid="user-whatsapp">
+                        {u.whatsapp ? (
+                          wa ? (
+                            <a href={wa} target="_blank" rel="noopener noreferrer" className="text-green-700 hover:underline">
+                              {u.whatsapp}
+                            </a>
+                          ) : u.whatsapp
+                        ) : '—'}
+                      </td>
+                      <td className="px-3 py-2 hidden sm:table-cell">
+                        <span className="font-mono text-xs text-gray-500">
+                          {u.billetera ? `${u.billetera.slice(0, 6)}...${u.billetera.slice(-4)}` : '—'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 hidden md:table-cell text-xs">{countryName(u)}</td>
+                      <td className="px-3 py-2 hidden md:table-cell text-xs" data-testid="user-religion">{religionLabel}</td>
+                      <td className="px-3 py-2 hidden lg:table-cell text-xs max-w-[120px] truncate">
+                        {(u as any).church_name || '—'}
+                      </td>
+                      <td className="px-3 py-2 text-right text-xs">
+                        <span className={((u.profilescore ?? 0) >= 50) ? 'text-green-600 font-medium' : 'text-gray-400'}>
+                          {u.profilescore ?? '—'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        <div className="flex gap-1 justify-center">
+                          <Link href={`/${lang}/user/${u.id}`}
+                            target="_blank"
+                            className="text-xs text-blue-600 hover:underline px-2 py-1 rounded hover:bg-blue-100">
+                            {t('viewProfile')}
+                          </Link>
+                          <button
+                            onClick={() => { adminFetch(`/api/admin/user/${u.id}`).then(setSelected).catch(() => {}) }}
+                            className="text-xs text-gray-600 hover:text-blue-600 px-2 py-1 rounded hover:bg-gray-100">
+                            {t('edit')}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
