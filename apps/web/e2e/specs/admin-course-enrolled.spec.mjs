@@ -172,6 +172,11 @@ async function main() {
         const names = await page.evaluate(() =>
           [...document.querySelectorAll('[data-testid="enrolled-list"] tbody tr')].length)
         ok(`opening the course shows the enrolled list (${names} row(s))`)
+        // R-#315: the enrolled modal links to the filtered All Users roster.
+        const href = await page.evaluate(() =>
+          document.querySelector('[data-testid="view-course-students"]')?.getAttribute('href') || '')
+        if (href.includes('/admin/users?courseId=')) ok(`enrolled modal links to the course students roster (${href})`)
+        else fail(`enrolled modal link missing or wrong: "${href}"`)
       } else {
         fail('opening the course did not show the enrolled list')
       }
