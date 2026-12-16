@@ -557,6 +557,10 @@ export default function Page({
       returnGuide: 'Regresar a la guía',
       scholarshipPaid: 'La beca para este crucigrama ya ha sido pagada. Puedes resolverlo de nuevo, pero no recibirás otro pago.',
       scholarshipPaidPartial: 'Recibiste una beca. Aún puedes recibir la segunda.',
+      scholarshipClaimable: 'Podrás reclamar la beca de esta guía al enviar la respuesta.',
+      scholarshipPending: 'Puedes resolver el crucigrama, pero todavía no podrás reclamar la beca de esta guía.',
+      scholarshipCooldown: 'Estás en un período de enfriamiento de 24 h. Puedes resolver el crucigrama, pero no recibirás beca.',
+      scholarshipInsufficientFunds: 'No hay fondos suficientes en la bóveda de este curso para pagar la beca (las donaciones son bienvenidas). De todos modos puedes resolver este crucigrama para probar tu comprensión y avanzar hacia la certificación.',
       submitTimeout: 'El servidor tardó demasiado en responder. Tu respuesta no se guardó como pendiente: vuelve a enviarla.',
       sending: 'Enviando...',
       submit: 'Enviar respuesta',
@@ -585,6 +589,10 @@ export default function Page({
       returnGuide: 'Return to guide',
       scholarshipPaid: 'The scholarship for this crossword has already been paid. You can solve it again, but you will not receive another payment.',
       scholarshipPaidPartial: 'Received one scholarship but you can receive a second one.',
+      scholarshipClaimable: 'You will be able to claim this guide’s scholarship when you submit your answer.',
+      scholarshipPending: 'You can solve the crossword, but you will not be able to claim this guide’s scholarship yet.',
+      scholarshipCooldown: 'You are in a 24h cooldown period. You can solve the puzzle but you will not receive scholarship.',
+      scholarshipInsufficientFunds: 'There are not enough funds in the vault of this course to pay scholarship (donations are welcome). Anyway you can solve this puzzle to test your understanding and advance to receive a certification.',
       submitTimeout: 'The server took too long to answer. Your answer was not saved as pending: please submit it again.',
       sending: 'Sending...',
       submit: 'Submit answer',
@@ -721,17 +729,24 @@ export default function Page({
   const progressPct = playableCells.length > 0 ? Math.round((filledCells.length / playableCells.length) * 100) : 0
 
   // R-#314: ¿podrá reclamar la beca de esta guía? Lo que exige el servidor:
-  // billetera, sesión, fondos en la bóveda del curso y perfil ≥ 50 puntos.
+  // billetera, sesión, fondos suficientes en la bóveda del curso, perfil ≥ 50
+  // puntos y que la bóveda no esté en enfriamiento (canSubmit).
   const hasWallet = !!address
   const hasSession = !!session
   const vaultKnown = sData.vaultBalance !== null || sData.vaultBalanceSlearn !== null
-  const vaultHasFunds =
-    Number(sData.vaultBalance ?? 0) > 0 || Number(sData.vaultBalanceSlearn ?? 0) > 0
+  // `amountPerGuide`/`amountPerGuideSlearn` sólo son > 0 cuando la bóveda alcanza
+  // a pagar al menos una beca; un saldo menor no sirve aunque sea > 0.
+  const vaultCanPay =
+    (sData.scholarshipPerGuide ?? 0) > 0 || (sData.scholarshipPerGuideSlearn ?? 0) > 0
+  const vaultInsufficient = hasWallet && hasSession && vaultKnown && !vaultCanPay
   const profileScore = sData.profileScore
   const profileOk =
     profileScore !== null && profileScore >= MIN_PROFILE_SCORE_FOR_SCHOLARSHIP
+  const inCooldown =
+    hasWallet && hasSession && vaultKnown && vaultCanPay && profileOk && sData.canSubmit === false
   const canClaimScholarship =
-    hasWallet && hasSession && vaultKnown && vaultHasFunds && profileOk
+    hasWallet && hasSession && vaultKnown && vaultCanPay && profileOk && sData.canSubmit === true
+  const blueScholarshipNotice = inCooldown || vaultInsufficient
 
   return (
     <>
@@ -810,25 +825,36 @@ export default function Page({
                   {!(myGuide.receivedScholarship && myGuide.receivedSlearnScholarship) && (
                     <div
                       data-testid="scholarship-status"
+                      data-state={
+                        canClaimScholarship
+                          ? 'claimable'
+                          : inCooldown
+                            ? 'cooldown'
+                            : vaultInsufficient
+                              ? 'insufficient-funds'
+                              : 'pending'
+                      }
                       role="status"
                       aria-live="polite"
                       className={cn(
                         'p-4 mb-4 text-sm rounded-lg break-all whitespace-pre-wrap',
                         canClaimScholarship
                           ? 'text-green-700 bg-green-100 dark:bg-green-200 dark:text-green-800'
-                          : 'text-yellow-700 bg-yellow-100 dark:bg-yellow-200 dark:text-yellow-800',
+                          : blueScholarshipNotice
+                            ? 'text-blue-700 bg-blue-100 dark:bg-blue-200 dark:text-blue-800'
+                            : 'text-yellow-700 bg-yellow-100 dark:bg-yellow-200 dark:text-yellow-800',
                       )}
                     >
                       <p className="font-semibold">
                         {canClaimScholarship
-                          ? locale === 'es'
-                            ? 'Podrás reclamar la beca de esta guía al enviar la respuesta.'
-                            : 'You will be able to claim this guide’s scholarship when you submit your answer.'
-                          : locale === 'es'
-                            ? 'Puedes resolver el crucigrama, pero todavía no podrás reclamar la beca de esta guía.'
-                            : 'You can solve the crossword, but you will not be able to claim this guide’s scholarship yet.'}
+                          ? uiMsg[locale].scholarshipClaimable
+                          : inCooldown
+                            ? uiMsg[locale].scholarshipCooldown
+                            : vaultInsufficient
+                              ? uiMsg[locale].scholarshipInsufficientFunds
+                              : uiMsg[locale].scholarshipPending}
                       </p>
-                      {!canClaimScholarship && (
+                      {!canClaimScholarship && !blueScholarshipNotice && (
                         <ul className="mt-1 list-disc pl-5 space-y-0.5">
                           {!hasWallet && (
                             <li data-testid="scholarship-missing-wallet">
@@ -842,13 +868,6 @@ export default function Page({
                               {locale === 'es'
                                 ? 'Falta iniciar sesión con tu billetera.'
                                 : 'Sign in with your wallet first.'}
-                            </li>
-                          )}
-                          {hasWallet && hasSession && vaultKnown && !vaultHasFunds && (
-                            <li data-testid="scholarship-missing-funds">
-                              {locale === 'es'
-                                ? 'El fondo del curso no tiene saldo para becas.'
-                                : 'The course fund has no balance for scholarships.'}
                             </li>
                           )}
                           {!vaultKnown && (

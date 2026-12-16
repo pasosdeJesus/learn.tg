@@ -17,7 +17,7 @@ repo (`doc/engines.md`).
 | Scholarship | `check-crossword` (GET/POST), `scholarship` (GET) | Crossword validation against `answer_fib`, profile-score-based payout via `LearnTGVaultsV5`, active vault status |
 | UBI claim | `claim-celo-ubi` (POST) | Periodic CELO Universal Basic Income claims via `CeloUbi.sol` |
 | Donation | `add-donation` (POST) | USDT/SLEARN donations to courses/clusters/countries with on-chain split (`DONATION_PCT`) |
-| Premium course | `courses/premium/purchase` (POST) | HDI-based premium pricing, 10% SLEARN discount, `processPayment` split (`PREMIUM_PCT`), GD course routing |
+| Premium course | `courses/premium/purchase` (POST) | Income-band premium pricing (GNI per capita PPP, R-#312), 10% SLEARN discount, `processPayment` split (`PREMIUM_PCT`), GD course routing |
 | Credentials | `credential/[tokenId]` (GET), `credential/wallet/[wallet]` (GET) | Public ERC-1155 SBT metadata lookup |
 | Reports | `ubi-report` (GET), `ubi-report-wallet` (GET) | UBI totals per wallet (excludes 5 internal wallets) |
 | Funds | `slearn/metadata` (GET), `churches/fund` (GET), `referrals/fund` (GET) | On-chain balances: SLEARN metadata, churches fund, referral wallet fund |

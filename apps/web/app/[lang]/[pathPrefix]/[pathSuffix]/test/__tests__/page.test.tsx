@@ -477,14 +477,57 @@ describe('Crossword Page', () => {
     it('announces the scholarship can be claimed when wallet, session, funds and profile are ready', async () => {
         vi.mocked(axios.get).mockImplementation(async (url: string) =>
           String(url).includes('/api/scholarship')
-            ? ({ data: { vaultBalance: 10, vaultBalanceSlearn: 0, profileScore: 80 } } as any)
+            ? ({ data: { vaultBalance: 10, vaultBalanceSlearn: 0, amountPerGuide: 0.5, amountPerGuideSlearn: 0, profileScore: 80, canSubmit: true } } as any)
             : ({ data: mockCrosswordData } as any),
         )
         render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
 
         await screen.findByTestId('crossword-grid')
         await waitFor(() => {
-          expect(screen.getByTestId('scholarship-status')).toHaveTextContent(/will be able to claim/i)
+          const status = screen.getByTestId('scholarship-status')
+          expect(status).toHaveAttribute('data-state', 'claimable')
+          expect(status).toHaveTextContent(/will be able to claim/i)
+          expect(status.className).toContain('bg-green-100')
+        })
+    });
+
+    // R-#314: en enfriamiento de 24 h el aviso es azul y dice que no habrá beca.
+    it('shows the blue cooldown notice when the student is in the 24h cooldown', async () => {
+        vi.mocked(axios.get).mockImplementation(async (url: string) =>
+          String(url).includes('/api/scholarship')
+            ? ({ data: { vaultBalance: 10, vaultBalanceSlearn: 0, amountPerGuide: 0.5, amountPerGuideSlearn: 0, profileScore: 80, canSubmit: false } } as any)
+            : ({ data: mockCrosswordData } as any),
+        )
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        await screen.findByTestId('crossword-grid')
+        await waitFor(() => {
+          const status = screen.getByTestId('scholarship-status')
+          expect(status).toHaveAttribute('data-state', 'cooldown')
+          expect(status).toHaveTextContent(/24h cooldown period/i)
+          expect(status).not.toHaveTextContent(/will be able to claim/i)
+          expect(status.className).toContain('bg-blue-100')
+        })
+    });
+
+    // R-#314: con la bóveda sin fondos suficientes para una beca el aviso es azul y
+    // ofrece resolver el crucigrama para practicar y avanzar a la certificación.
+    it('shows the blue insufficient-funds notice when the vault cannot pay a scholarship', async () => {
+        vi.mocked(axios.get).mockImplementation(async (url: string) =>
+          String(url).includes('/api/scholarship')
+            ? ({ data: { vaultBalance: 0.2, vaultBalanceSlearn: 0, amountPerGuide: 0, amountPerGuideSlearn: 0, profileScore: 80, canSubmit: false } } as any)
+            : ({ data: mockCrosswordData } as any),
+        )
+        render(<Suspense fallback={<div>Loading...</div>}><Page params={mockParams} /></Suspense>);
+
+        await screen.findByTestId('crossword-grid')
+        await waitFor(() => {
+          const status = screen.getByTestId('scholarship-status')
+          expect(status).toHaveAttribute('data-state', 'insufficient-funds')
+          expect(status).toHaveTextContent(/not enough funds in the vault/i)
+          expect(status).toHaveTextContent(/certification/i)
+          expect(status).not.toHaveTextContent(/will be able to claim/i)
+          expect(status.className).toContain('bg-blue-100')
         })
     });
 

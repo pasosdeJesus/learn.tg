@@ -1,7 +1,7 @@
 # Premium course pricing — income bands
 
 > R-#312 (https://github.com/pasosdeJesus/learn.tg/issues/312). This note replaces
-> the two-point linear curve on the HDI documented for
+> the previous pricing model documented for
 > https://github.com/pasosdeJesus/learn.tg/issues/128.
 
 A premium course costs **one of five prices**, chosen by the income band of the
@@ -18,7 +18,6 @@ price, and that band is what another site may receive as
 | GNI per capita, Atlas method (current US$) | `NY.GNP.PCAP.CD` | cross-check only |
 
 Both are stored per country and year in `m_gni` (`indicator` = `ppp` | `atlas`).
-The HDI table (`m_hdi`) stays: it is no longer used for the price.
 
 ## 2. Bands, prices and the factor
 
