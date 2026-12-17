@@ -1,8 +1,8 @@
 # Diligent Records — segundo demo: los proyectos de JRS-Colombia
 
-Guía para enseñar el mismo motor de [R-#258](../../REQ/258.md) con la forma de trabajo
+Guía para enseñar el mismo motor de [R-#258](https://github.com/pasosdeJesus/learn.tg/issues/258) con la forma de trabajo
 de JRS-Colombia: **proyectos financieros** con financiador, periodo, moneda y marco
-lógico ([R-#308](../../REQ/308.md)). El demo de «La tienda de mamá Grace» sigue
+lógico ([R-#308](https://github.com/pasosdeJesus/learn.tg/issues/308)). El demo de «La tienda de mamá Grace» sigue
 intacto: son libros distintos del mismo motor.
 
 ## 1. Qué se siembra
