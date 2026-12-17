@@ -2,9 +2,10 @@
 // R-#280: the calendar's delete must go through adminFetch (which appends the
 // verifier wallet); a raw fetch went out without it and the API answered 403, so
 // the appointment came back after the refresh. It also must confirm success and
-// drop the row at once: the CalDAV listing takes ~16 s (one request per event),
-// so re-listing right after a delete used to bring the deleted appointment back
-// (the service worker served the cached list after its 5 s timeout).
+// drop the row at once: the CalDAV listing depends on the external server and
+// can be slow, so re-listing right after a delete used to bring the deleted
+// appointment back (the service worker served the cached list after its 5 s
+// timeout).
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react'

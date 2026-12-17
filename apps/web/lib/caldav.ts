@@ -53,10 +53,88 @@ function parseICalendar(ics: string): ICalEvent | null {
   return { uid, dtstart, dtend, summary: getProp('SUMMARY') }
 }
 
+interface CalDavResponseBlock {
+  href: string
+  ics?: string
+}
+
+function xmlUnescape(s: string): string {
+  return s
+    .replace(/&#13;/g, '\r')
+    .replace(/&#10;/g, '\n')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+}
+
+function xmlEscape(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function parseResponseBlocks(xml: string): CalDavResponseBlock[] {
+  const blocks: CalDavResponseBlock[] = []
+  const blockRe = /<(?:[A-Za-z0-9]+:)?response\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9]+:)?response>/gi
+  const hrefRe = /<(?:[A-Za-z0-9]+:)?href\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9]+:)?href>/i
+  const dataRe = /<(?:[A-Za-z0-9]+:)?calendar-data\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9]+:)?calendar-data>/i
+  let m: RegExpExecArray | null
+  while ((m = blockRe.exec(xml)) !== null) {
+    const inner = m[1]
+    const hrefMatch = inner.match(hrefRe)
+    if (!hrefMatch) continue
+    const dataMatch = inner.match(dataRe)
+    blocks.push({
+      href: xmlUnescape(hrefMatch[1]).trim(),
+      ics: dataMatch ? xmlUnescape(dataMatch[1]) : undefined,
+    })
+  }
+  return blocks
+}
+
+function extractHrefs(xml: string): string[] {
+  const hrefs: string[] = []
+  const hrefRe = /<(?:[A-Za-z0-9]+:)?href\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9]+:)?href>/gi
+  let m: RegExpExecArray | null
+  while ((m = hrefRe.exec(xml)) !== null) {
+    const href = xmlUnescape(m[1]).trim()
+    if (href) hrefs.push(href)
+  }
+  return hrefs
+}
+
+function eventFromBlock(block: CalDavResponseBlock): CalDavEvent | null {
+  if (!block.ics) return null
+  const parsed = parseICalendar(block.ics)
+  if (!parsed) return null
+  // R-#280: el id del evento es el nombre del recurso (`{uid}.ics`), que es
+  // lo que `deleteEvent` borra; no el `UID:` interno del .ics, que puede no
+  // coincidir con el nombre (p. ej. bloqueos creados por el panel). Asi el
+  // borrado siempre apunta al recurso que existe.
+  const uid = block.href.split('/').pop()?.replace('.ics', '') || parsed.uid
+  return {
+    uid,
+    start: parseCalDate(parsed.dtstart),
+    end: parseCalDate(parsed.dtend),
+    summary: parsed.summary,
+  }
+}
+
+function multigetBody(hrefs: string[]): string {
+  return `<?xml version="1.0" encoding="utf-8"?>
+<C:calendar-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+  <D:prop><C:calendar-data/></D:prop>
+${hrefs.map(h => `  <D:href>${xmlEscape(h)}</D:href>`).join('\n')}
+</C:calendar-multiget>`
+}
+
 /**
  * List all events in the calendar.
  * Extracts UIDs from <href> elements in REPORT response (Radicale
- * doesn't return inline calendar-data with UIDs).
+ * doesn't return inline calendar-data in calendar-query). It then uses
+ * `calendar-multiget` to fetch the .ics of many events in one REPORT, with
+ * the per-event GET only as a fallback (a server with ~300 ms per request
+ * made the old N+1 loop take seconds).
  */
 export async function listEvents(): Promise<CalDavEvent[]> {
   if (!configured()) return []
@@ -79,31 +157,60 @@ export async function listEvents(): Promise<CalDavEvent[]> {
   if (res.status !== 207) return []
   const text = await res.text()
 
-  // Extract UIDs from hrefs: /path/UID.ics
-  const uids: string[] = []
-  const hrefRegex = /<href>([^<]+)<\/href>/g
-  let m
-  while ((m = hrefRegex.exec(text)) !== null) {
-    const uid = m[1].split('/').pop()?.replace('.ics', '')
-    if (uid) uids.push(uid)
+  const blocks = parseResponseBlocks(text)
+  const hrefs = Array.from(new Set(blocks.length ? blocks.map(b => b.href) : extractHrefs(text)))
+  if (!hrefs.length) return []
+
+  const events: CalDavEvent[] = []
+  const resolved = new Set<string>()
+  for (const block of blocks) {
+    if (!block.ics) continue
+    resolved.add(block.href)
+    const ev = eventFromBlock(block)
+    if (ev) events.push(ev)
   }
 
-  // Fetch each .ics to get start/end times. En paralelo: eran N peticiones
-  // secuenciales al servidor CalDAV y por eso "mostrar las fechas disponibles"
-  // tardaba tanto (reportado 2026-09-16). Se limita la concurrencia para no
-  // saturar el servidor de calendario.
-  const events: CalDavEvent[] = []
+  // Pide en lotes (una sola peticion para muchos .ics). Si el servidor no
+  // soporta calendar-multiget, los pendientes caen al GET individual.
+  const MULTIGET_CHUNK = 100
+  const pending = hrefs.filter(href => !resolved.has(href))
+  for (let i = 0; i < pending.length; i += MULTIGET_CHUNK) {
+    const chunk = pending.slice(i, i + MULTIGET_CHUNK)
+    try {
+      const mgRes = await fetch(CALDAV_URL, {
+        method: 'REPORT',
+        headers: {
+          'Authorization': authHeader(),
+          'Depth': '1',
+          'Content-Type': 'application/xml',
+        },
+        body: multigetBody(chunk),
+      })
+      if (mgRes.status === 207) {
+        const mgBlocks = parseResponseBlocks(await mgRes.text())
+        for (const block of mgBlocks) {
+          if (!chunk.includes(block.href)) continue
+          resolved.add(block.href)
+          const ev = eventFromBlock(block)
+          if (ev) events.push(ev)
+        }
+      }
+    } catch { /* fallback GET below */ }
+  }
+
+  // Respaldo: GET por evento para lo que no resolvio calendar-multiget.
+  const unresolved = pending.filter(href => !resolved.has(href))
   const CONCURRENCY = 8
-  for (let i = 0; i < uids.length; i += CONCURRENCY) {
-    const batch = uids.slice(i, i + CONCURRENCY)
+  for (let i = 0; i < unresolved.length; i += CONCURRENCY) {
+    const batch = unresolved.slice(i, i + CONCURRENCY)
     const fetched = await Promise.all(
-      batch.map(async (uid) => {
+      batch.map(async (href) => {
         try {
-          const icsRes = await fetch(`${CALDAV_URL}${uid}.ics`, {
+          const icsRes = await fetch(new URL(href, CALDAV_URL).href, {
             headers: { 'Authorization': authHeader() },
           })
           if (!icsRes.ok) return null
-          return { uid, ics: await icsRes.text() }
+          return { href, ics: await icsRes.text() }
         } catch {
           return null
         }
@@ -111,21 +218,8 @@ export async function listEvents(): Promise<CalDavEvent[]> {
     )
     for (const item of fetched) {
       if (!item) continue
-      try {
-        const parsed = parseICalendar(item.ics)
-        if (parsed) {
-          // R-#280: el id del evento es el nombre del recurso (`{uid}.ics`), que es
-          // lo que `deleteEvent` borra; no el `UID:` interno del .ics, que puede no
-          // coincidir con el nombre (p. ej. bloqueos creados por el panel). Asi el
-          // borrado siempre apunta al recurso que existe.
-          events.push({
-            uid: item.uid,
-            start: parseCalDate(parsed.dtstart),
-            end: parseCalDate(parsed.dtend),
-            summary: parsed.summary,
-          })
-        }
-      } catch { /* skip unparseable events */ }
+      const ev = eventFromBlock({ href: item.href, ics: item.ics })
+      if (ev) events.push(ev)
     }
   }
 

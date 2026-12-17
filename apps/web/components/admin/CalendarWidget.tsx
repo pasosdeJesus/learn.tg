@@ -39,9 +39,9 @@ export function CalendarWidget({ lang, t }: { lang: string; t: TFunc }) {
       // R-#280: por `adminFetch` (agrega el wallet del verificador y falla si la
       // respuesta no es OK); el `fetch` crudo iba sin wallet y el API respondia 403.
       await adminFetch(`/api/admin/calendar/block?uid=${encodeURIComponent(uid)}`, { method: 'DELETE' })
-      // La fila se quita ya y no se re-consulta: el listado de CalDAV tarda ~16 s
-      // (una peticion por evento), asi que un re-listado inmediato traia la cita
-      // borrada de vuelta. La proxima carga reconcilia.
+      // La fila se quita ya y no se re-consulta: el listado de CalDAV depende del
+      // servidor externo y puede tardar; un re-listado inmediato traía la cita
+      // borrada de vuelta (la respuesta anterior). La proxima carga reconcilia.
       setEvents(prev => prev.filter(e => e.uid !== uid))
       toast({ title: t('eventDeleted') })
     } catch (e: any) {
