@@ -20,10 +20,10 @@ function ics(uid: string, summary: string) {
   ].join('\r\n')
 }
 
-function multistatus(responses: string) {
+function multistatus(responses: string[]) {
   return `<?xml version="1.0" encoding="utf-8"?>
 <ns0:multistatus xmlns:ns0="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
-${responses}
+${responses.join('\n')}
 </ns0:multistatus>`
 }
 

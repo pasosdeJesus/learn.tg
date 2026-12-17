@@ -27,7 +27,7 @@ export default function AdminDashboard({ params }: PageProps) {
       loading: 'Loading...', recentUsers: 'Recent Users', recentChurches: 'Recent Churches',
       pendingVerifications: 'Pending Verifications', calendar: 'My Calendar',
       allUsers: 'All Users →', allChurches: 'All Churches →', allClusters: 'All Clusters →',
-      allIssues: 'Issues to resolve →',
+      allIssues: 'Issues to resolve →', referralGraph: 'Referral Graph →',
       notConfigured: 'NEXT_PUBLIC_VERIFIER_WALLET not set',
       noEvents: 'No events', noPending: 'No pending verifications',
       noUsers: 'No users', noChurches: 'No churches',
@@ -48,7 +48,7 @@ export default function AdminDashboard({ params }: PageProps) {
       loading: 'Cargando...', recentUsers: 'Usuarios Recientes', recentChurches: 'Iglesias Recientes',
       pendingVerifications: 'Verificaciones Pendientes', calendar: 'Mi Calendario',
       allUsers: 'Todos los Usuarios →', allChurches: 'Todas las Iglesias →', allClusters: 'Todos los Clústeres →',
-      allIssues: 'Asuntos por resolver →',
+      allIssues: 'Asuntos por resolver →', referralGraph: 'Grafo de Referidos →',
       notConfigured: 'NEXT_PUBLIC_VERIFIER_WALLET no configurado',
       noEvents: 'Sin eventos', noPending: 'Sin verificaciones pendientes',
       noUsers: 'Sin usuarios', noChurches: 'Sin iglesias',
@@ -100,6 +100,9 @@ export default function AdminDashboard({ params }: PageProps) {
         </Link>
         <Link href={`/${lang}/admin/solves`} className="text-sm text-blue-600 hover:underline">
           {t('allIssues')}
+        </Link>
+        <Link href={`/${lang}/admin/referrals`} className="text-sm text-blue-600 hover:underline">
+          {t('referralGraph')}
         </Link>
       </div>
     </div>

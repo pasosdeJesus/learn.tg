@@ -4,8 +4,8 @@
 
 \restrict
 
--- Dumped from database version 17.9
--- Dumped by pg_dump version 17.9
+-- Dumped from database version 18.7
+-- Dumped by pg_dump version 18.7
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -1943,7 +1943,7 @@ CREATE TABLE public.cluster_gd_approval (
     data_hash character varying(64) NOT NULL,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     phase character varying(10) NOT NULL,
-    CONSTRAINT cluster_gd_approval_phase_check CHECK (((phase)::text = ANY ((ARRAY['wallet'::character varying, 'data'::character varying])::text[])))
+    CONSTRAINT cluster_gd_approval_phase_check CHECK (((phase)::text = ANY (ARRAY[('wallet'::character varying)::text, ('data'::character varying)::text])))
 );
 
 
@@ -2026,7 +2026,7 @@ CREATE TABLE public.clustergd (
     fund_released_slearn numeric(14,2),
     slug character varying(120) NOT NULL,
     wallet_fixed_at timestamp with time zone,
-    CONSTRAINT clustergd_gd_status_check CHECK (((gd_status)::text = ANY ((ARRAY['forming'::character varying, 'wallet_approved'::character varying, 'waiting_for_budget'::character varying, 'waiting_for_pd_job_offer'::character varying, 'requested'::character varying, 'under_review'::character varying, 'returned'::character varying, 'sent'::character varying, 'answered'::character varying, 'cancelled'::character varying])::text[])))
+    CONSTRAINT clustergd_gd_status_check CHECK (((gd_status)::text = ANY (ARRAY[('forming'::character varying)::text, ('wallet_approved'::character varying)::text, ('waiting_for_budget'::character varying)::text, ('waiting_for_pd_job_offer'::character varying)::text, ('requested'::character varying)::text, ('under_review'::character varying)::text, ('returned'::character varying)::text, ('sent'::character varying)::text, ('answered'::character varying)::text, ('cancelled'::character varying)::text])))
 );
 
 
@@ -2225,7 +2225,7 @@ CREATE SEQUENCE public.cor1440_gen_actividad_proyectofinanciero_id_seq
 
 CREATE TABLE public.cor1440_gen_actividad_proyectofinanciero (
     actividad_id integer NOT NULL,
-    proyectofinanciero_id integer NOT NULL,
+    proyectofinanciero_id integer CONSTRAINT cor1440_gen_actividad_proyectofi_proyectofinanciero_id_not_null NOT NULL,
     id integer DEFAULT nextval('public.cor1440_gen_actividad_proyectofinanciero_id_seq'::regclass) NOT NULL
 );
 
@@ -2631,8 +2631,8 @@ ALTER SEQUENCE public.cor1440_gen_datointermedioti_id_seq OWNED BY public.cor144
 
 CREATE TABLE public.cor1440_gen_datointermedioti_pmindicadorpf (
     id bigint NOT NULL,
-    datointermedioti_id integer NOT NULL,
-    pmindicadorpf_id integer NOT NULL,
+    datointermedioti_id integer CONSTRAINT cor1440_gen_datointermedioti_pmind_datointermedioti_id_not_null NOT NULL,
+    pmindicadorpf_id integer CONSTRAINT cor1440_gen_datointermedioti_pmindica_pmindicadorpf_id_not_null NOT NULL,
     valor double precision,
     rutaevidencia character varying(5000)
 );
@@ -2783,8 +2783,8 @@ ALTER SEQUENCE public.cor1440_gen_financiador_id_seq OWNED BY public.cor1440_gen
 --
 
 CREATE TABLE public.cor1440_gen_financiador_proyectofinanciero (
-    financiador_id integer NOT NULL,
-    proyectofinanciero_id integer NOT NULL
+    financiador_id integer CONSTRAINT cor1440_gen_financiador_proyectofinanci_financiador_id_not_null NOT NULL,
+    proyectofinanciero_id integer CONSTRAINT cor1440_gen_financiador_proyecto_proyectofinanciero_id_not_null NOT NULL
 );
 
 
@@ -3175,7 +3175,7 @@ ALTER SEQUENCE public.cor1440_gen_proyecto_id_seq OWNED BY public.cor1440_gen_pr
 
 CREATE TABLE public.cor1440_gen_proyecto_proyectofinanciero (
     proyecto_id integer NOT NULL,
-    proyectofinanciero_id integer NOT NULL
+    proyectofinanciero_id integer CONSTRAINT cor1440_gen_proyecto_proyectofin_proyectofinanciero_id_not_null NOT NULL
 );
 
 
@@ -3255,7 +3255,7 @@ ALTER SEQUENCE public.cor1440_gen_proyectofinanciero_id_seq OWNED BY public.cor1
 
 CREATE TABLE public.cor1440_gen_proyectofinanciero_usuario (
     id bigint NOT NULL,
-    proyectofinanciero_id integer NOT NULL,
+    proyectofinanciero_id integer CONSTRAINT cor1440_gen_proyectofinanciero_u_proyectofinanciero_id_not_null NOT NULL,
     usuario_id integer,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
@@ -3537,8 +3537,8 @@ CREATE TABLE public.diligent_account (
     is_active boolean DEFAULT true NOT NULL,
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
-    CONSTRAINT diligent_account_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying, 'EUR'::character varying, 'COP'::character varying])::text[]))),
-    CONSTRAINT diligent_account_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['asset'::character varying, 'liability'::character varying, 'equity'::character varying, 'revenue'::character varying, 'expense'::character varying])::text[])))
+    CONSTRAINT diligent_account_moneda_check CHECK (((moneda)::text = ANY (ARRAY[('SLE'::character varying)::text, ('USD'::character varying)::text, ('EUR'::character varying)::text, ('COP'::character varying)::text]))),
+    CONSTRAINT diligent_account_tipo_check CHECK (((tipo)::text = ANY (ARRAY[('asset'::character varying)::text, ('liability'::character varying)::text, ('equity'::character varying)::text, ('revenue'::character varying)::text, ('expense'::character varying)::text])))
 );
 
 
@@ -3575,8 +3575,8 @@ CREATE TABLE public.diligent_audit (
     entidad_id integer,
     datos jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp without time zone DEFAULT '2026-12-02 18:07:55.389353'::timestamp without time zone NOT NULL,
-    CONSTRAINT diligent_audit_accion_check CHECK (((accion)::text = ANY ((ARRAY['created'::character varying, 'updated'::character varying, 'deleted'::character varying, 'frame'::character varying])::text[]))),
-    CONSTRAINT diligent_audit_entidad_check CHECK (((entidad)::text = ANY ((ARRAY['transaction'::character varying, 'plan'::character varying, 'account'::character varying, 'budget'::character varying, 'frame'::character varying])::text[])))
+    CONSTRAINT diligent_audit_accion_check CHECK (((accion)::text = ANY (ARRAY[('created'::character varying)::text, ('updated'::character varying)::text, ('deleted'::character varying)::text, ('frame'::character varying)::text]))),
+    CONSTRAINT diligent_audit_entidad_check CHECK (((entidad)::text = ANY (ARRAY[('transaction'::character varying)::text, ('plan'::character varying)::text, ('account'::character varying)::text, ('budget'::character varying)::text, ('frame'::character varying)::text])))
 );
 
 
@@ -3615,8 +3615,8 @@ CREATE TABLE public.diligent_budget (
     moneda character varying(3) NOT NULL,
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
-    CONSTRAINT diligent_budget_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying, 'EUR'::character varying, 'COP'::character varying])::text[]))),
-    CONSTRAINT diligent_budget_periodo_check CHECK (((periodo)::text = ANY ((ARRAY['mensual'::character varying, 'trimestral'::character varying, 'anual'::character varying, 'unico'::character varying])::text[])))
+    CONSTRAINT diligent_budget_moneda_check CHECK (((moneda)::text = ANY (ARRAY[('SLE'::character varying)::text, ('USD'::character varying)::text, ('EUR'::character varying)::text, ('COP'::character varying)::text]))),
+    CONSTRAINT diligent_budget_periodo_check CHECK (((periodo)::text = ANY (ARRAY[('mensual'::character varying)::text, ('trimestral'::character varying)::text, ('anual'::character varying)::text, ('unico'::character varying)::text])))
 );
 
 
@@ -3650,7 +3650,7 @@ CREATE TABLE public.diligent_budget_line (
     account_id integer NOT NULL,
     monto_presupuestado numeric(14,2) NOT NULL,
     moneda character varying(3) NOT NULL,
-    CONSTRAINT diligent_budget_line_moneda_check CHECK (((moneda)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying, 'EUR'::character varying, 'COP'::character varying])::text[])))
+    CONSTRAINT diligent_budget_line_moneda_check CHECK (((moneda)::text = ANY (ARRAY[('SLE'::character varying)::text, ('USD'::character varying)::text, ('EUR'::character varying)::text, ('COP'::character varying)::text])))
 );
 
 
@@ -3688,8 +3688,8 @@ CREATE TABLE public.diligent_export (
     date_from date,
     date_to date,
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
-    CONSTRAINT diligent_export_entity_check CHECK (((entity)::text = ANY ((ARRAY['entries'::character varying, 'budget'::character varying, 'plan'::character varying])::text[]))),
-    CONSTRAINT diligent_export_format_check CHECK (((format)::text = ANY ((ARRAY['csv'::character varying, 'json'::character varying, 'pdf'::character varying, 'zip'::character varying])::text[])))
+    CONSTRAINT diligent_export_entity_check CHECK (((entity)::text = ANY (ARRAY[('entries'::character varying)::text, ('budget'::character varying)::text, ('plan'::character varying)::text]))),
+    CONSTRAINT diligent_export_format_check CHECK (((format)::text = ANY (ARRAY[('csv'::character varying)::text, ('json'::character varying)::text, ('pdf'::character varying)::text, ('zip'::character varying)::text])))
 );
 
 
@@ -3734,9 +3734,9 @@ CREATE TABLE public.diligent_plan (
     metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
-    CONSTRAINT diligent_plan_estado_check CHECK (((estado)::text = ANY ((ARRAY['planificado'::character varying, 'en_curso'::character varying, 'cerrado'::character varying])::text[]))),
-    CONSTRAINT diligent_plan_moneda_check CHECK (((moneda_principal)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying, 'EUR'::character varying, 'COP'::character varying])::text[]))),
-    CONSTRAINT diligent_plan_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['business'::character varying, 'ministry'::character varying, 'personal'::character varying])::text[])))
+    CONSTRAINT diligent_plan_estado_check CHECK (((estado)::text = ANY (ARRAY[('planificado'::character varying)::text, ('en_curso'::character varying)::text, ('cerrado'::character varying)::text]))),
+    CONSTRAINT diligent_plan_moneda_check CHECK (((moneda_principal)::text = ANY (ARRAY[('SLE'::character varying)::text, ('USD'::character varying)::text, ('EUR'::character varying)::text, ('COP'::character varying)::text]))),
+    CONSTRAINT diligent_plan_tipo_check CHECK (((tipo)::text = ANY (ARRAY[('business'::character varying)::text, ('ministry'::character varying)::text, ('personal'::character varying)::text])))
 );
 
 
@@ -3778,8 +3778,8 @@ CREATE TABLE public.diligent_transaction (
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     updated_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
     receipt_id integer,
-    CONSTRAINT diligent_transaction_source_check CHECK (((source)::text = ANY ((ARRAY['online'::character varying, 'offline'::character varying])::text[]))),
-    CONSTRAINT diligent_transaction_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['income'::character varying, 'expense'::character varying, 'transfer'::character varying, 'loan'::character varying, 'repayment'::character varying])::text[])))
+    CONSTRAINT diligent_transaction_source_check CHECK (((source)::text = ANY (ARRAY[('online'::character varying)::text, ('offline'::character varying)::text]))),
+    CONSTRAINT diligent_transaction_tipo_check CHECK (((tipo)::text = ANY (ARRAY[('income'::character varying)::text, ('expense'::character varying)::text, ('transfer'::character varying)::text, ('loan'::character varying)::text, ('repayment'::character varying)::text])))
 );
 
 
@@ -3794,7 +3794,7 @@ CREATE TABLE public.diligent_transaction_entry (
     amount numeric(14,2) NOT NULL,
     currency character varying(3) NOT NULL,
     created_at timestamp without time zone DEFAULT '2026-11-30 11:51:11.844891'::timestamp without time zone NOT NULL,
-    CONSTRAINT diligent_transaction_entry_currency_check CHECK (((currency)::text = ANY ((ARRAY['SLE'::character varying, 'USD'::character varying, 'EUR'::character varying, 'COP'::character varying])::text[])))
+    CONSTRAINT diligent_transaction_entry_currency_check CHECK (((currency)::text = ANY (ARRAY[('SLE'::character varying)::text, ('USD'::character varying)::text, ('EUR'::character varying)::text, ('COP'::character varying)::text])))
 );
 
 
@@ -4238,7 +4238,7 @@ CREATE TABLE public.m_gni (
     source character varying(50) DEFAULT 'World Bank'::character varying,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT m_gni_indicator_check CHECK (((indicator)::text = ANY ((ARRAY['ppp'::character varying, 'atlas'::character varying])::text[])))
+    CONSTRAINT m_gni_indicator_check CHECK (((indicator)::text = ANY (ARRAY[('ppp'::character varying)::text, ('atlas'::character varying)::text])))
 );
 
 
@@ -6010,6 +6010,82 @@ ALTER SEQUENCE public.premium_course_usuario_id_seq OWNED BY public.premium_cour
 
 
 --
+-- Name: referral_contact; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.referral_contact (
+    id integer NOT NULL,
+    owner_usuario_id integer NOT NULL,
+    nombre character varying(100) NOT NULL,
+    categoria character varying(20) NOT NULL,
+    etapa character varying(20) NOT NULL,
+    notas text,
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT referral_contact_categoria_check CHECK (((categoria)::text = ANY ((ARRAY['family'::character varying, 'friends'::character varying, 'work'::character varying, 'school'::character varying, 'neighbors'::character varying])::text[]))),
+    CONSTRAINT referral_contact_etapa_check CHECK (((etapa)::text = ANY ((ARRAY['pray'::character varying, 'care'::character varying, 'share'::character varying, 'disciple'::character varying])::text[])))
+);
+
+
+--
+-- Name: referral_contact_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.referral_contact_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: referral_contact_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.referral_contact_id_seq OWNED BY public.referral_contact.id;
+
+
+--
+-- Name: referral_node_label; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.referral_node_label (
+    id integer NOT NULL,
+    owner_usuario_id integer NOT NULL,
+    target_usuario_id integer NOT NULL,
+    categoria character varying(20),
+    etapa character varying(20),
+    notas text,
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT referral_node_label_categoria_check CHECK (((categoria)::text = ANY ((ARRAY['family'::character varying, 'friends'::character varying, 'work'::character varying, 'school'::character varying, 'neighbors'::character varying])::text[]))),
+    CONSTRAINT referral_node_label_etapa_check CHECK (((etapa)::text = ANY ((ARRAY['pray'::character varying, 'care'::character varying, 'share'::character varying, 'disciple'::character varying])::text[])))
+);
+
+
+--
+-- Name: referral_node_label_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.referral_node_label_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: referral_node_label_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.referral_node_label_id_seq OWNED BY public.referral_node_label.id;
+
+
+--
 -- Name: referralcode; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6219,7 +6295,7 @@ CREATE TABLE public.transaction (
     synced boolean DEFAULT true NOT NULL,
     wallet character varying(42) NOT NULL,
     CONSTRAINT transaction_crypto_check CHECK (((crypto)::text = ANY (ARRAY['usdt'::text, 'usdc'::text, 'xaut0'::text, 'gdoll'::text, 'celo'::text, 'learningpoints'::text, 'slearn'::text]))),
-    CONSTRAINT transaction_tipo_check CHECK (((type)::text = ANY ((ARRAY['scholarship'::character varying, 'donation'::character varying, 'donation_reward'::character varying, 'pay-course'::character varying, 'ubi-claim'::character varying, 'conversion'::character varying, 'pastor_bonus'::character varying, 'referral_reward'::character varying, 'referral_bonus'::character varying, 'cluster_contribution'::character varying])::text[])))
+    CONSTRAINT transaction_tipo_check CHECK (((type)::text = ANY (ARRAY[('scholarship'::character varying)::text, ('donation'::character varying)::text, ('donation_reward'::character varying)::text, ('pay-course'::character varying)::text, ('ubi-claim'::character varying)::text, ('conversion'::character varying)::text, ('pastor_bonus'::character varying)::text, ('referral_reward'::character varying)::text, ('referral_bonus'::character varying)::text, ('cluster_contribution'::character varying)::text])))
 );
 
 
@@ -7096,6 +7172,20 @@ ALTER TABLE ONLY public.pastorreputation ALTER COLUMN id SET DEFAULT nextval('pu
 --
 
 ALTER TABLE ONLY public.premium_course_usuario ALTER COLUMN id SET DEFAULT nextval('public.premium_course_usuario_id_seq'::regclass);
+
+
+--
+-- Name: referral_contact id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_contact ALTER COLUMN id SET DEFAULT nextval('public.referral_contact_id_seq'::regclass);
+
+
+--
+-- Name: referral_node_label id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_node_label ALTER COLUMN id SET DEFAULT nextval('public.referral_node_label_id_seq'::regclass);
 
 
 --
@@ -8323,6 +8413,30 @@ ALTER TABLE ONLY public.cor1440_gen_rangoedadac
 
 
 --
+-- Name: referral_contact referral_contact_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_contact
+    ADD CONSTRAINT referral_contact_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: referral_node_label referral_node_label_owner_usuario_id_target_usuario_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_node_label
+    ADD CONSTRAINT referral_node_label_owner_usuario_id_target_usuario_id_key UNIQUE (owner_usuario_id, target_usuario_id);
+
+
+--
+-- Name: referral_node_label referral_node_label_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_node_label
+    ADD CONSTRAINT referral_node_label_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: referralcode referralcode_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8705,6 +8819,20 @@ CREATE INDEX idx_premium_course_usuario_usuario ON public.premium_course_usuario
 --
 
 CREATE INDEX idx_proyectofinanciero_contenido_sensible ON public.cor1440_gen_proyectofinanciero USING btree (contenido_sensible);
+
+
+--
+-- Name: idx_referral_contact_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_referral_contact_owner ON public.referral_contact USING btree (owner_usuario_id);
+
+
+--
+-- Name: idx_referral_node_label_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_referral_node_label_owner ON public.referral_node_label USING btree (owner_usuario_id);
 
 
 --
@@ -10872,6 +11000,30 @@ ALTER TABLE ONLY public.premium_course_usuario
 
 ALTER TABLE ONLY public.premium_course_usuario
     ADD CONSTRAINT premium_course_usuario_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id);
+
+
+--
+-- Name: referral_contact referral_contact_owner_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_contact
+    ADD CONSTRAINT referral_contact_owner_usuario_id_fkey FOREIGN KEY (owner_usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: referral_node_label referral_node_label_owner_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_node_label
+    ADD CONSTRAINT referral_node_label_owner_usuario_id_fkey FOREIGN KEY (owner_usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: referral_node_label referral_node_label_target_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_node_label
+    ADD CONSTRAINT referral_node_label_target_usuario_id_fkey FOREIGN KEY (target_usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
 
 
 --

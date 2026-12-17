@@ -1605,6 +1605,28 @@ export interface Referralcode {
   usuario_id: number;
 }
 
+export interface ReferralContact {
+  categoria: string;
+  created_at: Generated<Timestamp | null>;
+  etapa: string;
+  id: Generated<number>;
+  nombre: string;
+  notas: string | null;
+  owner_usuario_id: number;
+  updated_at: Generated<Timestamp | null>;
+}
+
+export interface ReferralNodeLabel {
+  categoria: string | null;
+  created_at: Generated<Timestamp | null>;
+  etapa: string | null;
+  id: Generated<number>;
+  notas: string | null;
+  owner_usuario_id: number;
+  target_usuario_id: number;
+  updated_at: Generated<Timestamp | null>;
+}
+
 export interface Referralrelationship {
   created_at: Generated<Timestamp | null>;
   id: Generated<number>;
@@ -1907,6 +1929,8 @@ export interface DB {
   notifications: Notifications;
   pastorreputation: Pastorreputation;
   premium_course_usuario: PremiumCourseUsuario;
+  referral_contact: ReferralContact;
+  referral_node_label: ReferralNodeLabel;
   referralcode: Referralcode;
   referralrelationship: Referralrelationship;
   religion: Religion;

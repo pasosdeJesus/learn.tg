@@ -1,0 +1,255 @@
+'use client'
+
+import React, { useMemo } from 'react'
+
+export interface GraphNodeLike {
+  id: string
+  kind: 'user' | 'contact'
+  label: string
+  usuario_id?: number
+  contact_id?: number
+  owner_usuario_id?: number
+  role?: string
+  depth?: number
+  categoria?: string | null
+  etapa?: string | null
+  notas?: string | null
+  labels?: Array<{ owner_usuario_id?: number; categoria?: string | null; etapa?: string | null; notas?: string | null }>
+}
+
+export interface GraphEdgeLike {
+  from: string
+  to: string
+  kind: string
+}
+
+export interface ReferralGraphLike {
+  self?: { id: number; nusuario: string }
+  nodes: GraphNodeLike[]
+  edges: GraphEdgeLike[]
+  truncated?: boolean
+}
+
+interface Props {
+  data: ReferralGraphLike
+  lang: string
+  readOnly?: boolean
+  selectedId?: string | null
+  onNodeClick?: (node: GraphNodeLike) => void
+  testId?: string
+  nodeTestId?: string
+}
+
+const STAGE_COLORS: Record<string, string> = {
+  pray: '#0284c7',
+  care: '#16a34a',
+  share: '#d97706',
+  disciple: '#7c3aed',
+}
+
+const CATEGORY_COLORS: Record<string, string> = {
+  family: '#db2777',
+  friends: '#0891b2',
+  work: '#4f46e5',
+  school: '#65a30d',
+  neighbors: '#b45309',
+}
+
+const STAGE_LABELS: Record<string, { en: string; es: string }> = {
+  pray: { en: 'Pray', es: 'Orar' },
+  care: { en: 'Care', es: 'Cuidar' },
+  share: { en: 'Share', es: 'Compartir' },
+  disciple: { en: 'Disciple', es: 'Discipular' },
+}
+
+const CATEGORY_LABELS: Record<string, { en: string; es: string }> = {
+  family: { en: 'Family', es: 'Familia' },
+  friends: { en: 'Friends', es: 'Amigos' },
+  work: { en: 'Work', es: 'Trabajo' },
+  school: { en: 'School', es: 'Colegio' },
+  neighbors: { en: 'Neighbors', es: 'Vecinos' },
+}
+
+function nodeStage(node: GraphNodeLike): string | null | undefined {
+  if (node.etapa) return node.etapa
+  return node.labels?.[0]?.etapa
+}
+
+function nodeCategory(node: GraphNodeLike): string | null | undefined {
+  if (node.categoria) return node.categoria
+  return node.labels?.[0]?.categoria
+}
+
+function nodeColor(node: GraphNodeLike): string {
+  const stage = nodeStage(node)
+  if (stage && STAGE_COLORS[stage]) return STAGE_COLORS[stage]
+  const cat = nodeCategory(node)
+  if (cat && CATEGORY_COLORS[cat]) return CATEGORY_COLORS[cat]
+  if (node.role === 'self') return '#1d4ed8'
+  if (node.role === 'referrer') return '#374151'
+  if (node.kind === 'contact') return '#9ca3af'
+  return '#059669'
+}
+
+function layoutNodes(nodes: GraphNodeLike[], edges: GraphEdgeLike[]) {
+  const byId = new Map<string, GraphNodeLike>()
+  for (const n of nodes) byId.set(n.id, n)
+  const children = new Map<string, string[]>()
+  const indegree = new Map<string, number>()
+  for (const n of nodes) {
+    children.set(n.id, [])
+    indegree.set(n.id, 0)
+  }
+  for (const e of edges) {
+    if (!byId.has(e.from) || !byId.has(e.to)) continue
+    children.get(e.from)!.push(e.to)
+    indegree.set(e.to, (indegree.get(e.to) || 0) + 1)
+  }
+
+  const level = new Map<string, number>()
+  const order: string[] = []
+  const roots = nodes
+    .filter(n => (indegree.get(n.id) || 0) === 0)
+    .sort((a, b) => {
+      const rank = (x: GraphNodeLike) => x.role === 'referrer' ? 0 : x.role === 'self' ? 1 : x.kind === 'contact' ? 3 : 2
+      return rank(a) - rank(b) || a.label.localeCompare(b.label)
+    })
+  const queue: string[] = []
+  for (const r of roots) {
+    level.set(r.id, 0)
+    queue.push(r.id)
+  }
+  let head = 0
+  while (head < queue.length) {
+    const id = queue[head++]
+    const lv = level.get(id) || 0
+    for (const ch of children.get(id) || []) {
+      if (level.has(ch)) continue
+      level.set(ch, lv + 1)
+      queue.push(ch)
+    }
+  }
+  // Cualquier nodo en un ciclo queda en el nivel 0 para no perderlo.
+  const rest = nodes
+    .filter(n => !level.has(n.id))
+    .sort((a, b) => a.label.localeCompare(b.label))
+  for (const n of rest) {
+    level.set(n.id, 0)
+    order.push(n.id)
+  }
+  order.push(...queue)
+
+  const rows = new Map<number, string[]>()
+  for (const id of order) {
+    const lv = level.get(id) || 0
+    if (!rows.has(lv)) rows.set(lv, [])
+    rows.get(lv)!.push(id)
+  }
+  const maxPerRow = Math.max(1, ...Array.from(rows.values()).map(r => r.length))
+  const maxLevel = Math.max(0, ...Array.from(rows.keys()))
+  const width = Math.max(860, maxPerRow * 140 + 160)
+  const height = Math.max(460, (maxLevel + 1) * 100 + 120)
+  const pos = new Map<string, { x: number; y: number }>()
+  for (const [lv, ids] of rows.entries()) {
+    const y = 70 + lv * 100
+    const startX = (width - (ids.length - 1) * 140) / 2
+    ids.forEach((id, i) => pos.set(id, { x: startX + i * 140, y }))
+  }
+  return { positions: pos, width, height }
+}
+
+export function ReferralGraph({
+  data,
+  lang,
+  readOnly = false,
+  selectedId = null,
+  onNodeClick,
+  testId = 'referral-graph',
+  nodeTestId = 'referral-graph-node',
+}: Props) {
+  const nodes = data.nodes || []
+  const edges = data.edges || []
+  const { positions, width, height } = useMemo(() => layoutNodes(nodes, edges), [nodes, edges])
+  const isEs = lang === 'es'
+
+  return (
+    <div data-testid={testId} className="space-y-3">
+      <div className="border rounded-lg bg-white overflow-auto" style={{ maxHeight: 620 }}>
+        <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-label={isEs ? 'Grafo de referidos' : 'Referral graph'}>
+          {edges.map((e, i) => {
+            const a = positions.get(e.from)
+            const b = positions.get(e.to)
+            if (!a || !b) return null
+            return (
+              <line
+                key={`${e.from}-${e.to}-${i}`}
+                x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+                stroke={e.kind === 'contact' ? '#cbd5e1' : '#94a3b8'}
+                strokeWidth={e.kind === 'contact' ? 1.5 : 2}
+                strokeDasharray={e.kind === 'contact' ? '4 4' : undefined}
+              />
+            )
+          })}
+          {nodes.map(node => {
+            const p = positions.get(node.id)
+            if (!p) return null
+            const selected = selectedId === node.id
+            const label = node.label.length > 18 ? `${node.label.slice(0, 17)}…` : node.label
+            const stage = nodeStage(node)
+            const category = nodeCategory(node)
+            return (
+              <g
+                key={node.id}
+                transform={`translate(${p.x},${p.y})`}
+                data-testid={nodeTestId}
+                data-node-id={node.id}
+                onClick={() => !readOnly || onNodeClick ? onNodeClick?.(node) : undefined}
+                style={{ cursor: onNodeClick ? 'pointer' : 'default' }}
+              >
+                <circle
+                  r={22}
+                  fill={nodeColor(node)}
+                  stroke={selected ? '#111827' : '#ffffff'}
+                  strokeWidth={selected ? 3 : 2}
+                />
+                <text y={38} textAnchor="middle" fontSize={11} fill="#111827">
+                  {label}
+                </text>
+                {stage && (
+                  <text y={-28} textAnchor="middle" fontSize={9} fill="#475569">
+                    {STAGE_LABELS[stage]?.[isEs ? 'es' : 'en'] || stage}
+                  </text>
+                )}
+                <title>
+                  {node.label}{stage ? ` — ${STAGE_LABELS[stage]?.[isEs ? 'es' : 'en'] || stage}` : ''}
+                  {category ? ` (${CATEGORY_LABELS[category]?.[isEs ? 'es' : 'en'] || category})` : ''}
+                </title>
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+      {data.truncated && (
+        <p className="text-xs text-amber-700">
+          {isEs ? 'Grafo truncado: usa un filtro para ver menos usuarios.' : 'Graph truncated: use a filter to see fewer users.'}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-3 text-xs text-gray-600" aria-label={isEs ? 'Leyenda' : 'Legend'}>
+        {Object.entries(STAGE_LABELS).map(([key, labels]) => (
+          <span key={key} className="inline-flex items-center gap-1">
+            <span className="inline-block w-3 h-3 rounded-full" style={{ backgroundColor: STAGE_COLORS[key] }} />
+            {labels[isEs ? 'es' : 'en']}
+          </span>
+        ))}
+        {Object.entries(CATEGORY_LABELS).map(([key, labels]) => (
+          <span key={key} className="inline-flex items-center gap-1">
+            <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: CATEGORY_COLORS[key] }} />
+            {labels[isEs ? 'es' : 'en']}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export { STAGE_LABELS, CATEGORY_LABELS }
