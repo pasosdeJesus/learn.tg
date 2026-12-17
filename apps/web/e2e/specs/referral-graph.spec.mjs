@@ -1,0 +1,180 @@
+// E2E (R-#324): referral graph prototype (Fase 0) for admin and user.
+//
+// Exercises:
+//   - GET /api/admin/referrals/graph is admin-only and returns nodes + edges;
+//     admin page renders the SVG graph and a node detail panel;
+//   - GET /api/referral/graph returns the authenticated user's node, their
+//     referred users and labels; no email/WhatsApp/wallet fields;
+//   - user can add an external person (POST), edit it (PATCH) and delete it;
+//   - /{lang}/referrals/graph renders the graph and the add-contact form.
+//
+// Execution (local full-stack):
+//   SITE_URL=http://localhost:4000 CHROME_PATH=/usr/local/bin/chrome \
+//     make test-e2e-spec SPEC=referral-graph
+
+import * as fs from 'fs'
+import * as path from 'path'
+import { fail, initTestEnv, launchBrowser, ok, resetFailures, resolveSiteTarget, short, summary } from '@pasosdejesus/m/e2e'
+import { setupE2EAuth } from '../helpers/e2e-auth.mjs'
+
+function loadEnvCredentials() {
+  const envPaths = [
+    path.join(process.cwd(), '..', '.env'),
+    path.join(process.cwd(), 'apps', '.env'),
+    path.join(process.cwd(), '.env'),
+  ]
+  let pk, addr, verifierAddr
+  for (const envPath of envPaths) {
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, 'utf8')
+      pk = pk || content.match(/PRIVATE_KEY="([^"]+)"/)?.[1] || content.match(/PRIVATE_KEY=(\S+)/)?.[1]
+      addr = addr || content.match(/NEXT_PUBLIC_ADDRESS="([^"]+)"/)?.[1] || content.match(/NEXT_PUBLIC_ADDRESS=(\S+)/)?.[1]
+      verifierAddr = verifierAddr || content.match(/NEXT_PUBLIC_VERIFIER_WALLET="([^"]+)"/)?.[1] || content.match(/NEXT_PUBLIC_VERIFIER_WALLET=(\S+)/)?.[1]
+    }
+  }
+  pk = pk || process.env.PRIVATE_KEY
+  addr = addr || process.env.NEXT_PUBLIC_ADDRESS
+  verifierAddr = verifierAddr || process.env.NEXT_PUBLIC_VERIFIER_WALLET
+  if (pk && addr) return { pk, addr, verifierAddr }
+  return null
+}
+
+async function main() {
+  const t0 = performance.now()
+  resetFailures()
+
+  const creds = loadEnvCredentials()
+  if (!creds) { console.error('Credentials not found in .env'); process.exit(1) }
+  process.env.TEST_PRIVATE_KEY = creds.pk
+  if (!process.env.CHAIN_ID) process.env.CHAIN_ID = '11142220'
+
+  const env = await initTestEnv()
+  const { chainId } = env
+  const { base } = resolveSiteTarget(env)
+  const wallet = creds.addr
+  const q = `wallet=${encodeURIComponent(wallet)}`
+
+  const verifierWallets = (creds.verifierAddr || '').split(',').map(w => w.trim().toLowerCase()).filter(Boolean)
+  const isVerifier = verifierWallets.includes(wallet.toLowerCase())
+  console.log(`Wallet: ${short(wallet)} | Verifier: ${isVerifier} | ${base}`)
+  if (!isVerifier) {
+    fail(`The .env wallet is not a verifier here`)
+    const failures = summary(t0)
+    process.exit(failures > 0 ? 1 : 0)
+  }
+
+  const browser = await launchBrowser(env.headless)
+  const page = await browser.newPage()
+  await page.setDefaultNavigationTimeout(120000)
+  await setupE2EAuth(page, wallet, creds.pk, chainId, base)
+
+  const api = async (url, init) => page.evaluate(async ({ url, init }) => {
+    const r = await fetch(url, init)
+    return { status: r.status, body: await r.json().catch(() => ({})) }
+  }, { url, init })
+
+  // ── Test 1: admin graph API and page ──
+  console.log('\n── Test 1: admin referral graph ──')
+  const adminApi = await api(`${base}/api/admin/referrals/graph?${q}&limit=1000`)
+  if (adminApi.status === 200 && Array.isArray(adminApi.body?.nodes) && Array.isArray(adminApi.body?.edges)) {
+    ok(`GET /api/admin/referrals/graph → 200 (${adminApi.body.nodes.length} nodes, ${adminApi.body.edges.length} edges)`)
+  } else {
+    fail(`GET /api/admin/referrals/graph → ${adminApi.status} ${JSON.stringify(adminApi.body).slice(0, 100)}`)
+  }
+  await page.goto(`${base}/en/admin/referrals`, { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('[data-testid="admin-referral-graph"]', { timeout: 60000 }).catch(() => {})
+  const adminGraph = await page.$('[data-testid="admin-referral-graph"]')
+  const adminNodes = await page.$$('[data-testid="admin-referral-node"]')
+  if (adminGraph && adminNodes.length > 0) ok(`admin page renders graph (${adminNodes.length} nodes)`)
+  else fail('admin page did not render referral graph')
+
+  // Filter to a user with referrals (DSDev id 596 in the local seed)
+  const filtered = await api(`${base}/api/admin/referrals/graph?${q}&usuario_id=596`)
+  const hasEdge = filtered.status === 200 && (filtered.body?.edges || []).length > 0
+  if (hasEdge) ok(`admin graph filters by user and returns referral edges (${filtered.body.edges.length})`)
+  else fail(`admin graph filter failed: ${filtered.status}`)
+
+  // ── Test 2: user graph API ──
+  console.log('\n── Test 2: user referral graph API ──')
+  const userApi = await api(`${base}/api/referral/graph?${q}`)
+  const nodes = userApi.body?.nodes || []
+  const selfNode = nodes.find(n => n.role === 'self')
+  const edges = userApi.body?.edges || []
+  const raw = JSON.stringify(userApi.body || {})
+  if (userApi.status === 200 && selfNode && edges.length > 0) {
+    ok(`GET /api/referral/graph → 200 (self=${selfNode.usuario_id}, ${nodes.length} nodes, ${edges.length} edges)`)
+  } else {
+    fail(`GET /api/referral/graph → ${userApi.status} nodes=${nodes.length} edges=${edges.length}`)
+  }
+  if (!/"(email|whatsapp|billetera)"/i.test(raw)) ok('user graph response has no email/whatsapp/wallet fields')
+  else fail('user graph response exposes PII fields')
+
+  // ── Test 3: external contact CRUD ──
+  console.log('\n── Test 3: external contact CRUD ──')
+  const created = await api(`${base}/api/referral/graph/contacts?${q}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nombre: 'E2E Vecina Rosa', categoria: 'neighbors', etapa: 'pray' }),
+  })
+  const contactId = created.body?.contact?.id
+  if (created.status === 201 && contactId) ok(`POST contact → 201 (#${contactId})`)
+  else fail(`POST contact → ${created.status} ${JSON.stringify(created.body).slice(0, 100)}`)
+
+  if (contactId) {
+    const patched = await api(`${base}/api/referral/graph/contacts/${contactId}?${q}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ etapa: 'care', categoria: 'family' }),
+    })
+    if (patched.status === 200 && patched.body?.contact?.etapa === 'care') ok('PATCH contact → 200 (stage updated)')
+    else fail(`PATCH contact → ${patched.status}`)
+  }
+
+  // ── Test 4: user graph page renders and add form exists ──
+  console.log('\n── Test 4: user graph page ──')
+  await page.goto(`${base}/en/referrals/graph`, { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('[data-testid="referral-graph"]', { timeout: 60000 }).catch(() => {})
+  const userGraph = await page.$('[data-testid="referral-graph"]')
+  const userNodes = await page.$$('[data-testid="referral-graph-node"]')
+  const addForm = await page.$('[data-testid="referral-add-contact"]')
+  if (userGraph && userNodes.length > 0 && addForm) {
+    ok(`user page renders graph (${userNodes.length} nodes) and add-contact form`)
+  } else {
+    fail('user page did not render graph and add-contact form')
+  }
+
+  // ── Test 5: label a user node in own graph ──
+  console.log('\n── Test 5: label a node in own graph ──')
+  const referred = nodes.find(n => n.kind === 'user' && n.usuario_id && n.role !== 'self')
+  if (referred) {
+    const labeled = await api(`${base}/api/referral/graph/labels?${q}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target_usuario_id: referred.usuario_id, categoria: 'friends', etapa: 'share' }),
+    })
+    const afterLabel = await api(`${base}/api/referral/graph?${q}`)
+    const nodeAfter = (afterLabel.body?.nodes || []).find(n => n.usuario_id === referred.usuario_id)
+    const label = nodeAfter?.labels?.[0]
+    if (labeled.status === 200 && label?.etapa === 'share' && label?.categoria === 'friends') {
+      ok(`PUT label → 200 and graph exposes stage/category for user ${referred.usuario_id}`)
+    } else {
+      fail(`PUT label failed: ${labeled.status}`)
+    }
+  } else {
+    fail('no referred user node to label in the local seed')
+  }
+
+  if (contactId) {
+    const deleted = await api(`${base}/api/referral/graph/contacts/${contactId}?${q}`, { method: 'DELETE' })
+    if (deleted.status === 200) ok('DELETE contact → 200')
+    else fail(`DELETE contact → ${deleted.status}`)
+  }
+
+  await browser.close()
+  const elapsed = ((performance.now() - t0) / 1000).toFixed(1)
+  const failures = summary(t0)
+  console.log(`\n${failures} failures | ${elapsed}s`)
+  process.exit(failures > 0 ? 1 : 0)
+}
+
+main().catch(e => { console.error('FATAL:', e); process.exit(1) })

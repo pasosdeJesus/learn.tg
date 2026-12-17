@@ -21,7 +21,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
   const { lang } = use(params)
   const t = createComponentT(lang, {
     en: {
-      title: 'My referral graph', back: 'Back to referrals', loading: 'Loading...',
+      title: 'Oikos Map', back: 'Back to referrals', loading: 'Loading...',
       graphError: 'Could not load your graph.',
       addPerson: 'Add person', name: 'Name', category: 'Relationship', stage: 'Stage',
       notes: 'Notes', save: 'Save', delete: 'Delete', close: 'Close',
@@ -29,9 +29,11 @@ export default function ReferralGraphPage({ params }: PageProps) {
       self: 'Me', referrer: 'Who referred me', referred: 'Referred by me', contact: 'Added person',
       empty: 'No referrals yet. Share your referral link or add someone you are accompanying.',
       selectCategory: 'Select relationship', selectStage: 'Select stage',
+      christianOnly: 'The Oikos Map is only available to Christian users. You can declare your religion in your profile.',
+      goProfile: 'Go to my profile →',
     },
     es: {
-      title: 'Mi grafo de referidos', back: 'Volver a referidos', loading: 'Cargando...',
+      title: 'Mapa Oikos', back: 'Volver a referidos', loading: 'Cargando...',
       graphError: 'No se pudo cargar tu grafo.',
       addPerson: 'Agregar persona', name: 'Nombre', category: 'Relación', stage: 'Etapa',
       notes: 'Notas', save: 'Guardar', delete: 'Eliminar', close: 'Cerrar',
@@ -39,11 +41,14 @@ export default function ReferralGraphPage({ params }: PageProps) {
       self: 'Yo', referrer: 'Quien me refirió', referred: 'Mis referidos', contact: 'Persona agregada',
       empty: 'Aún no tienes referidos. Comparte tu enlace o agrega a alguien a quien acompañas.',
       selectCategory: 'Selecciona relación', selectStage: 'Selecciona etapa',
+      christianOnly: 'El Mapa Oikos está disponible sólo para usuarios cristianos. Puedes declarar tu religión en tu perfil.',
+      goProfile: 'Ir a mi perfil →',
     },
   })
 
   const [graph, setGraph] = useState<ReferralGraphLike | null>(null)
   const [loading, setLoading] = useState(true)
+  const [restricted, setRestricted] = useState(false)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<GraphNodeLike | null>(null)
   const [category, setCategory] = useState('')
@@ -60,10 +65,17 @@ export default function ReferralGraphPage({ params }: PageProps) {
     setError('')
     try {
       const data = await adminFetch<ReferralGraphLike>('/api/referral/graph')
+      setRestricted(false)
       setGraph(data)
       setLoading(false)
     } catch (e: any) {
-      setError(e?.message || t('graphError'))
+      const message = String(e?.message || e || '')
+      if (message.includes('403')) {
+        setRestricted(true)
+        setError('')
+      } else {
+        setError(message || t('graphError'))
+      }
       setLoading(false)
     }
   }, [])
@@ -176,7 +188,14 @@ export default function ReferralGraphPage({ params }: PageProps) {
       {error && <p className="mb-3 text-sm text-red-600" role="alert">{error}</p>}
       {notice && <p className="mb-3 text-sm text-green-700">{notice}</p>}
 
-      {loading && !graph ? (
+      {restricted ? (
+        <div className="border rounded-lg p-4 max-w-xl text-sm" data-testid="referral-graph-restricted">
+          <p>{t('christianOnly')}</p>
+          <Link href={`/${lang}/profile`} className="inline-block mt-2 text-blue-600 hover:underline">
+            {t('goProfile')}
+          </Link>
+        </div>
+      ) : loading && !graph ? (
         <p className="text-gray-500">{t('loading')}</p>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

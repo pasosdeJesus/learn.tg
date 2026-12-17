@@ -3,6 +3,13 @@ import { courseStudentExistsSql } from './admin-students'
 export const REFERRAL_STAGES = ['pray', 'care', 'share', 'disciple'] as const
 export const REFERRAL_CATEGORIES = ['family', 'friends', 'work', 'school', 'neighbors'] as const
 
+/** `religion.id` de Cristianismo en el catálogo `religion` (ver R-#324). */
+export const CHRISTIAN_RELIGION_ID = 2
+
+export function isChristianUser(user: any): boolean {
+  return Number(user?.religion_id) === CHRISTIAN_RELIGION_ID
+}
+
 export type ReferralStage = (typeof REFERRAL_STAGES)[number]
 export type ReferralCategory = (typeof REFERRAL_CATEGORIES)[number]
 

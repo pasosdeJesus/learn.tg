@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 
 export interface GraphNodeLike {
   id: string
@@ -170,12 +170,47 @@ export function ReferralGraph({
   const nodes = data.nodes || []
   const edges = data.edges || []
   const { positions, width, height } = useMemo(() => layoutNodes(nodes, edges), [nodes, edges])
+  const [zoom, setZoom] = useState(1)
   const isEs = lang === 'es'
+  const changeZoom = (delta: number) => {
+    setZoom(z => Math.min(3, Math.max(0.5, Math.round((z + delta) * 100) / 100)))
+  }
 
   return (
     <div data-testid={testId} className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="referral-graph-controls">
+        <button
+          type="button"
+          data-testid="referral-graph-zoom-out"
+          onClick={() => changeZoom(-0.25)}
+          className="border rounded px-2 py-0.5"
+          aria-label={isEs ? 'Alejar' : 'Zoom out'}
+        >−</button>
+        <span data-testid="referral-graph-zoom-level" className="w-10 text-center">{Math.round(zoom * 100)}%</span>
+        <button
+          type="button"
+          data-testid="referral-graph-zoom-in"
+          onClick={() => changeZoom(0.25)}
+          className="border rounded px-2 py-0.5"
+          aria-label={isEs ? 'Acercar' : 'Zoom in'}
+        >+</button>
+        <button
+          type="button"
+          data-testid="referral-graph-zoom-reset"
+          onClick={() => setZoom(1)}
+          className="border rounded px-2 py-0.5"
+        >{isEs ? 'Restablecer' : 'Reset'}</button>
+        <span className="text-gray-500">
+          {isEs ? 'Acerca para ver el detalle; desplázate con las barras.' : 'Zoom in for detail; scroll with the scrollbars.'}
+        </span>
+      </div>
       <div className="border rounded-lg bg-white overflow-auto" style={{ maxHeight: 620 }}>
-        <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-label={isEs ? 'Grafo de referidos' : 'Referral graph'}>
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          style={{ display: 'block', width: width * zoom, minWidth: '100%', height: height * zoom }}
+          role="img"
+          aria-label={isEs ? 'Mapa Oikos de referidos' : 'Oikos Map of referrals'}
+        >
           {edges.map((e, i) => {
             const a = positions.get(e.from)
             const b = positions.get(e.to)
@@ -229,6 +264,9 @@ export function ReferralGraph({
           })}
         </svg>
       </div>
+      <p className="text-xs text-gray-500" data-testid="referral-graph-scroll-hint">
+        {isEs ? 'Usa las barras de desplazamiento para recorrer el mapa.' : 'Use the scrollbars to move around the map.'}
+      </p>
       {data.truncated && (
         <p className="text-xs text-amber-700">
           {isEs ? 'Grafo truncado: usa un filtro para ver menos usuarios.' : 'Graph truncated: use a filter to see fewer users.'}
