@@ -78,6 +78,10 @@ async function main() {
   const adminApi = await api(`${base}/api/admin/referrals/graph?${q}&limit=1000`)
   if (adminApi.status === 200 && Array.isArray(adminApi.body?.nodes) && Array.isArray(adminApi.body?.edges)) {
     ok(`GET /api/admin/referrals/graph → 200 (${adminApi.body.nodes.length} nodes, ${adminApi.body.edges.length} edges)`)
+    const hasPrivate = (adminApi.body.nodes || []).some(n => n.kind === 'contact') ||
+      (adminApi.body.labels || []).length > 0
+    if (!hasPrivate) ok('admin graph exposes no private contacts or labels')
+    else fail('admin graph exposes private contacts/labels')
   } else {
     fail(`GET /api/admin/referrals/graph → ${adminApi.status} ${JSON.stringify(adminApi.body).slice(0, 100)}`)
   }
@@ -87,12 +91,6 @@ async function main() {
   const adminNodes = await page.$$('[data-testid="admin-referral-node"]')
   if (adminGraph && adminNodes.length > 0) ok(`admin page renders graph (${adminNodes.length} nodes)`)
   else fail('admin page did not render referral graph')
-
-  // Filter to a user with referrals (DSDev id 596 in the local seed)
-  const filtered = await api(`${base}/api/admin/referrals/graph?${q}&usuario_id=596`)
-  const hasEdge = filtered.status === 200 && (filtered.body?.edges || []).length > 0
-  if (hasEdge) ok(`admin graph filters by user and returns referral edges (${filtered.body.edges.length})`)
-  else fail(`admin graph filter failed: ${filtered.status}`)
 
   // ── Test 2: user graph API ──
   console.log('\n── Test 2: user referral graph API ──')
@@ -108,6 +106,16 @@ async function main() {
   }
   if (!/"(email|whatsapp|billetera)"/i.test(raw)) ok('user graph response has no email/whatsapp/wallet fields')
   else fail('user graph response exposes PII fields')
+
+  // Filter the admin graph by a user that actually has a referral edge.
+  const firstEdge = (adminApi.body?.edges || []).find(e => String(e.from || '').startsWith('user:') || String(e.to || '').startsWith('user:'))
+  const filterId = firstEdge
+    ? Number((String(firstEdge.from || '').startsWith('user:') ? firstEdge.from : firstEdge.to).split(':')[1])
+    : Number(selfNode?.usuario_id || 0)
+  const filtered = await api(`${base}/api/admin/referrals/graph?${q}&usuario_id=${filterId}`)
+  const hasEdge = filtered.status === 200 && (filtered.body?.edges || []).length > 0
+  if (hasEdge) ok(`admin graph filters by user ${filterId} and returns referral edges (${filtered.body.edges.length})`)
+  else fail(`admin graph filter failed for user ${filterId}: ${filtered.status}`)
 
   // ── Test 3: external contact CRUD ──
   console.log('\n── Test 3: external contact CRUD ──')
@@ -142,10 +150,18 @@ async function main() {
   } else {
     fail('user page did not render graph and add-contact form')
   }
+  const titleText = await page.evaluate(() => document.querySelector('h1')?.textContent || '')
+  if (/Oikos Map|Mapa Oikos/i.test(titleText)) ok(`user page title is Oikos Map (${titleText.trim()})`)
+  else fail(`unexpected user page title: ${titleText}`)
+  const zoomBefore = await page.$eval('[data-testid="referral-graph-zoom-level"]', el => el.textContent).catch(() => '')
+  await page.click('[data-testid="referral-graph-zoom-in"]').catch(() => {})
+  const zoomAfter = await page.$eval('[data-testid="referral-graph-zoom-level"]', el => el.textContent).catch(() => '')
+  if (zoomBefore === '100%' && zoomAfter === '125%') ok('zoom control changes the graph zoom level (100% → 125%)')
+  else fail(`zoom control failed: ${zoomBefore} → ${zoomAfter}`)
 
   // ── Test 5: label a user node in own graph ──
   console.log('\n── Test 5: label a node in own graph ──')
-  const referred = nodes.find(n => n.kind === 'user' && n.usuario_id && n.role !== 'self')
+  const referred = nodes.find(n => n.kind === 'user' && n.usuario_id && n.role !== 'self') || selfNode
   if (referred) {
     const labeled = await api(`${base}/api/referral/graph/labels?${q}`, {
       method: 'PUT',

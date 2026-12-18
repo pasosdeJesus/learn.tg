@@ -328,63 +328,9 @@ export async function buildAdminGraph(db: any, filters: AdminGraphFilters = {}):
     edges.push({ from: userNodeId(r.from), to: userNodeId(r.to), kind: 'referral' })
   }
 
-  const selectedList = Array.from(finalIds)
-  if (selectedList.length > 0) {
-    const contacts = await db
-      .selectFrom('referral_contact')
-      .select(['id', 'owner_usuario_id', 'nombre', 'categoria', 'etapa', 'notas'])
-      .where('owner_usuario_id', 'in', selectedList)
-      .orderBy('id', 'asc')
-      .limit(2000)
-      .execute()
-    for (const contact of contacts) {
-      const cid = contactNodeId(Number(contact.id))
-      const ownerId = Number(contact.owner_usuario_id)
-      nodes.set(cid, {
-        id: cid,
-        kind: 'contact',
-        label: contact.nombre,
-        contact_id: Number(contact.id),
-        owner_usuario_id: ownerId,
-        role: 'contact',
-        categoria: contact.categoria as ReferralCategory,
-        etapa: contact.etapa as ReferralStage,
-        notas: contact.notas,
-      })
-      edges.push({ from: userNodeId(ownerId), to: cid, kind: 'contact' })
-    }
-  }
-
-  const labels: ReferralGraphLabel[] = []
-  if (selectedList.length > 0) {
-    const labelRows = await db
-      .selectFrom('referral_node_label')
-      .select(['owner_usuario_id', 'target_usuario_id', 'categoria', 'etapa', 'notas'])
-      .where('owner_usuario_id', 'in', selectedList)
-      .orderBy('id', 'asc')
-      .limit(5000)
-      .execute()
-    for (const row of labelRows) {
-      const label: ReferralGraphLabel = {
-        owner_usuario_id: Number(row.owner_usuario_id),
-        target_usuario_id: Number(row.target_usuario_id),
-        categoria: row.categoria as ReferralCategory | null,
-        etapa: row.etapa as ReferralStage | null,
-        notas: row.notas,
-      }
-      labels.push(label)
-      const node = nodes.get(userNodeId(label.target_usuario_id))
-      if (node) {
-        node.labels = [...(node.labels || []), {
-          owner_usuario_id: label.owner_usuario_id,
-          categoria: label.categoria,
-          etapa: label.etapa,
-          notas: label.notas,
-        }]
-      }
-    }
-  }
-
+  // El admin ve sólo cuentas y aristas de referido: las personas externas y
+  // las etiquetas privadas de cada usuario NO se exponen por este endpoint
+  // (R-#324, privacidad pedida por el operador 2026-12-18).
   return {
     self: targetUserId != null && userById.has(targetUserId)
       ? {
@@ -395,7 +341,7 @@ export async function buildAdminGraph(db: any, filters: AdminGraphFilters = {}):
       : undefined,
     nodes: Array.from(nodes.values()),
     edges,
-    labels,
+    labels: [],
     truncated,
   }
 }

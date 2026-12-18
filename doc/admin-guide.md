@@ -31,8 +31,9 @@ itself (data model, copying rules, pastor bonus) is in
 | **Recent Churches** | Last churches created | Click a row to open the church modal |
 | **Premium Purchases** | Purchases per course (count, USDT, SLEARN, total) | Click a course to open the list of people **enrolled** (who bought it) |
 
-Links at the bottom go to **All Users** (`/{lang}/admin/users`) and **All
-Churches** (`/{lang}/admin/churches`).
+Links at the bottom go to **All Users** (`/{lang}/admin/users`), **All
+Churches** (`/{lang}/admin/churches`), **All Clusters**, **Issues to resolve**
+and **Referral Graph** (`/{lang}/admin/referrals`).
 
 ## All Users (`/{lang}/admin/users`)
 
@@ -51,6 +52,27 @@ course's student count.
 browser cut the list, so the response grew with the table. A new search goes back to page 1,
 and a page past the end is clamped to the last one. All Churches and Issues to resolve work
 the same way.
+
+## Oikos Map / Referral graph (`/{lang}/admin/referrals`)
+
+The verifier can open the **complete referral graph** (`R-#324`, https://github.com/pasosdeJesus/learn.tg/issues/324):
+users are nodes and `referralrelationship` edges show who referred whom. The
+admin graph shows **only accounts and referral edges**: the external contacts
+and private labels each user creates in their own Oikos Map are not returned by
+the admin endpoint. The panel on the right shows the node's id and links to its
+record in **All Users**. Filters: user id / root id, or search by username/name;
+a very large graph is truncated and the page says so.
+
+The same component is the **personal Oikos Map** at `/{lang}/referrals/graph`
+(linked from `/{lang}/referrals` with «Ver mi Mapa Oikos»). It shows the user's
+own node at the center with associated nodes in concentric rings, **who referred
+them**, their own referred users and their private external contacts, with zoom
+controls (`+`, `−`, `Reset`) and scrollbars. It is
+available **only to Christian users**: the API requires
+`usuario.religion_id = 2` (Cristianismo) and returns 403 otherwise; the page
+shows an explanation and a link to the profile, and the link in `/referrals` is
+hidden for non-Christian profiles. The admin graph keeps access via the verifier
+wallet (`authenticateAdmin`).
 
 ## Reputation (`/{lang}/admin/reputation`)
 

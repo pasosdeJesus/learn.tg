@@ -6,9 +6,7 @@ import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { adminFetch } from '@/lib/admin-fetch'
 import {
-  CATEGORY_LABELS,
   ReferralGraph,
-  STAGE_LABELS,
   type GraphNodeLike,
   type ReferralGraphLike,
 } from '@/components/ReferralGraph'
@@ -86,7 +84,6 @@ export default function AdminReferralsPage({ params }: PageProps) {
   }
 
   const graphData = graph || { nodes: [], edges: [] }
-  const selectedLabels = selected?.labels || []
 
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6">
@@ -163,34 +160,8 @@ export default function AdminReferralsPage({ params }: PageProps) {
             <div className="space-y-2 text-sm">
               <div className="font-semibold">{selected.label}</div>
               <div className="text-xs text-gray-500">
-                {selected.kind === 'user' ? t('user') : t('contact')}
+                {t('user')}
                 {selected.usuario_id ? ` #${selected.usuario_id}` : ''}
-                {selected.owner_usuario_id ? ` · ${t('owner')} #${selected.owner_usuario_id}` : ''}
-              </div>
-              {selected.kind === 'contact' && (
-                <div className="text-xs text-gray-600">
-                  <div>{t('relationship')}: {selected.categoria ? CATEGORY_LABELS[selected.categoria]?.[lang === 'es' ? 'es' : 'en'] : '—'}</div>
-                  <div>{t('stage')}: {selected.etapa ? STAGE_LABELS[selected.etapa]?.[lang === 'es' ? 'es' : 'en'] : '—'}</div>
-                  {selected.notas && <div>{t('notes')}: {selected.notas}</div>}
-                </div>
-              )}
-              <div>
-                <div className="text-xs font-medium text-gray-600">{t('labels')}</div>
-                {selectedLabels.length === 0 ? (
-                  <p className="text-xs text-gray-500">{t('noLabels')}</p>
-                ) : (
-                  <ul className="space-y-1 text-xs">
-                    {selectedLabels.map((l, i) => (
-                      <li key={i}>
-                        {l.owner_usuario_id ? `[#${l.owner_usuario_id}] ` : ''}
-                        {l.etapa ? STAGE_LABELS[l.etapa]?.[lang === 'es' ? 'es' : 'en'] : ''}
-                        {l.etapa && l.categoria ? ' · ' : ''}
-                        {l.categoria ? CATEGORY_LABELS[l.categoria]?.[lang === 'es' ? 'es' : 'en'] : ''}
-                        {l.notas ? ` — ${l.notas}` : ''}
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </div>
               {selected.usuario_id && (
                 <Link

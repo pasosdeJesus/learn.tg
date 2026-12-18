@@ -236,6 +236,16 @@ session on purpose and expose only public data:
   fields (`profileScore`, `canSubmit`, progress/paid counts) stay neutral unless the session
   authenticates, and an invalid `walletAddress` hint adds an `Authentication failed` message.
 
+### Oikos Map routes (R-#324, https://github.com/pasosdeJesus/learn.tg/issues/324)
+
+- `/api/referral/graph` and `/api/referral/graph/*` are **authenticated** and
+  additionally require `usuario.religion_id = 2` (Cristianismo); any other
+  authenticated user gets 403. Responses expose only `nusuario`/display labels,
+  never email, WhatsApp or wallet.
+- `/api/admin/referrals/graph` is **admin-only** (`authenticateAdmin`); the admin
+  keeps the full referral graph (accounts and `referralrelationship` edges only).
+  Private external contacts and labels are not returned by the admin endpoint.
+
 ### When to run it
 
 - After **adding, removing, or modifying any `app/api/**/route.ts`** that
