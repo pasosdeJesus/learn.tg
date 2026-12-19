@@ -166,18 +166,33 @@ async function main() {
   await page.waitForSelector('[data-testid="referral-graph"]', { timeout: 60000 }).catch(() => {})
   const userGraph = await page.$('[data-testid="referral-graph"]')
   const userNodes = await page.$$('[data-testid="referral-graph-node"]')
-  const addForm = await page.$('[data-testid="referral-add-contact"]')
-  if (userGraph && userNodes.length > 0 && addForm) {
-    ok(`user page renders graph (${userNodes.length} nodes) and add-contact form`)
+  const addButton = await page.$('[data-testid="referral-add-person"]')
+  if (userGraph && userNodes.length > 0 && addButton) {
+    ok(`user page renders graph (${userNodes.length} nodes) and focused add button`)
   } else {
-    fail('user page did not render graph and add-contact form')
+    fail('user page did not render graph and focused add button')
   }
+  const selfNodeForUi = nodes.find(n => n.role === 'self')
+  await page.click('[data-testid="referral-add-person"]').catch(() => {})
+  const modal = await page.waitForSelector('[data-testid="referral-add-contact-modal"]', { timeout: 5000 }).catch(() => null)
+  const modalTitleSelf = await page.$eval('[data-testid="referral-add-contact-title"]', el => el.textContent || '').catch(() => '')
+  if (modal && selfNodeForUi && modalTitleSelf.includes(selfNodeForUi.label)) {
+    ok(`initial focus is self and add modal names its contact (${modalTitleSelf.trim()})`)
+  } else {
+    fail(`initial focused add modal failed: ${modalTitleSelf}`)
+  }
+  await page.click('[data-testid="referral-cancel-add"]').catch(() => {})
   const nonSelf = nodes.find(n => n.role !== 'self' && n.id)
   if (nonSelf) {
     await page.click(`[data-testid="referral-graph-node"][data-node-id="${nonSelf.id}"]`).catch(() => {})
-    const branchButton = await page.$('[data-testid="referral-add-branch"]')
-    if (branchButton) ok('Add branch button appears for a non-self node')
-    else fail('Add branch button did not appear for a non-self node')
+    await page.click('[data-testid="referral-add-person"]').catch(() => {})
+    const modalTitleOther = await page.$eval('[data-testid="referral-add-contact-title"]', el => el.textContent || '').catch(() => '')
+    if (modalTitleOther.includes(nonSelf.label)) {
+      ok(`add button remains for focused node and modal names ${nonSelf.label}`)
+    } else {
+      fail(`focused modal did not name ${nonSelf.label}: ${modalTitleOther}`)
+    }
+    await page.click('[data-testid="referral-cancel-add"]').catch(() => {})
   }
   const titleText = await page.evaluate(() => document.querySelector('h1')?.textContent || '')
   if (/Oikos Map|Mapa Oikos/i.test(titleText)) ok(`user page title is Oikos Map (${titleText.trim()})`)

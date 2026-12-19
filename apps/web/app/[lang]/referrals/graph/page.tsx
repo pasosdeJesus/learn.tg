@@ -23,8 +23,13 @@ export default function ReferralGraphPage({ params }: PageProps) {
     en: {
       title: 'Oikos Map', back: 'Back to referrals', loading: 'Loading...',
       graphError: 'Could not load your graph.',
-      addPerson: 'Add person', addBranch: 'Add branch', branchFrom: 'Add branch from',
-      cancelBranch: 'Cancel branch', name: 'Name', category: 'Relationship', stage: 'Stage',
+      addPerson: 'Add person',
+      addFocused: 'Add person as contact of the focused one',
+      addContactTitle: 'Add person as a contact of',
+      addContactSelfHint: 'This person will be added to your Oikos Map connected to you.',
+      addContactBranchHint: 'This person will be added as a contact of the focused person.',
+      cancel: 'Cancel',
+      name: 'Name', category: 'Relationship', stage: 'Stage',
       notes: 'Notes', save: 'Save', delete: 'Delete', close: 'Close',
       add: 'Add', saved: 'Saved', noSelection: 'Select a person in the graph to add their stage and relationship.',
       self: 'Me', referrer: 'Who referred me', referred: 'Referred by me', contact: 'Added person',
@@ -36,8 +41,13 @@ export default function ReferralGraphPage({ params }: PageProps) {
     es: {
       title: 'Mapa Oikos', back: 'Volver a referidos', loading: 'Cargando...',
       graphError: 'No se pudo cargar tu grafo.',
-      addPerson: 'Agregar persona', addBranch: 'Agregar rama', branchFrom: 'Agregar rama desde',
-      cancelBranch: 'Cancelar rama', name: 'Nombre', category: 'Relación', stage: 'Etapa',
+      addPerson: 'Agregar persona',
+      addFocused: 'Agregar persona como contacto de la persona enfocada',
+      addContactTitle: 'Agregar persona como contacto de',
+      addContactSelfHint: 'Esta persona se agregará a tu Mapa Oikos conectada contigo.',
+      addContactBranchHint: 'Esta persona se agregará como contacto de la persona enfocada.',
+      cancel: 'Cancelar',
+      name: 'Nombre', category: 'Relación', stage: 'Etapa',
       notes: 'Notas', save: 'Guardar', delete: 'Eliminar', close: 'Cerrar',
       add: 'Agregar', saved: 'Guardado', noSelection: 'Pulsa una persona del grafo para asignar su etapa y relación.',
       self: 'Yo', referrer: 'Quien me refirió', referred: 'Mis referidos', contact: 'Persona agregada',
@@ -61,7 +71,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
   const [newStage, setNewStage] = useState<string>('pray')
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
-  const [branchParent, setBranchParent] = useState<GraphNodeLike | null>(null)
+  const [addModalOpen, setAddModalOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -70,6 +80,14 @@ export default function ReferralGraphPage({ params }: PageProps) {
       const data = await adminFetch<ReferralGraphLike>('/api/referral/graph')
       setRestricted(false)
       setGraph(data)
+      const selfNode = data.nodes.find(n => n.role === 'self')
+        || data.nodes.find(n => data.self && n.id === `user:${data.self.id}`)
+        || data.nodes[0]
+        || null
+      setSelected(prev => {
+        const keep = prev ? data.nodes.find(n => n.id === prev.id) : null
+        return keep || selfNode
+      })
       setLoading(false)
     } catch (e: any) {
       const message = String(e?.message || e || '')
@@ -85,20 +103,23 @@ export default function ReferralGraphPage({ params }: PageProps) {
 
   useEffect(() => { load() }, [load])
 
-  const selectNode = (node: GraphNodeLike) => {
-    setSelected(node)
-    setBranchParent(null)
-    setNotice('')
-    if (node.kind === 'contact') {
-      setCategory(node.categoria || '')
-      setStage(node.etapa || '')
-      setNotas(node.notas || '')
+  useEffect(() => {
+    if (!selected) return
+    if (selected.kind === 'contact') {
+      setCategory(selected.categoria || '')
+      setStage(selected.etapa || '')
+      setNotas(selected.notas || '')
     } else {
-      const label = node.labels?.[0]
+      const label = selected.labels?.[0]
       setCategory(label?.categoria || '')
       setStage(label?.etapa || '')
       setNotas(label?.notas || '')
     }
+  }, [selected])
+
+  const selectNode = (node: GraphNodeLike) => {
+    setSelected(node)
+    setNotice('')
   }
 
   const saveSelected = async () => {
@@ -163,10 +184,12 @@ export default function ReferralGraphPage({ params }: PageProps) {
         categoria: newCategory,
         etapa: newStage,
       }
-      if (branchParent?.kind === 'contact' && branchParent.contact_id) {
-        payload.parent_contact_id = branchParent.contact_id
-      } else if (branchParent?.kind === 'user' && branchParent.usuario_id) {
-        payload.parent_usuario_id = branchParent.usuario_id
+      if (selected && selected.role !== 'self') {
+        if (selected.kind === 'contact' && selected.contact_id) {
+          payload.parent_contact_id = selected.contact_id
+        } else if (selected.kind === 'user' && selected.usuario_id) {
+          payload.parent_usuario_id = selected.usuario_id
+        }
       }
       await adminFetch('/api/referral/graph/contacts', {
         method: 'POST',
@@ -174,7 +197,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
         body: JSON.stringify(payload),
       })
       setNewName('')
-      setBranchParent(null)
+      setAddModalOpen(false)
       await load()
     } catch (err: any) {
       setError(err?.message || String(err))
@@ -225,6 +248,15 @@ export default function ReferralGraphPage({ params }: PageProps) {
           </div>
 
           <aside className="space-y-4">
+            <button
+              type="button"
+              data-testid="referral-add-person"
+              disabled={!selected}
+              onClick={() => setAddModalOpen(true)}
+              className="w-full text-sm bg-indigo-600 text-white px-3 py-2 rounded disabled:opacity-50"
+            >
+              {t('addFocused')}
+            </button>
             <section className="border rounded-lg p-4" data-testid="referral-node-panel">
               {selected ? (
                 <div className="space-y-3">
@@ -297,16 +329,6 @@ export default function ReferralGraphPage({ params }: PageProps) {
                         {t('delete')}
                       </button>
                     )}
-                    {selected.role !== 'self' && (
-                      <button
-                        type="button"
-                        data-testid="referral-add-branch"
-                        onClick={() => setBranchParent(selected)}
-                        className="text-xs bg-indigo-600 text-white px-3 py-1 rounded"
-                      >
-                        {t('addBranch')}
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => setSelected(null)}
@@ -321,60 +343,73 @@ export default function ReferralGraphPage({ params }: PageProps) {
               )}
             </section>
 
-            <section className="border rounded-lg p-4">
-              <div className="flex items-start justify-between gap-2 mb-2">
-                <h2 className="font-semibold text-sm">
-                  {branchParent ? `${t('branchFrom')} ${branchParent.label}` : t('addPerson')}
-                </h2>
-                {branchParent && (
-                  <button
-                    type="button"
-                    data-testid="referral-cancel-branch"
-                    onClick={() => setBranchParent(null)}
-                    className="text-xs text-gray-500 underline"
-                  >
-                    {t('cancelBranch')}
-                  </button>
-                )}
+            {addModalOpen && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                role="dialog"
+                aria-modal="true"
+                data-testid="referral-add-contact-modal"
+              >
+                <div className="bg-white rounded-lg p-5 w-full max-w-md shadow-lg space-y-3">
+                  <h2 className="font-semibold text-base" data-testid="referral-add-contact-title">
+                    {t('addContactTitle')} {selected?.label || t('self')}
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    {selected?.role === 'self' || !selected ? t('addContactSelfHint') : t('addContactBranchHint')}
+                  </p>
+                  <form onSubmit={addContact} className="space-y-2" data-testid="referral-add-contact">
+                    <input
+                      type="text"
+                      data-testid="referral-new-name"
+                      value={newName}
+                      onChange={e => setNewName(e.target.value)}
+                      placeholder={t('name')}
+                      className="w-full border rounded px-2 py-1 text-sm"
+                      maxLength={100}
+                    />
+                    <select
+                      data-testid="referral-new-category"
+                      value={newCategory}
+                      onChange={e => setNewCategory(e.target.value)}
+                      className="w-full border rounded px-2 py-1 text-sm"
+                      aria-label={t('category')}
+                    >
+                      {CATEGORIES.map(c => (
+                        <option key={c} value={c}>{CATEGORY_LABELS[c][lang === 'es' ? 'es' : 'en']}</option>
+                      ))}
+                    </select>
+                    <select
+                      data-testid="referral-new-stage"
+                      value={newStage}
+                      onChange={e => setNewStage(e.target.value)}
+                      className="w-full border rounded px-2 py-1 text-sm"
+                      aria-label={t('stage')}
+                    >
+                      {STAGES.map(s => (
+                        <option key={s} value={s}>{STAGE_LABELS[s][lang === 'es' ? 'es' : 'en']}</option>
+                      ))}
+                    </select>
+                    <div className="flex gap-2 justify-end">
+                      <button
+                        type="button"
+                        data-testid="referral-cancel-add"
+                        onClick={() => setAddModalOpen(false)}
+                        className="text-xs border px-3 py-1 rounded"
+                      >
+                        {t('cancel')}
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={saving || !newName.trim()}
+                        className="text-xs bg-green-700 text-white px-3 py-1 rounded disabled:opacity-50"
+                      >
+                        {t('add')}
+                      </button>
+                    </div>
+                  </form>
+                </div>
               </div>
-              <form onSubmit={addContact} className="space-y-2" data-testid="referral-add-contact">
-                <input
-                  type="text"
-                  value={newName}
-                  onChange={e => setNewName(e.target.value)}
-                  placeholder={t('name')}
-                  className="w-full border rounded px-2 py-1 text-sm"
-                  maxLength={100}
-                />
-                <select
-                  value={newCategory}
-                  onChange={e => setNewCategory(e.target.value)}
-                  className="w-full border rounded px-2 py-1 text-sm"
-                  aria-label={t('category')}
-                >
-                  {CATEGORIES.map(c => (
-                    <option key={c} value={c}>{CATEGORY_LABELS[c][lang === 'es' ? 'es' : 'en']}</option>
-                  ))}
-                </select>
-                <select
-                  value={newStage}
-                  onChange={e => setNewStage(e.target.value)}
-                  className="w-full border rounded px-2 py-1 text-sm"
-                  aria-label={t('stage')}
-                >
-                  {STAGES.map(s => (
-                    <option key={s} value={s}>{STAGE_LABELS[s][lang === 'es' ? 'es' : 'en']}</option>
-                  ))}
-                </select>
-                <button
-                  type="submit"
-                  disabled={saving || !newName.trim()}
-                  className="text-xs bg-green-700 text-white px-3 py-1 rounded disabled:opacity-50"
-                >
-                  {t('add')}
-                </button>
-              </form>
-            </section>
+            )}
           </aside>
         </div>
       )}
