@@ -185,10 +185,20 @@ async function main() {
     fail(`initial focused add modal failed: ${modalTitleSelf}`)
   }
   await page.click('[data-testid="referral-cancel-add"]').catch(() => {})
+  await page.waitForFunction(
+    () => !document.querySelector('[data-testid="referral-add-contact-modal"]'),
+    { timeout: 5000 },
+  ).catch(() => {})
   const nonSelf = nodes.find(n => n.role !== 'self' && n.id)
   if (nonSelf) {
     await page.click(`[data-testid="referral-graph-node"][data-node-id="${nonSelf.id}"]`).catch(() => {})
+    await page.waitForFunction(
+      (label) => (document.querySelector('[data-testid="referral-node-panel"]')?.textContent || '').includes(label),
+      { timeout: 5000 },
+      nonSelf.label,
+    ).catch(() => {})
     await page.click('[data-testid="referral-save-and-add"]').catch(() => {})
+    await page.waitForSelector('[data-testid="referral-add-contact-modal"]', { timeout: 15000 }).catch(() => null)
     const modalTitleOther = await page.$eval('[data-testid="referral-add-contact-title"]', el => el.textContent || '').catch(() => '')
     if (modalTitleOther.includes(nonSelf.label)) {
       ok(`add button remains for focused node and modal names ${nonSelf.label}`)
