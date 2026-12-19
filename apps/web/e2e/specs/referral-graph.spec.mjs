@@ -166,14 +166,17 @@ async function main() {
   await page.waitForSelector('[data-testid="referral-graph"]', { timeout: 60000 }).catch(() => {})
   const userGraph = await page.$('[data-testid="referral-graph"]')
   const userNodes = await page.$$('[data-testid="referral-graph-node"]')
-  const addButton = await page.$('[data-testid="referral-add-person"]')
+  const addButton = await page.$('[data-testid="referral-save-and-add"]')
   if (userGraph && userNodes.length > 0 && addButton) {
-    ok(`user page renders graph (${userNodes.length} nodes) and focused add button`)
+    ok(`user page renders graph (${userNodes.length} nodes) and focused card action`)
   } else {
-    fail('user page did not render graph and focused add button')
+    fail('user page did not render graph and focused card action')
   }
   const selfNodeForUi = nodes.find(n => n.role === 'self')
-  await page.click('[data-testid="referral-add-person"]').catch(() => {})
+  const selfFields = await page.$('[data-testid="referral-category-select"]')
+  if (!selfFields) ok('self card hides Relationship, Stage and Notes')
+  else fail('self card should hide Relationship, Stage and Notes')
+  await page.click('[data-testid="referral-save-and-add"]').catch(() => {})
   const modal = await page.waitForSelector('[data-testid="referral-add-contact-modal"]', { timeout: 5000 }).catch(() => null)
   const modalTitleSelf = await page.$eval('[data-testid="referral-add-contact-title"]', el => el.textContent || '').catch(() => '')
   if (modal && selfNodeForUi && modalTitleSelf.includes(selfNodeForUi.label)) {
@@ -185,7 +188,7 @@ async function main() {
   const nonSelf = nodes.find(n => n.role !== 'self' && n.id)
   if (nonSelf) {
     await page.click(`[data-testid="referral-graph-node"][data-node-id="${nonSelf.id}"]`).catch(() => {})
-    await page.click('[data-testid="referral-add-person"]').catch(() => {})
+    await page.click('[data-testid="referral-save-and-add"]').catch(() => {})
     const modalTitleOther = await page.$eval('[data-testid="referral-add-contact-title"]', el => el.textContent || '').catch(() => '')
     if (modalTitleOther.includes(nonSelf.label)) {
       ok(`add button remains for focused node and modal names ${nonSelf.label}`)

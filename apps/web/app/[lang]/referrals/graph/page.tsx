@@ -24,7 +24,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
       title: 'Oikos Map', back: 'Back to referrals', loading: 'Loading...',
       graphError: 'Could not load your graph.',
       addPerson: 'Add person',
-      addFocused: 'Add person as contact of the focused one',
+      saveAdd: 'Save and add contact',
       addContactTitle: 'Add person as a contact of',
       addContactSelfHint: 'This person will be added to your Oikos Map connected to you.',
       addContactBranchHint: 'This person will be added as a contact of the focused person.',
@@ -42,7 +42,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
       title: 'Mapa Oikos', back: 'Volver a referidos', loading: 'Cargando...',
       graphError: 'No se pudo cargar tu grafo.',
       addPerson: 'Agregar persona',
-      addFocused: 'Agregar persona como contacto de la persona enfocada',
+      saveAdd: 'Guardar y agregar contacto',
       addContactTitle: 'Agregar persona como contacto de',
       addContactSelfHint: 'Esta persona se agregará a tu Mapa Oikos conectada contigo.',
       addContactBranchHint: 'Esta persona se agregará como contacto de la persona enfocada.',
@@ -122,8 +122,12 @@ export default function ReferralGraphPage({ params }: PageProps) {
     setNotice('')
   }
 
-  const saveSelected = async () => {
+  const saveSelected = async (openAdd = false) => {
     if (!selected) return
+    if (selected.role === 'self') {
+      if (openAdd) setAddModalOpen(true)
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -151,6 +155,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
       }
       setNotice(t('saved'))
       await load()
+      if (openAdd) setAddModalOpen(true)
     } catch (e: any) {
       setError(e?.message || String(e))
     } finally {
@@ -248,15 +253,6 @@ export default function ReferralGraphPage({ params }: PageProps) {
           </div>
 
           <aside className="space-y-4">
-            <button
-              type="button"
-              data-testid="referral-add-person"
-              disabled={!selected}
-              onClick={() => setAddModalOpen(true)}
-              className="w-full text-sm bg-indigo-600 text-white px-3 py-2 rounded disabled:opacity-50"
-            >
-              {t('addFocused')}
-            </button>
             <section className="border rounded-lg p-4" data-testid="referral-node-panel">
               {selected ? (
                 <div className="space-y-3">
@@ -273,51 +269,67 @@ export default function ReferralGraphPage({ params }: PageProps) {
                       {lang === 'es' ? 'Tu referidor se muestra en tu grafo.' : 'Your referrer is shown in your graph.'}
                     </p>
                   )}
-                  <label className="block text-xs text-gray-600">
-                    <span>{t('category')}</span>
-                    <select
-                      data-testid="referral-category-select"
-                      value={category}
-                      onChange={e => setCategory(e.target.value)}
-                      className="mt-1 w-full border rounded px-2 py-1 text-sm"
-                    >
-                      <option value="">{t('selectCategory')}</option>
-                      {CATEGORIES.map(c => (
-                        <option key={c} value={c}>{CATEGORY_LABELS[c][lang === 'es' ? 'es' : 'en']}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block text-xs text-gray-600">
-                    <span>{t('stage')}</span>
-                    <select
-                      data-testid="referral-stage-select"
-                      value={stage}
-                      onChange={e => setStage(e.target.value)}
-                      className="mt-1 w-full border rounded px-2 py-1 text-sm"
-                    >
-                      <option value="">{t('selectStage')}</option>
-                      {STAGES.map(s => (
-                        <option key={s} value={s}>{STAGE_LABELS[s][lang === 'es' ? 'es' : 'en']}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block text-xs text-gray-600">
-                    <span>{t('notes')}</span>
-                    <textarea
-                      value={notas}
-                      onChange={e => setNotas(e.target.value)}
-                      rows={2}
-                      className="mt-1 w-full border rounded px-2 py-1 text-sm"
-                    />
-                  </label>
-                  <div className="flex gap-2">
+                  {selected.role !== 'self' && (
+                    <>
+                      <label className="block text-xs text-gray-600">
+                        <span>{t('category')}</span>
+                        <select
+                          data-testid="referral-category-select"
+                          value={category}
+                          onChange={e => setCategory(e.target.value)}
+                          className="mt-1 w-full border rounded px-2 py-1 text-sm"
+                        >
+                          <option value="">{t('selectCategory')}</option>
+                          {CATEGORIES.map(c => (
+                            <option key={c} value={c}>{CATEGORY_LABELS[c][lang === 'es' ? 'es' : 'en']}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block text-xs text-gray-600">
+                        <span>{t('stage')}</span>
+                        <select
+                          data-testid="referral-stage-select"
+                          value={stage}
+                          onChange={e => setStage(e.target.value)}
+                          className="mt-1 w-full border rounded px-2 py-1 text-sm"
+                        >
+                          <option value="">{t('selectStage')}</option>
+                          {STAGES.map(s => (
+                            <option key={s} value={s}>{STAGE_LABELS[s][lang === 'es' ? 'es' : 'en']}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block text-xs text-gray-600">
+                        <span>{t('notes')}</span>
+                        <textarea
+                          value={notas}
+                          onChange={e => setNotas(e.target.value)}
+                          rows={2}
+                          className="mt-1 w-full border rounded px-2 py-1 text-sm"
+                        />
+                      </label>
+                    </>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {selected.role !== 'self' && (
+                      <button
+                        type="button"
+                        data-testid="referral-save"
+                        disabled={saving}
+                        onClick={() => saveSelected(false)}
+                        className="text-xs bg-blue-600 text-white px-3 py-1 rounded disabled:opacity-50"
+                      >
+                        {t('save')}
+                      </button>
+                    )}
                     <button
                       type="button"
+                      data-testid="referral-save-and-add"
                       disabled={saving}
-                      onClick={saveSelected}
-                      className="text-xs bg-blue-600 text-white px-3 py-1 rounded disabled:opacity-50"
+                      onClick={() => saveSelected(true)}
+                      className="text-xs bg-indigo-600 text-white px-3 py-1 rounded disabled:opacity-50"
                     >
-                      {t('save')}
+                      {t('saveAdd')}
                     </button>
                     {selectedIsContact && (
                       <button
@@ -329,13 +341,6 @@ export default function ReferralGraphPage({ params }: PageProps) {
                         {t('delete')}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setSelected(null)}
-                      className="text-xs border px-3 py-1 rounded"
-                    >
-                      {t('close')}
-                    </button>
                   </div>
                 </div>
               ) : (

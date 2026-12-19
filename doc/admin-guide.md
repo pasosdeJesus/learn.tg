@@ -71,10 +71,11 @@ The same component is the **personal Oikos Map** at `/{lang}/referrals/graph`
 own node at the center with associated nodes in concentric rings, **who referred
 them**, their own referred users and their private external contacts, with zoom
 controls (`+`, `−`, `Reset`) and scrollbars. The view starts focused on «yo»
-(self); the button **Add person as contact of the focused one / Agregar persona
-como contacto de la persona enfocada** at the right opens a modal (name,
-relationship, stage) whose title names the focused person, so multi-level Oikos
-maps can be built by focusing another node first. It is
+(self), whose card has no Relationship/Stage/Notes fields. At the bottom of the
+focused card are **Save** and **Save and add contact** (no Close button): the
+latter saves and opens a modal (name, relationship, stage) whose title names the
+focused person, so multi-level Oikos maps can be built by focusing another node
+first. It is
 available **only to Christian users**: the API requires
 `usuario.religion_id = 2` (Cristianismo) and returns 403 otherwise; the page
 shows an explanation and a link to the profile, and the link in `/referrals` is
