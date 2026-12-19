@@ -6022,8 +6022,11 @@ CREATE TABLE public.referral_contact (
     notas text,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    parent_contact_id integer,
+    parent_usuario_id integer,
     CONSTRAINT referral_contact_categoria_check CHECK (((categoria)::text = ANY ((ARRAY['family'::character varying, 'friends'::character varying, 'work'::character varying, 'school'::character varying, 'neighbors'::character varying])::text[]))),
-    CONSTRAINT referral_contact_etapa_check CHECK (((etapa)::text = ANY ((ARRAY['pray'::character varying, 'care'::character varying, 'share'::character varying, 'disciple'::character varying])::text[])))
+    CONSTRAINT referral_contact_etapa_check CHECK (((etapa)::text = ANY ((ARRAY['pray'::character varying, 'care'::character varying, 'share'::character varying, 'disciple'::character varying])::text[]))),
+    CONSTRAINT referral_contact_parent_not_both CHECK (((parent_contact_id IS NULL) OR (parent_usuario_id IS NULL)))
 );
 
 
@@ -8829,6 +8832,20 @@ CREATE INDEX idx_referral_contact_owner ON public.referral_contact USING btree (
 
 
 --
+-- Name: idx_referral_contact_parent_contact; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_referral_contact_parent_contact ON public.referral_contact USING btree (parent_contact_id);
+
+
+--
+-- Name: idx_referral_contact_parent_usuario; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_referral_contact_parent_usuario ON public.referral_contact USING btree (parent_usuario_id);
+
+
+--
 -- Name: idx_referral_node_label_owner; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11008,6 +11025,22 @@ ALTER TABLE ONLY public.premium_course_usuario
 
 ALTER TABLE ONLY public.referral_contact
     ADD CONSTRAINT referral_contact_owner_usuario_id_fkey FOREIGN KEY (owner_usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: referral_contact referral_contact_parent_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_contact
+    ADD CONSTRAINT referral_contact_parent_contact_id_fkey FOREIGN KEY (parent_contact_id) REFERENCES public.referral_contact(id) ON DELETE SET NULL;
+
+
+--
+-- Name: referral_contact referral_contact_parent_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_contact
+    ADD CONSTRAINT referral_contact_parent_usuario_id_fkey FOREIGN KEY (parent_usuario_id) REFERENCES public.usuario(id) ON DELETE SET NULL;
 
 
 --

@@ -20,6 +20,8 @@ export interface ReferralGraphNode {
   usuario_id?: number
   contact_id?: number
   owner_usuario_id?: number
+  parent_contact_id?: number | null
+  parent_usuario_id?: number | null
   role?: 'self' | 'referrer' | 'referred' | 'contact' | 'other'
   depth?: number
   categoria?: ReferralCategory | null
@@ -173,25 +175,37 @@ export async function buildUserGraph(db: any, userId: number, maxDepth = 5): Pro
 
   const contacts = await db
     .selectFrom('referral_contact')
-    .select(['id', 'nombre', 'categoria', 'etapa', 'notas'])
+    .select(['id', 'nombre', 'categoria', 'etapa', 'notas', 'parent_contact_id', 'parent_usuario_id'])
     .where('owner_usuario_id', '=', userId)
     .orderBy('id', 'asc')
     .execute()
   for (const contact of contacts) {
     const cid = contactNodeId(Number(contact.id))
+    const parentContactId = contact.parent_contact_id == null ? null : Number(contact.parent_contact_id)
+    const parentUsuarioId = contact.parent_usuario_id == null ? null : Number(contact.parent_usuario_id)
     const node: ReferralGraphNode = {
       id: cid,
       kind: 'contact',
       label: contact.nombre,
       contact_id: Number(contact.id),
       owner_usuario_id: userId,
+      parent_contact_id: parentContactId,
+      parent_usuario_id: parentUsuarioId,
       role: 'contact',
       categoria: contact.categoria as ReferralCategory,
       etapa: contact.etapa as ReferralStage,
       notas: contact.notas,
     }
     nodes.set(cid, node)
-    edges.push({ from: selfId, to: cid, kind: 'contact' })
+    let parentId = selfId
+    if (parentContactId != null) {
+      const parentCid = contactNodeId(parentContactId)
+      if (nodes.has(parentCid)) parentId = parentCid
+    } else if (parentUsuarioId != null) {
+      const parentUid = userNodeId(parentUsuarioId)
+      if (nodes.has(parentUid)) parentId = parentUid
+    }
+    edges.push({ from: parentId, to: cid, kind: 'contact' })
   }
 
   const labelRows = await db

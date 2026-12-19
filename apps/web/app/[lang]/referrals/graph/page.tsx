@@ -23,7 +23,8 @@ export default function ReferralGraphPage({ params }: PageProps) {
     en: {
       title: 'Oikos Map', back: 'Back to referrals', loading: 'Loading...',
       graphError: 'Could not load your graph.',
-      addPerson: 'Add person', name: 'Name', category: 'Relationship', stage: 'Stage',
+      addPerson: 'Add person', addBranch: 'Add branch', branchFrom: 'Add branch from',
+      cancelBranch: 'Cancel branch', name: 'Name', category: 'Relationship', stage: 'Stage',
       notes: 'Notes', save: 'Save', delete: 'Delete', close: 'Close',
       add: 'Add', saved: 'Saved', noSelection: 'Select a person in the graph to add their stage and relationship.',
       self: 'Me', referrer: 'Who referred me', referred: 'Referred by me', contact: 'Added person',
@@ -35,7 +36,8 @@ export default function ReferralGraphPage({ params }: PageProps) {
     es: {
       title: 'Mapa Oikos', back: 'Volver a referidos', loading: 'Cargando...',
       graphError: 'No se pudo cargar tu grafo.',
-      addPerson: 'Agregar persona', name: 'Nombre', category: 'Relación', stage: 'Etapa',
+      addPerson: 'Agregar persona', addBranch: 'Agregar rama', branchFrom: 'Agregar rama desde',
+      cancelBranch: 'Cancelar rama', name: 'Nombre', category: 'Relación', stage: 'Etapa',
       notes: 'Notas', save: 'Guardar', delete: 'Eliminar', close: 'Cerrar',
       add: 'Agregar', saved: 'Guardado', noSelection: 'Pulsa una persona del grafo para asignar su etapa y relación.',
       self: 'Yo', referrer: 'Quien me refirió', referred: 'Mis referidos', contact: 'Persona agregada',
@@ -59,6 +61,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
   const [newStage, setNewStage] = useState<string>('pray')
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
+  const [branchParent, setBranchParent] = useState<GraphNodeLike | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -84,6 +87,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
 
   const selectNode = (node: GraphNodeLike) => {
     setSelected(node)
+    setBranchParent(null)
     setNotice('')
     if (node.kind === 'contact') {
       setCategory(node.categoria || '')
@@ -154,16 +158,23 @@ export default function ReferralGraphPage({ params }: PageProps) {
     setSaving(true)
     setError('')
     try {
+      const payload: Record<string, any> = {
+        nombre: newName.trim(),
+        categoria: newCategory,
+        etapa: newStage,
+      }
+      if (branchParent?.kind === 'contact' && branchParent.contact_id) {
+        payload.parent_contact_id = branchParent.contact_id
+      } else if (branchParent?.kind === 'user' && branchParent.usuario_id) {
+        payload.parent_usuario_id = branchParent.usuario_id
+      }
       await adminFetch('/api/referral/graph/contacts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nombre: newName.trim(),
-          categoria: newCategory,
-          etapa: newStage,
-        }),
+        body: JSON.stringify(payload),
       })
       setNewName('')
+      setBranchParent(null)
       await load()
     } catch (err: any) {
       setError(err?.message || String(err))
@@ -286,6 +297,16 @@ export default function ReferralGraphPage({ params }: PageProps) {
                         {t('delete')}
                       </button>
                     )}
+                    {selected.role !== 'self' && (
+                      <button
+                        type="button"
+                        data-testid="referral-add-branch"
+                        onClick={() => setBranchParent(selected)}
+                        className="text-xs bg-indigo-600 text-white px-3 py-1 rounded"
+                      >
+                        {t('addBranch')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setSelected(null)}
@@ -301,7 +322,21 @@ export default function ReferralGraphPage({ params }: PageProps) {
             </section>
 
             <section className="border rounded-lg p-4">
-              <h2 className="font-semibold text-sm mb-2">{t('addPerson')}</h2>
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <h2 className="font-semibold text-sm">
+                  {branchParent ? `${t('branchFrom')} ${branchParent.label}` : t('addPerson')}
+                </h2>
+                {branchParent && (
+                  <button
+                    type="button"
+                    data-testid="referral-cancel-branch"
+                    onClick={() => setBranchParent(null)}
+                    className="text-xs text-gray-500 underline"
+                  >
+                    {t('cancelBranch')}
+                  </button>
+                )}
+              </div>
               <form onSubmit={addContact} className="space-y-2" data-testid="referral-add-contact">
                 <input
                   type="text"

@@ -1613,6 +1613,8 @@ export interface ReferralContact {
   nombre: string;
   notas: string | null;
   owner_usuario_id: number;
+  parent_contact_id: number | null;
+  parent_usuario_id: number | null;
   updated_at: Generated<Timestamp | null>;
 }
 

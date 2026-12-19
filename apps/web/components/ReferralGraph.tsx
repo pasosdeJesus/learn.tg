@@ -95,10 +95,10 @@ function layoutNodes(nodes: GraphNodeLike[], edges: GraphEdgeLike[]) {
   const byId = new Map<string, GraphNodeLike>()
   for (const n of nodes) byId.set(n.id, n)
 
-  // Oikos Map: si hay un nodo central (el usuario), sus asociados se reparten
-  // en anillos concéntricos alrededor de él.
-  const center = nodes.find(n => n.role === 'self') || (nodes.length === 1 ? nodes[0] : null)
-  if (center) {
+  // Oikos Map: cada componente se dibuja en anillos concéntricos alrededor de
+  // su nodo central (el usuario si está, o el de mayor grado). Los usuarios
+  // aislados van en una rejilla compacta.
+  if (nodes.length <= 2000) {
     const adj = new Map<string, string[]>()
     for (const n of nodes) adj.set(n.id, [])
     for (const e of edges) {
@@ -106,66 +106,122 @@ function layoutNodes(nodes: GraphNodeLike[], edges: GraphEdgeLike[]) {
       adj.get(e.from)!.push(e.to)
       adj.get(e.to)!.push(e.from)
     }
-    const level = new Map<string, number>([[center.id, 0]])
-    const order = [center.id]
-    const queue = [center.id]
-    let head = 0
-    while (head < queue.length) {
-      const id = queue[head++]
-      const lv = level.get(id) || 0
-      for (const nb of adj.get(id) || []) {
-        if (level.has(nb)) continue
-        level.set(nb, lv + 1)
-        queue.push(nb)
-        order.push(nb)
-      }
-    }
-    let maxLevel = Math.max(0, ...Array.from(level.values()))
-    const rest = nodes.filter(n => !level.has(n.id)).sort((a, b) => a.label.localeCompare(b.label))
-    for (const n of rest) {
-      level.set(n.id, maxLevel + 1)
-      order.push(n.id)
-    }
-    const rings = new Map<number, string[]>()
-    for (const id of order) {
-      const lv = level.get(id) || 0
-      if (!rings.has(lv)) rings.set(lv, [])
-      rings.get(lv)!.push(id)
-    }
-    const sortedLevels = Array.from(rings.keys()).sort((a, b) => a - b).filter(lv => lv > 0)
-    let prevRadius = 0
-    const radiusByLevel = new Map<number, number>()
-    for (const lv of sortedLevels) {
-      const count = rings.get(lv)!.length
-      const minRadius = Math.max(prevRadius + 120, 150, (count * 54) / (2 * Math.PI))
-      radiusByLevel.set(lv, minRadius)
-      prevRadius = minRadius
-    }
-    const maxRadius = Math.max(150, prevRadius)
-    const cx = maxRadius + 140
-    const cy = maxRadius + 140
-    const width = Math.max(520, 2 * cx)
-    const height = Math.max(420, 2 * cy)
-    const positions = new Map<string, { x: number; y: number }>()
-    positions.set(center.id, { x: cx, y: cy })
-    for (const lv of sortedLevels) {
-      const ids = rings.get(lv)!.slice().sort((a, b) => {
-        if (lv === 1) {
-          const rank = (id: string) => {
-            const n = byId.get(id)
-            return n?.role === 'referrer' ? 0 : n?.kind === 'contact' ? 2 : 1
-          }
-          return rank(a) - rank(b) || (byId.get(a)?.label || '').localeCompare(byId.get(b)?.label || '')
+    const visited = new Set<string>()
+    const components: string[][] = []
+    for (const n of nodes) {
+      if (visited.has(n.id)) continue
+      const comp: string[] = []
+      const queue = [n.id]
+      visited.add(n.id)
+      let head = 0
+      while (head < queue.length) {
+        const id = queue[head++]
+        comp.push(id)
+        for (const nb of adj.get(id) || []) {
+          if (visited.has(nb)) continue
+          visited.add(nb)
+          queue.push(nb)
         }
-        return (byId.get(a)?.label || '').localeCompare(byId.get(b)?.label || '')
-      })
-      const radius = radiusByLevel.get(lv) || 150
-      ids.forEach((id, i) => {
-        const angle = -Math.PI / 2 + (2 * Math.PI * i) / ids.length
-        positions.set(id, { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) })
-      })
+      }
+      components.push(comp)
     }
-    return { positions, width, height }
+    const groups = components.filter(c => c.length > 1).sort((a, b) => b.length - a.length)
+    const singles = components.filter(c => c.length === 1).map(c => c[0])
+      .sort((a, b) => (byId.get(a)?.label || '').localeCompare(byId.get(b)?.label || ''))
+    const layoutComponent = (comp: string[]) => {
+      const centerId = comp.find(id => byId.get(id)?.role === 'self')
+        || comp.slice().sort((a, b) => (adj.get(b)?.length || 0) - (adj.get(a)?.length || 0))[0]
+      const level = new Map<string, number>([[centerId, 0]])
+      const queue = [centerId]
+      let head = 0
+      while (head < queue.length) {
+        const id = queue[head++]
+        const lv = level.get(id) || 0
+        for (const nb of adj.get(id) || []) {
+          if (level.has(nb)) continue
+          level.set(nb, lv + 1)
+          queue.push(nb)
+        }
+      }
+      const rings = new Map<number, string[]>()
+      for (const id of comp) {
+        const lv = level.get(id) || 0
+        if (!rings.has(lv)) rings.set(lv, [])
+        rings.get(lv)!.push(id)
+      }
+      const sortedLevels = Array.from(rings.keys()).sort((a, b) => a - b).filter(lv => lv > 0)
+      let prevRadius = 0
+      const radiusByLevel = new Map<number, number>()
+      for (const lv of sortedLevels) {
+        const count = rings.get(lv)!.length
+        const minRadius = Math.max(prevRadius + 120, 150, (count * 54) / (2 * Math.PI))
+        radiusByLevel.set(lv, minRadius)
+        prevRadius = minRadius
+      }
+      const maxRadius = Math.max(150, prevRadius)
+      const cx = maxRadius + 60
+      const cy = maxRadius + 60
+      const positions = new Map<string, { x: number; y: number }>()
+      positions.set(centerId, { x: cx, y: cy })
+      for (const lv of sortedLevels) {
+        const ids = rings.get(lv)!.slice().sort((a, b) => {
+          if (lv === 1) {
+            const rank = (id: string) => {
+              const n = byId.get(id)
+              return n?.role === 'referrer' ? 0 : n?.kind === 'contact' ? 2 : 1
+            }
+            return rank(a) - rank(b) || (byId.get(a)?.label || '').localeCompare(byId.get(b)?.label || '')
+          }
+          return (byId.get(a)?.label || '').localeCompare(byId.get(b)?.label || '')
+        })
+        const radius = radiusByLevel.get(lv) || 150
+        ids.forEach((id, i) => {
+          const angle = -Math.PI / 2 + (2 * Math.PI * i) / ids.length
+          positions.set(id, { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) })
+        })
+      }
+      return { positions, width: 2 * cx, height: 2 * cy }
+    }
+    const positions = new Map<string, { x: number; y: number }>()
+    const PACK_WIDTH = 1600
+    const GAP = 40
+    let x = GAP
+    let y = GAP
+    let rowHeight = 0
+    let maxWidth = 0
+    let maxHeight = 0
+    for (const comp of groups) {
+      const l = layoutComponent(comp)
+      if (x > GAP && x + l.width > PACK_WIDTH) {
+        x = GAP
+        y += rowHeight + GAP
+        rowHeight = 0
+      }
+      for (const [id, p] of l.positions.entries()) {
+        positions.set(id, { x: x + p.x, y: y + p.y })
+      }
+      x += l.width + GAP
+      rowHeight = Math.max(rowHeight, l.height)
+      maxWidth = Math.max(maxWidth, x)
+      maxHeight = Math.max(maxHeight, y + rowHeight)
+    }
+    if (singles.length > 0) {
+      y = groups.length > 0 ? y + rowHeight + GAP : GAP
+      const COLS = 20
+      const DX = 96
+      const DY = 68
+      singles.forEach((id, i) => {
+        positions.set(id, { x: GAP + 30 + (i % COLS) * DX, y: y + 30 + Math.floor(i / COLS) * DY })
+      })
+      const rows = Math.ceil(singles.length / COLS)
+      maxWidth = Math.max(maxWidth, GAP + 30 + Math.min(singles.length, COLS) * DX)
+      maxHeight = Math.max(maxHeight, y + 30 + rows * DY)
+    }
+    return {
+      positions,
+      width: Math.max(520, maxWidth + GAP),
+      height: Math.max(420, maxHeight + GAP),
+    }
   }
 
   const children = new Map<string, string[]>()

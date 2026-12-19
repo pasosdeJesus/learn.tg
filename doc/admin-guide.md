@@ -56,18 +56,23 @@ the same way.
 ## Oikos Map / Referral graph (`/{lang}/admin/referrals`)
 
 The verifier can open the **complete referral graph** (`R-#324`, https://github.com/pasosdeJesus/learn.tg/issues/324):
-users are nodes and `referralrelationship` edges show who referred whom. The
-admin graph shows **only accounts and referral edges**: the external contacts
-and private labels each user creates in their own Oikos Map are not returned by
-the admin endpoint. The panel on the right shows the node's id and links to its
-record in **All Users**. Filters: user id / root id, or search by username/name;
-a very large graph is truncated and the page says so.
+users are nodes and `referralrelationship` edges show who referred whom. Both the
+admin graph and the personal map use the same SVG component with a radial layout:
+each connected component is drawn in concentric rings around its central node
+(the user when present, otherwise the highest-degree node) and isolated users in
+a compact grid. The admin graph shows **only accounts and referral edges**: the
+external contacts and private labels each user creates in their own Oikos Map are
+not returned by the admin endpoint. The panel on the right shows the node's id and
+links to its record in **All Users**. Filters: user id / root id, or search by
+username/name; a very large graph is truncated and the page says so.
 
 The same component is the **personal Oikos Map** at `/{lang}/referrals/graph`
 (linked from `/{lang}/referrals` with «Ver mi Mapa Oikos»). It shows the user's
 own node at the center with associated nodes in concentric rings, **who referred
 them**, their own referred users and their private external contacts, with zoom
-controls (`+`, `−`, `Reset`) and scrollbars. It is
+controls (`+`, `−`, `Reset`) and scrollbars. Selecting a node other than «yo»
+shows **Add branch / Agregar rama**, which adds a new external person under that
+node (so multi-level Oikos maps can be built). It is
 available **only to Christian users**: the API requires
 `usuario.religion_id = 2` (Cristianismo) and returns 403 otherwise; the page
 shows an explanation and a link to the profile, and the link in `/referrals` is

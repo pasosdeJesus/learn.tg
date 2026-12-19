@@ -138,6 +138,28 @@ async function main() {
     else fail(`PATCH contact → ${patched.status}`)
   }
 
+  let branchId = null
+  if (contactId) {
+    const branch = await api(`${base}/api/referral/graph/contacts?${q}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nombre: 'E2E Rama', categoria: 'friends', etapa: 'share',
+        parent_contact_id: contactId,
+      }),
+    })
+    branchId = branch.body?.contact?.id
+    const afterBranch = await api(`${base}/api/referral/graph?${q}`)
+    const hasBranchEdge = (afterBranch.body?.edges || []).some(
+      e => e.from === `contact:${contactId}` && e.to === `contact:${branchId}`,
+    )
+    if (branch.status === 201 && branchId && hasBranchEdge) {
+      ok(`Add branch → 201 (#${branchId}, edge contact:${contactId} → contact:${branchId})`)
+    } else {
+      fail(`Add branch failed: ${branch.status} branchId=${branchId} edge=${hasBranchEdge}`)
+    }
+  }
+
   // ── Test 4: user graph page renders and add form exists ──
   console.log('\n── Test 4: user graph page ──')
   await page.goto(`${base}/en/referrals/graph`, { waitUntil: 'domcontentloaded' })
@@ -149,6 +171,13 @@ async function main() {
     ok(`user page renders graph (${userNodes.length} nodes) and add-contact form`)
   } else {
     fail('user page did not render graph and add-contact form')
+  }
+  const nonSelf = nodes.find(n => n.role !== 'self' && n.id)
+  if (nonSelf) {
+    await page.click(`[data-testid="referral-graph-node"][data-node-id="${nonSelf.id}"]`).catch(() => {})
+    const branchButton = await page.$('[data-testid="referral-add-branch"]')
+    if (branchButton) ok('Add branch button appears for a non-self node')
+    else fail('Add branch button did not appear for a non-self node')
   }
   const titleText = await page.evaluate(() => document.querySelector('h1')?.textContent || '')
   if (/Oikos Map|Mapa Oikos/i.test(titleText)) ok(`user page title is Oikos Map (${titleText.trim()})`)
@@ -180,6 +209,11 @@ async function main() {
     fail('no referred user node to label in the local seed')
   }
 
+  if (branchId) {
+    const deletedBranch = await api(`${base}/api/referral/graph/contacts/${branchId}?${q}`, { method: 'DELETE' })
+    if (deletedBranch.status === 200) ok('DELETE branch → 200')
+    else fail(`DELETE branch → ${deletedBranch.status}`)
+  }
   if (contactId) {
     const deleted = await api(`${base}/api/referral/graph/contacts/${contactId}?${q}`, { method: 'DELETE' })
     if (deleted.status === 200) ok('DELETE contact → 200')
