@@ -2,9 +2,17 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
-import { Loader2, Lock, Star, ExternalLink, Share2, Trophy } from 'lucide-react'
+import { Loader2, Lock, Star, ExternalLink, Share2, Trophy, Pencil } from 'lucide-react'
 import { createComponentT } from '@/lib/hooks/useTranslation'
+import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
+import { adminFetch } from '@/lib/admin-fetch'
+import { UserEditModal, type UserItem } from '@/components/admin/AdminWidgets'
 import { IS_PRODUCTION } from '@learn-tg/rewards/lib/config'
+
+const VERIFIER_WALLETS = (process.env.NEXT_PUBLIC_VERIFIER_WALLET || '')
+  .split(',')
+  .map(w => w.trim().toLowerCase())
+  .filter(Boolean)
 
 type PageProps = {
   params: Promise<{ lang: string; id: string }>
@@ -42,8 +50,15 @@ export default function PublicProfilePage({ params }: PageProps) {
   const [error, setError] = useState<string | null>(null)
   const [lang, setId] = useState<{ lang: string; id: string } | null>(null)
   const [copied, setCopied] = useState(false)
+  const { address } = useAuthAddress()
+  const [editUser, setEditUser] = useState<UserItem | null>(null)
+  const [editLoading, setEditLoading] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [refresh, setRefresh] = useState(0)
 
   useEffect(() => { params.then(p => setId(p)) }, [params])
+
+  const isVerifier = !!address && VERIFIER_WALLETS.includes(address.toLowerCase())
 
   const locale = lang?.lang === 'en' ? 'en' : 'es'
   const t = useMemo(() => createComponentT(locale, {
@@ -75,6 +90,8 @@ export default function PublicProfilePage({ params }: PageProps) {
       txAmount: 'Amount',
       txDate: 'Date',
       celoScan: 'Explorer',
+      editUser: 'Edit user',
+      editError: 'Could not load the user for editing.',
     },
     es: {
       loading: 'Cargando perfil...',
@@ -103,6 +120,21 @@ export default function PublicProfilePage({ params }: PageProps) {
       txAmount: 'Monto',
       txDate: 'Fecha',
       celoScan: 'Explorer',
+      editUser: 'Editar usuario',
+      editError: 'No se pudo cargar el usuario para editar.',
+    },
+  }), [locale])
+
+  const adminT = useMemo(() => createComponentT(locale, {
+    en: {
+      editUser: 'Edit User', score: 'Score', profileFields: 'Profile Fields',
+      name: 'Name', pastor: 'Pastor', verifiedFields: 'Verified Fields',
+      saveSuccess: 'Saved', cancel: 'Cancel', save: 'Save', loading: 'Loading...',
+    },
+    es: {
+      editUser: 'Editar Usuario', score: 'Puntaje', profileFields: 'Campos de Perfil',
+      name: 'Nombre', pastor: 'Pastor', verifiedFields: 'Campos Verificados',
+      saveSuccess: 'Guardado', cancel: 'Cancelar', save: 'Guardar', loading: 'Cargando...',
     },
   }), [locale])
 
@@ -117,7 +149,7 @@ export default function PublicProfilePage({ params }: PageProps) {
         setLoading(false)
       })
       .catch(e => { setError(e.message); setLoading(false) })
-  }, [lang])
+  }, [lang, refresh])
 
   if (!lang) return null
 
@@ -150,6 +182,20 @@ export default function PublicProfilePage({ params }: PageProps) {
     { year: 'numeric', month: 'short', day: 'numeric' }
   )
 
+  const openAdminEdit = async () => {
+    if (!profile) return
+    setEditLoading(true)
+    setEditError(null)
+    try {
+      const data = await adminFetch<UserItem>(`/api/admin/user/${profile.id}`)
+      setEditUser(data)
+    } catch {
+      setEditError(t('editError'))
+    } finally {
+      setEditLoading(false)
+    }
+  }
+
   const handleShare = async () => {
     const url = window.location.href
     try {
@@ -176,6 +222,7 @@ export default function PublicProfilePage({ params }: PageProps) {
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       {/* Header */}
+      {editError && <p className="mb-4 text-sm text-red-600">{editError}</p>}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{profile.name}</h1>
@@ -184,6 +231,18 @@ export default function PublicProfilePage({ params }: PageProps) {
           </p>
         </div>
         <div className="flex gap-2 mt-3 sm:mt-0">
+          {isVerifier && (
+            <button
+              type="button"
+              data-testid="admin-edit-user"
+              onClick={openAdminEdit}
+              disabled={editLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-indigo-300 text-indigo-700 hover:bg-indigo-50 transition-colors disabled:opacity-50"
+            >
+              <Pencil className="h-4 w-4" />
+              {editLoading ? t('loading') : t('editUser')}
+            </button>
+          )}
           <button
             onClick={handleShare}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
@@ -346,6 +405,16 @@ export default function PublicProfilePage({ params }: PageProps) {
           </div>
         )}
       </section>
+
+      {editUser && (
+        <UserEditModal
+          lang={locale}
+          t={adminT}
+          user={editUser}
+          onClose={() => setEditUser(null)}
+          onSaved={() => { setEditUser(null); setRefresh(r => r + 1) }}
+        />
+      )}
     </div>
   )
 }

@@ -72,7 +72,7 @@ own node at the center with associated nodes in concentric rings, **who referred
 them**, their own referred users and their private external contacts, with zoom
 controls (`+`, `−`, `Reset`) and scrollbars. The view starts focused on «yo»
 (self), whose card has no Relationship/Stage/Notes fields. At the bottom of the
-focused card are **Save** and **Save and add contact** (no Close button): the
+focused card are **Save** and **Add contact** (no Close button): the
 latter saves and opens a modal (name, relationship, stage) whose title names the
 focused person, so multi-level Oikos maps can be built by focusing another node
 first. It is
@@ -96,7 +96,9 @@ never with a crime label. Region type 2 churches are never published.
 ## The user modal (verification)
 
 Opened from any user row or from a user id (`/{lang}/admin/user/{id}` is the
-standalone page). It is the place where a profile gets verified.
+standalone page). A verifier viewing the public profile `/{lang}/user/{id}` also
+gets an **Edit user** button that opens this same modal. It is the place where a
+profile gets verified.
 
 1. **Profile fields**: the public **display name** (`nusuario`, read-only — it is what
    the public profile and the leaderboard publish), the real name, email, WhatsApp,
@@ -297,6 +299,7 @@ credential (SBT), with the wallet that **holds** it.
   `RecentChurchesWidget`, `UserEditModal`, `ChurchEditModal`),
   `components/admin/CalendarWidget.tsx`, `PremiumPurchasesWidget.tsx`.
 - Pages: `app/[lang]/admin/users/page.tsx`, `app/[lang]/admin/churches/page.tsx`,
-  `app/[lang]/admin/user/[id]/page.tsx`.
+  `app/[lang]/admin/user/[id]/page.tsx`, and the admin edit button on
+  `app/[lang]/user/[id]/page.tsx`.
 - APIs: `app/api/admin/*` (in the `app/api` submodule). Shared selects:
   `components/shared/{ChurchSelector,TownAutocomplete,PhotoUpload,FormSelects}`.

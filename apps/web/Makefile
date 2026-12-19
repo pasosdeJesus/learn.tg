@@ -175,6 +175,7 @@ test-pages:
 		'app/[lang]/church/**/__tests__' \
 		'app/[lang]/metrics/tests' \
 		'app/[lang]/profile/__tests__' \
+		'app/[lang]/user/**/__tests__' \
 		'app/[lang]/settings/tests' \
 		'app/[lang]/[pathPrefix]/__tests__' \
 		'app/[lang]/[pathPrefix]/[pathSuffix]/__tests__' \
