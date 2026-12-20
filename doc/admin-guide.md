@@ -37,8 +37,12 @@ and **Referral Graph** (`/{lang}/admin/referrals`).
 
 ## All Users (`/{lang}/admin/users`)
 
-Table with ID, name (and email), WhatsApp, wallet, country, religion, church, score and actions
-(`View Profile`, `Edit`). Search looks in username, name, email, WhatsApp and wallet with a
+Table with ID, name (and email), WhatsApp, wallet, country, religion, church,
+**Platform Score**, **Profile Score**, **In-App wallet** and actions
+(`View Profile`, `Edit`). Platform Score is the same value as in the leaderboard
+population (dash for users outside it); In-App wallet says **Yes** when the account
+has signed in with the in-app wallet (from `userevent.event_data.wallet_source = 'in-app'`).
+Search looks in username, name, email, WhatsApp and wallet with a
 300 ms debounce. The **Course**, **Country** and **Religion** selects filter the list
 (R-#315): a course filter matches students with a premium purchase of that course or progress
 in one of its guides, and the filters are kept in the URL so a course roster can be linked

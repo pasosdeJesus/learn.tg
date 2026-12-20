@@ -38,7 +38,7 @@ describe('Admin users page (R-#315)', () => {
             id: 1, nombre: 'Test Student', email: 'student@example.com',
             whatsapp: '+232 76 000000', religion_nombre: 'Cristianismo',
             religion_name_english: 'Christianity', pais_nombre: 'Sierra Leona',
-            profilescore: 80,
+            profilescore: 80, platform_score: 42.5, in_app_wallet: true,
           }],
           total: 1,
           pagination: { page: 1, limit: 50, total: 1, totalPages: 1, from: 1, to: 1 },
@@ -76,6 +76,9 @@ describe('Admin users page (R-#315)', () => {
     expect(await screen.findByTestId('user-whatsapp')).toHaveTextContent('+232 76 000000')
     expect(screen.getByTestId('user-email')).toHaveTextContent('student@example.com')
     expect(screen.getByTestId('user-religion')).toHaveTextContent('Christianity')
+    expect(screen.getByTestId('user-platform-score')).toHaveTextContent('42.5')
+    expect(screen.getByTestId('user-profile-score')).toHaveTextContent('80')
+    expect(screen.getByTestId('user-in-app-wallet')).toHaveTextContent('Yes')
     expect(screen.getByTestId('course-filter')).toHaveValue('10')
     expect(screen.getByTestId('country-filter')).toHaveValue('694')
     expect(screen.getByTestId('religion-filter')).toHaveValue('2')

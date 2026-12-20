@@ -3,6 +3,7 @@ import { Kysely, PostgresDialect } from 'kysely'
 import {
   buildLeaderboardQuery,
   buildUserLeaderboardStatsQuery,
+  buildPlatformScoresForUsersQuery,
   getCountriesQuery,
   buildLeaderboardTotalsQuery,
   buildLeaderboardTotalsByCountryQuery,
@@ -99,6 +100,12 @@ describe('buildLeaderboardQuery — privacy and the guide counts (R-#278)', () =
     expect(sql).toContain('as "platform_score"')
   })
 
+  it('does not select or join religion in the public leaderboard', async () => {
+    const { sql } = await compiled()
+
+    expect(sql).not.toContain('religion')
+  })
+
   it('keeps only region type 1 in the board population (R-#278 §4)', async () => {
     const { sql } = await compiled()
 
@@ -150,6 +157,13 @@ describe('buildLeaderboardQuery — privacy and the guide counts (R-#278)', () =
     expect(sql).toContain('"u"."excluir_leaderboard" is not true')
     expect(sql).toContain('COALESCE(p.tipo_region, 1) <> 2')
     expect(sql).not.toContain('limit')
+  })
+
+  it('computes platform scores for a set of admin users from the same board population', () => {
+    const sql = (buildPlatformScoresForUsersQuery(makeDb(), [631, 632]) as any).compile().sql as string
+
+    expect(sql).toContain('as "platform_score"')
+    expect(sql).toContain('"lb"."usuario_id" IN (')
   })
 })
 

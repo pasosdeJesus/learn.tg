@@ -38,7 +38,6 @@ export function Leaderboard({ initialData, lang = 'en' }: LeaderboardProps) {
   const data = apiData?.data || []
   const countries = apiData?.countries || []
   const pagination = apiData?.pagination || { page: 1, limit: 50, total: 0, totalPages: 0 }
-  const rules = apiData?.rules || []
   const totals = apiData?.totals
 
   // Translation helper
@@ -97,7 +96,6 @@ export function Leaderboard({ initialData, lang = 'en' }: LeaderboardProps) {
         onPageChange={handlePageChange}
         isLoading={isLoading}
         lang={lang}
-        rules={rules}
         totals={totals}
       />
 

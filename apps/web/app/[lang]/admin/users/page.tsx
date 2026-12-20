@@ -41,6 +41,8 @@ interface ReligionOption {
 type AdminUserRow = UserItem & {
   religion_nombre?: string | null
   religion_name_english?: string | null
+  platform_score?: number | null
+  in_app_wallet?: boolean
 }
 
 export default function AdminUsersPage({ params }: PageProps) {
@@ -103,7 +105,8 @@ export default function AdminUsersPage({ params }: PageProps) {
       title: 'All Users', accessDenied: 'Access denied. Verifier wallet required.',
       search: 'Search by name, wallet, email, WhatsApp...', loading: 'Loading...',
       id: 'ID', name: 'Name', whatsapp: 'WhatsApp', wallet: 'Wallet', country: 'Country',
-      religion: 'Religion', church: 'Church', score: 'Score', actions: 'Actions',
+      religion: 'Religion', church: 'Church', platformScore: 'Platform Score',
+      profileScore: 'Profile Score', inAppWallet: 'In-App wallet', actions: 'Actions',
       courseFilter: 'Course', countryFilter: 'Country', religionFilter: 'Religion',
       allCourses: 'All courses', allCountries: 'All countries', allReligions: 'All religions',
       viewProfile: 'View Profile', edit: 'Edit', noUsers: 'No users found.',
@@ -113,7 +116,8 @@ export default function AdminUsersPage({ params }: PageProps) {
       title: 'Todos los Usuarios', accessDenied: 'Acceso denegado. Se requiere billetera verificadora.',
       search: 'Buscar por nombre, billetera, email, WhatsApp...', loading: 'Cargando...',
       id: 'ID', name: 'Nombre', whatsapp: 'WhatsApp', wallet: 'Billetera', country: 'País',
-      religion: 'Religión', church: 'Iglesia', score: 'Puntaje', actions: 'Acciones',
+      religion: 'Religión', church: 'Iglesia', platformScore: 'Puntaje de Plataforma',
+      profileScore: 'Puntaje de Perfil', inAppWallet: 'Billetera in-app', actions: 'Acciones',
       courseFilter: 'Curso', countryFilter: 'País', religionFilter: 'Religión',
       allCourses: 'Todos los cursos', allCountries: 'Todos los países', allReligions: 'Todas las religiones',
       viewProfile: 'Ver Perfil', edit: 'Editar', noUsers: 'No se encontraron usuarios.',
@@ -265,7 +269,9 @@ export default function AdminUsersPage({ params }: PageProps) {
                   <th className="px-3 py-2 text-left hidden md:table-cell">{t('country')}</th>
                   <th className="px-3 py-2 text-left hidden md:table-cell">{t('religion')}</th>
                   <th className="px-3 py-2 text-left hidden lg:table-cell">{t('church')}</th>
-                  <th className="px-3 py-2 text-right">{t('score')}</th>
+                  <th className="px-3 py-2 text-right">{t('platformScore')}</th>
+                  <th className="px-3 py-2 text-right">{t('profileScore')}</th>
+                  <th className="px-3 py-2 text-center">{t('inAppWallet')}</th>
                   <th className="px-3 py-2 text-center">{t('actions')}</th>
                 </tr>
               </thead>
@@ -299,10 +305,18 @@ export default function AdminUsersPage({ params }: PageProps) {
                       <td className="px-3 py-2 hidden lg:table-cell text-xs max-w-[120px] truncate">
                         {(u as any).church_name || '—'}
                       </td>
-                      <td className="px-3 py-2 text-right text-xs">
+                      <td className="px-3 py-2 text-right text-xs" data-testid="user-platform-score">
+                        {u.platform_score ?? '—'}
+                      </td>
+                      <td className="px-3 py-2 text-right text-xs" data-testid="user-profile-score">
                         <span className={((u.profilescore ?? 0) >= 50) ? 'text-green-600 font-medium' : 'text-gray-400'}>
                           {u.profilescore ?? '—'}
                         </span>
+                      </td>
+                      <td className="px-3 py-2 text-center text-xs" data-testid="user-in-app-wallet">
+                        {u.in_app_wallet
+                          ? <span className="text-green-600 font-medium">{lang === 'es' ? 'Sí' : 'Yes'}</span>
+                          : '—'}
                       </td>
                       <td className="px-3 py-2 text-center">
                         <div className="flex gap-1 justify-center">

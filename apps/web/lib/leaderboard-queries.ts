@@ -84,7 +84,6 @@ const platformScoreSql = () => sql<number>`ROUND((100 * (${W_GUIDE} * "lb"."n_gu
 // puntaje y el puesto de un estudiante no dependan del filtro del visitante.
 function baseLeaderboardQuery(
   db: Kysely<DB>,
-  includeReligion: boolean,
   { includeOptedOut = false, includeRestrictedRegions = false }: { includeOptedOut?: boolean; includeRestrictedRegions?: boolean } = {},
 ) {
   let query: any = db
@@ -143,10 +142,6 @@ function baseLeaderboardQuery(
       (join) => join.onRef('rr_counts.referrer_id', '=', 'u.id')
     )
 
-  if (includeReligion) {
-    query = query.leftJoin('religion as r', 'u.religion_id', 'r.id')
-  }
-
   let selectFields: any[] = [
     'u.id as usuario_id',
     'u.nusuario as username',
@@ -172,11 +167,6 @@ function baseLeaderboardQuery(
     'rr_counts.cnt',
   ]
 
-  if (includeReligion) {
-    selectFields.push('r.nombre as religion_nombre')
-    groupFields.push('r.nombre')
-  }
-
   query = query.select(selectFields).groupBy(groupFields)
 
   // El tablero deja fuera a quien se excluyo del ranking; el perfil necesita su puntaje
@@ -199,10 +189,9 @@ function baseLeaderboardQuery(
 // Las ventanas se calculan sobre la poblacion completa de L1, antes de cualquier filtro.
 function normalizedLeaderboardQuery(
   db: Kysely<DB>,
-  includeReligion: boolean,
   opts: { includeOptedOut?: boolean; includeRestrictedRegions?: boolean } = {},
 ) {
-  const base: any = baseLeaderboardQuery(db, includeReligion, opts)
+  const base: any = baseLeaderboardQuery(db, opts)
   return db.selectFrom(base.as('lb')).selectAll('lb').select(NORMALIZED_FIELDS)
 }
 
@@ -212,10 +201,9 @@ function normalizedLeaderboardQuery(
 // el visitante ordene ni del filtro de pais.
 function scoredLeaderboardQuery(
   db: Kysely<DB>,
-  includeReligion: boolean,
   opts: { includeOptedOut?: boolean; includeRestrictedRegions?: boolean } = {},
 ) {
-  const normalized: any = normalizedLeaderboardQuery(db, includeReligion, opts)
+  const normalized: any = normalizedLeaderboardQuery(db, opts)
   return db
     .selectFrom(normalized.as('lb'))
     .selectAll('lb')
@@ -228,13 +216,12 @@ function scoredLeaderboardQuery(
 // ── L4: la consulta del tablero ─────────────────────────────────────────
 export async function buildLeaderboardQuery(
   db: Kysely<DB>,
-  params: LeaderboardQueryParams,
-  includeReligion: boolean = false
+  params: LeaderboardQueryParams
 ) {
   const { sortBy = 'platform_score', sortOrder = 'desc', country, page = 1, limit = 50 } = params
   const offset = (page - 1) * limit
 
-  const scored: any = scoredLeaderboardQuery(db, includeReligion)
+  const scored: any = scoredLeaderboardQuery(db)
 
   let query: any = db
     .selectFrom(scored.as('lb'))
@@ -277,7 +264,7 @@ export async function buildLeaderboardQuery(
 // tablero, filtrada al usuario DESPUES de calcular las ventanas (si el filtro fuera dentro,
 // el puesto seria 1). Un usuario de region tipo 2 no tiene fila: no esta en la poblacion.
 export function buildUserLeaderboardStatsQuery(db: Kysely<DB>, userId: number): any {
-  const scored: any = scoredLeaderboardQuery(db, false)
+  const scored: any = scoredLeaderboardQuery(db)
 
   return db
     .selectFrom(scored.as('lb'))
@@ -301,11 +288,38 @@ export async function getUserLeaderboardStats(
   }
 }
 
+// Puntaje de plataforma de varios usuarios a la vez (para el listado de /admin/users).
+// Se calcula con la misma poblacion del tablero (region tipo 1, sin excluidos): quien no
+// pertenece a ella no tiene platform_score (null).
+export function buildPlatformScoresForUsersQuery(db: Kysely<DB>, userIds: number[]): any {
+  const scored: any = scoredLeaderboardQuery(db)
+  return db
+    .selectFrom(scored.as('lb'))
+    .select([
+      sql<number>`"lb"."usuario_id"`.as('usuario_id'),
+      sql<number>`"lb"."platform_score"`.as('platform_score'),
+    ])
+    .where(sql<boolean>`"lb"."usuario_id" IN (${sql.join(userIds.map((id) => sql`${id}`), sql`, `)})`)
+}
+
+export async function getPlatformScoresForUsers(
+  db: Kysely<DB>,
+  userIds: number[]
+): Promise<Map<number, number | null>> {
+  const scores = new Map<number, number | null>()
+  if (userIds.length === 0) return scores
+  const rows: any[] = await buildPlatformScoresForUsersQuery(db, userIds).execute()
+  for (const row of rows) {
+    scores.set(Number(row.usuario_id), row.platform_score == null ? null : Number(row.platform_score))
+  }
+  return scores
+}
+
 // Puntaje en guias de un usuario que no esta en el tablero (se excluyo o es de region tipo
 // 2): no tiene puesto, pero su trabajo si se publica. Es la unica cifra del tablero que no
 // depende de la poblacion, asi que se puede leer sola.
 export async function getUserGuideScore(db: Kysely<DB>, userId: number): Promise<number> {
-  const base: any = baseLeaderboardQuery(db, false, { includeOptedOut: true, includeRestrictedRegions: true })
+  const base: any = baseLeaderboardQuery(db, { includeOptedOut: true, includeRestrictedRegions: true })
   const row = await db
     .selectFrom(base.as('lb'))
     .select([sql<number>`"lb"."guide_score"`.as('guide_score')])
@@ -416,8 +430,7 @@ export async function getLeaderboardTotalsByCountry(db: Kysely<DB>) {
 
 export async function getLeaderboardData(
   db: Kysely<DB>,
-  params: LeaderboardQueryParams,
-  includeReligion: boolean = false
+  params: LeaderboardQueryParams
 ) {
   // Paginado con el helper de `m` (R-#81): normaliza la página y describe la respuesta.
   // `page`/`limit` siguen siendo los nombres públicos de la ruta; aquí se normalizan otra vez
@@ -427,7 +440,7 @@ export async function getLeaderboardData(
     { defaultLimit: DEFAULT_LIMIT, maxLimit: MAX_LIMIT },
   )
   const run = async (page: number, limit: number) => {
-    const query = await buildLeaderboardQuery(db, { ...params, page, limit }, includeReligion)
+    const query = await buildLeaderboardQuery(db, { ...params, page, limit })
     return query.execute()
   }
 
@@ -471,7 +484,6 @@ export async function getLeaderboardData(
         guide_score: Number(row.guide_score),
         platform_score: Number(row.platform_score),
         canonical_rank: Number(row.canonical_rank),
-        religion: row.religion_nombre,
       })),
     totals,
     // La meta del helper: total, página efectiva, la pedida, límite, totalPages, from/to,

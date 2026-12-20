@@ -2,7 +2,6 @@
 
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { useState, useMemo } from 'react'
-import { Ability } from '@casl/ability'
 import Link from 'next/link'
 import {
   Table,
@@ -35,7 +34,6 @@ interface LeaderboardTableProps {
   onPageChange?: (page: number) => void
   isLoading?: boolean
   lang?: string
-  rules?: Array<{ action: string; subject: string }>
   totals?: {
     totalUsers: number
     totalUsersWithSLEARN: number
@@ -57,13 +55,12 @@ export function LeaderboardTable({
   onPageChange,
   isLoading = false,
   lang = 'en',
-  rules = [],
   totals,
 }: LeaderboardTableProps) {
   // Translation helper
   const t = useMemo(() => createComponentT(lang, {
-    en: { rank: 'Rank', user: 'User', ctry: 'Ctry', country: 'Country', religion: 'Religion', profileScore: 'Profile Score', platformScore: 'Platform Score', slearn: 'SLEARN', scholarship: 'Scholarship (USDT)', ubi: 'UBI (CELO)', donations: 'Donations (USDT)', sbt: 'SBTs', guideScore: 'Guide Score', guidesApproved: 'Approved', guidesUsdt: 'Paid USDT', guidesSlearn: 'Paid SLEARN', referrals: 'Referrals', noData: 'No data available', unknown: 'Unknown', totalUsers: 'Total Users', usersWithSLEARN: 'Users with SLEARN', totalSLEARN: 'Total SLEARN', scholarships: 'Scholarships', donationsLabel: 'Donations', showing: 'Showing {{0}} of {{1}} users', previous: 'Previous', pageOf: 'Page {{0}} of {{1}}', next: 'Next' },
-    es: { rank: 'Posición', user: 'Usuario', ctry: 'País', country: 'País', religion: 'Religión', profileScore: 'Puntaje de Perfil', platformScore: 'Puntaje de Plataforma', slearn: 'SLEARN', scholarship: 'Beca (USDT)', ubi: 'UBI (CELO)', donations: 'Donaciones (USDT)', sbt: 'SBTs', guideScore: 'Puntaje en Guías', guidesApproved: 'Aprobadas', guidesUsdt: 'Pagadas USDT', guidesSlearn: 'Pagadas SLEARN', referrals: 'Referidos', noData: 'No hay datos disponibles', unknown: 'Desconocido', totalUsers: 'Total Usuarios', usersWithSLEARN: 'Usuarios con SLEARN', totalSLEARN: 'Total SLEARN', scholarships: 'Becas', donationsLabel: 'Donaciones', showing: 'Mostrando {{0}} de {{1}} usuarios', previous: 'Anterior', pageOf: 'Página {{0}} de {{1}}', next: 'Siguiente' },
+    en: { rank: 'Rank', user: 'User', ctry: 'Ctry', country: 'Country', profileScore: 'Profile Score', platformScore: 'Platform Score', slearn: 'SLEARN', scholarship: 'Scholarship (USDT)', ubi: 'UBI (CELO)', donations: 'Donations (USDT)', sbt: 'SBTs', guideScore: 'Guide Score', guidesApproved: 'Approved', guidesUsdt: 'Paid USDT', guidesSlearn: 'Paid SLEARN', referrals: 'Referrals', noData: 'No data available', unknown: 'Unknown', totalUsers: 'Total Users', usersWithSLEARN: 'Users with SLEARN', totalSLEARN: 'Total SLEARN', scholarships: 'Scholarships', donationsLabel: 'Donations', showing: 'Showing {{0}} of {{1}} users', previous: 'Previous', pageOf: 'Page {{0}} of {{1}}', next: 'Next' },
+    es: { rank: 'Posición', user: 'Usuario', ctry: 'País', country: 'País', profileScore: 'Puntaje de Perfil', platformScore: 'Puntaje de Plataforma', slearn: 'SLEARN', scholarship: 'Beca (USDT)', ubi: 'UBI (CELO)', donations: 'Donaciones (USDT)', sbt: 'SBTs', guideScore: 'Puntaje en Guías', guidesApproved: 'Aprobadas', guidesUsdt: 'Pagadas USDT', guidesSlearn: 'Pagadas SLEARN', referrals: 'Referidos', noData: 'No hay datos disponibles', unknown: 'Desconocido', totalUsers: 'Total Usuarios', usersWithSLEARN: 'Usuarios con SLEARN', totalSLEARN: 'Total SLEARN', scholarships: 'Becas', donationsLabel: 'Donaciones', showing: 'Mostrando {{0}} de {{1}} usuarios', previous: 'Anterior', pageOf: 'Página {{0}} de {{1}}', next: 'Siguiente' },
   }), [lang])
 
   const handleSort = (field: SortField) => {
@@ -97,11 +94,6 @@ export function LeaderboardTable({
   // Calculate rank based on position in data (considering pagination)
   const startRank = pagination ? (pagination.page - 1) * pagination.limit + 1 : 1
 
-  const ability = useMemo(() => {
-    return new Ability(rules as any)
-  }, [rules])
-  const canViewReligion = ability.can('view_religion', 'User')
-
   return (
     <div className="space-y-4">
       <div className="rounded-md border">
@@ -117,9 +109,6 @@ export function LeaderboardTable({
                 <span className="md:hidden">{t('ctry')}</span>
                 <span className="hidden md:inline">{t('country')}</span>
               </TableHead>
-              {canViewReligion && (
-                <TableHead>{t('religion')}</TableHead>
-              )}
               <TableHead className="text-right">
                 <SortableHeader field="platform_score">{t('platformScore')}</SortableHeader>
               </TableHead>
@@ -177,9 +166,6 @@ export function LeaderboardTable({
                   <TableCell><div className="h-4 bg-muted rounded w-8"></div></TableCell>
                   <TableCell><div className="h-4 bg-muted rounded w-24"></div></TableCell>
                   <TableCell><div className="h-4 bg-muted rounded w-16"></div></TableCell>
-                  {canViewReligion && (
-                    <TableCell><div className="h-4 bg-muted rounded w-16"></div></TableCell>
-                  )}
                   <TableCell className="text-right"><div className="h-4 bg-muted rounded w-12 ml-auto"></div></TableCell>
                   <TableCell className="text-right"><div className="h-4 bg-muted rounded w-12 ml-auto"></div></TableCell>
                   <TableCell className="text-right"><div className="h-4 bg-muted rounded w-12 ml-auto"></div></TableCell>
@@ -196,7 +182,7 @@ export function LeaderboardTable({
               ))
             ) : data.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={16} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={15} className="text-center py-8 text-muted-foreground">
                   {t('noData')}
                 </TableCell>
               </TableRow>
@@ -220,9 +206,6 @@ export function LeaderboardTable({
                       </span>
                     </div>
                   </TableCell>
-                  {canViewReligion && (
-                    <TableCell>{row.religion || '-'}</TableCell>
-                  )}
                   <TableCell className="text-right font-mono font-bold text-amber-700">
                     {row.platform_score ?? '-'}
                   </TableCell>

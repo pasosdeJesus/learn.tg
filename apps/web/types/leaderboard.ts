@@ -26,7 +26,6 @@ export interface LeaderboardRow {
   // Puesto canonico del estudiante (ROW_NUMBER() sobre el orden canonico compartido
   // con el perfil, R-#278 §4). No depende del orden que el visitante elija.
   canonical_rank?: number
-  religion?: string | null
 }
 
 export interface LeaderboardQueryParams {
@@ -40,7 +39,6 @@ export interface LeaderboardQueryParams {
 
 export interface LeaderboardResponse {
   data: LeaderboardRow[]
-  rules?: Array<{ action: string; subject: string }>
   totals?: {
     totalUsers: number
     totalUsersWithSLEARN: number
