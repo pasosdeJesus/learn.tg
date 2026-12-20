@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   CHUNK_RELOAD_KEY,
   isChunkLoadError,
+  isEditableElement,
+  isSafeToReload,
   shouldReloadForChunkError,
 } from '../sw-recovery'
 
@@ -60,5 +62,41 @@ describe('shouldReloadForChunkError', () => {
       setItem: () => { throw new Error('blocked') },
     }
     expect(shouldReloadForChunkError(storage, 1000)).toBe(true)
+  })
+})
+
+describe('isSafeToReload', () => {
+  const fakeDoc = (opts: { activeTag?: string; dialog?: boolean }) => ({
+    activeElement: opts.activeTag ? { tagName: opts.activeTag } : null,
+    querySelector: (selector: string) =>
+      opts.dialog && selector.includes('[role="dialog"]') ? {} : null,
+  }) as any
+
+  it('is safe when there is no dialog and no editable field focused', () => {
+    expect(isSafeToReload(fakeDoc({}))).toBe(true)
+  })
+
+  it('is unsafe while a dialog is open', () => {
+    expect(isSafeToReload(fakeDoc({ dialog: true }))).toBe(false)
+  })
+
+  it('is unsafe while an input, textarea or select is focused', () => {
+    for (const tag of ['INPUT', 'TEXTAREA', 'SELECT']) {
+      expect(isSafeToReload(fakeDoc({ activeTag: tag }))).toBe(false)
+    }
+  })
+
+  it('handles contenteditable elements', () => {
+    expect(isEditableElement({
+      tagName: 'DIV',
+      isContentEditable: true,
+      getAttribute: () => null,
+    } as any)).toBe(true)
+    expect(isEditableElement({
+      tagName: 'DIV',
+      isContentEditable: false,
+      getAttribute: () => 'true',
+    } as any)).toBe(true)
+    expect(isEditableElement(null)).toBe(false)
   })
 })

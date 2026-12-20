@@ -209,6 +209,12 @@ async function testLeaderboardAPI(lang) {
       if (data.data?.length && !hasRowFields) {
         return { success: false, error: 'faltan platform_score, profilescore o referral_count' };
       }
+      // La columna de religión se retiró del leaderboard (vive en /admin/users).
+      const exposesReligion = (data.data || []).some((row) => 'religion' in row);
+      if (exposesReligion || data.rules !== undefined) {
+        return { success: false, error: 'el leaderboard expone religión o reglas de religión' };
+      }
+      console.log('   • Sin campo de religión ni reglas de religión: ✅');
       console.log(`   • Conteos por guía (R-#278): ${hasGuideCounts ? '✅' : '❌'}`);
       if (data.data?.length && hasGuideCounts) {
         console.log(

@@ -109,6 +109,35 @@ describe('ServiceWorkerRegistrar (R-#240)', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
+  it('defers the reload while a dialog is open and reloads once it closes', async () => {
+    render(<ServiceWorkerRegistrar />)
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    document.body.appendChild(dialog)
+
+    act(() => { swListeners['controllerchange']?.() })
+    expect(reload).not.toHaveBeenCalled()
+
+    dialog.remove()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)) })
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('defers the reload while typing in an input and reloads on blur', async () => {
+    render(<ServiceWorkerRegistrar />)
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    input.focus()
+
+    act(() => { swListeners['controllerchange']?.() })
+    expect(reload).not.toHaveBeenCalled()
+
+    input.blur()
+    input.remove()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)) })
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
   it('reloads once on a ChunkLoadError and does not loop', () => {
     render(<ServiceWorkerRegistrar />)
     act(() => {

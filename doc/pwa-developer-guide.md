@@ -95,7 +95,11 @@ https://github.com/pasosdeJesus/learn.tg/issues/272 §10). As a runtime NetworkF
 offline from `learntg-pages` after the first visit. The client also recovers on its
 own: `components/ServiceWorkerRegistrar.tsx` reloads once when the controller changes
 (only if one already existed) and once on a `ChunkLoadError`, guarded by
-`sessionStorage` (`lib/sw-recovery.ts`) so a persistent failure does not loop.
+`sessionStorage` (`lib/sw-recovery.ts`) so a persistent failure does not loop. The
+controller-change reload is **deferred** while a modal dialog is open or an editable
+field is focused (`isSafeToReload`), so a deploy done while someone is typing the
+in-app wallet password does not close the dialog; it reloads once the dialog closes or
+the field loses focus.
 
 Consequence for a **downloaded** course (R-#256): a guide that was never opened
 online has no entry in `learntg-pages`, so offline navigation to it falls back to

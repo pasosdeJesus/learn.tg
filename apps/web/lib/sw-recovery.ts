@@ -41,3 +41,28 @@ export function shouldReloadForChunkError(
     return true
   }
 }
+
+/** True si el elemento es un campo donde el usuario puede estar escribiendo. */
+export function isEditableElement(element: Element | null | undefined): boolean {
+  if (!element) return false
+  const tag = element.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  if ((element as HTMLElement).isContentEditable) return true
+  const editable = element.getAttribute?.('contenteditable')
+  return editable === '' || editable === 'true'
+}
+
+/**
+ * Recargar no es seguro mientras hay un diálogo modal abierto o el foco está en
+ * un campo editable: perdería lo que el usuario está escribiendo (p. ej. la clave
+ * de la billetera in-app al desbloquearla tras un despliegue). En ese caso se
+ * espera a que cierre el diálogo o se suelte el campo.
+ */
+export function isSafeToReload(
+  doc: Pick<Document, 'activeElement' | 'querySelector'> | null | undefined,
+): boolean {
+  if (!doc) return true
+  if (doc.querySelector('[role="dialog"], [aria-modal="true"]')) return false
+  if (isEditableElement(doc.activeElement)) return false
+  return true
+}
