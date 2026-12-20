@@ -341,6 +341,7 @@ export function UserEditModal({ lang, t, user, onClose, onSaved }: { lang: strin
       'position_israel_gaza',
       'passport_name', 'passport_nationality',
       'place_of_worship', 'place_of_worship_location', 'church_id', 'church_relationship',
+      'pastor_name', 'pastor_whatsapp',
       'registration', 'denomination',
       'city_id',
       'proposed_date_of_interview', 'conducted_date_of_interview']) {
@@ -485,6 +486,8 @@ export function UserEditModal({ lang, t, user, onClose, onSaved }: { lang: strin
             <p><strong>{lang === 'es' ? 'Nombre' : 'Name'}:</strong> {registeredChurch?.name || '…'}</p>
             <p><strong>{lang === 'es' ? 'Ciudad' : 'City'}:</strong> {registeredChurch?.city_name || registeredChurch?.city_db_name || '…'}</p>
             {registeredChurch?.country_name ? <p><strong>{lang === 'es' ? 'País' : 'Country'}:</strong> {registeredChurch.country_name}</p> : null}
+            {registeredChurch?.pastor_name ? <p><strong>{t('pastor')}:</strong> {registeredChurch.pastor_name}</p> : null}
+            {registeredChurch?.pastor_whatsapp ? <p><strong>WhatsApp:</strong> {registeredChurch.pastor_whatsapp}</p> : null}
           </div>
         ) : (
           // Iglesia aún no registrada: la declaración del usuario, más el contacto
@@ -513,13 +516,29 @@ export function UserEditModal({ lang, t, user, onClose, onSaved }: { lang: strin
                 className="w-full border rounded px-2 py-1 text-sm text-gray-900 bg-white"
                 placeholder={lang === 'es' ? 'Nombre de iglesia/mezquita...' : 'Church/mosque name...'} />
             </div>
-            {(form.pastor_name || form.pastor_whatsapp) ? (
-              <div className="bg-blue-50 border border-blue-200 rounded p-3 text-sm" data-testid="user-pastor-info">
-                <p className="text-xs text-gray-500 mb-1">{lang === 'es' ? 'Pastor (iglesia aún no registrada)' : 'Pastor (church not registered yet)'}</p>
-                {form.pastor_name ? <p><strong>Pastor:</strong> {form.pastor_name}</p> : null}
-                {form.pastor_whatsapp ? <p><strong>WhatsApp:</strong> {form.pastor_whatsapp}</p> : null}
+            <div className="bg-blue-50 border border-blue-200 rounded p-3 text-sm space-y-2" data-testid="user-pastor-info">
+              <p className="text-xs text-gray-500">{lang === 'es' ? 'Pastor (iglesia aún no registrada)' : 'Pastor (church not registered yet)'}</p>
+              <div>
+                <label className="block text-xs text-gray-500 mb-0.5">{lang === 'es' ? 'Nombre del pastor' : 'Pastor name'}</label>
+                <input
+                  type="text"
+                  data-testid="user-pastor-name"
+                  value={form.pastor_name || ''}
+                  onChange={e => setF('pastor_name', e.target.value)}
+                  className="w-full border rounded px-2 py-1 text-sm text-gray-900 bg-white"
+                />
               </div>
-            ) : null}
+              <div>
+                <label className="block text-xs text-gray-500 mb-0.5">{lang === 'es' ? 'WhatsApp del pastor' : 'Pastor WhatsApp'}</label>
+                <input
+                  type="text"
+                  data-testid="user-pastor-whatsapp"
+                  value={form.pastor_whatsapp || ''}
+                  onChange={e => setF('pastor_whatsapp', e.target.value)}
+                  className="w-full border rounded px-2 py-1 text-sm text-gray-900 bg-white"
+                />
+              </div>
+            </div>
           </>
         )}
         {isChristian && (

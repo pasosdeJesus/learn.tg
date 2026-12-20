@@ -140,19 +140,19 @@ describe('UserEditModal — church data depends on whether the church is registe
     await waitFor(() => {
       expect(screen.getByTestId('user-pastor-info')).toBeTruthy()
     })
-    const pastor = screen.getByTestId('user-pastor-info').textContent || ''
-    expect(pastor).toContain('Pastor Juan')
-    expect(pastor).toContain('+23276123456')
+    expect((screen.getByTestId('user-pastor-name') as HTMLInputElement).value).toBe('Pastor Juan')
+    expect((screen.getByTestId('user-pastor-whatsapp') as HTMLInputElement).value).toBe('+23276123456')
     expect(screen.queryByTestId('user-church-registered')).toBeNull()
     // La ciudad y el nombre declarados siguen visibles y editables.
     expect(screen.getByText('City of Place of Worship')).toBeTruthy()
     expect(screen.getByPlaceholderText('Church/mosque name...')).toBeTruthy()
   })
 
-  it('shows the registered church name and location and hides the declared data and the pastor', async () => {
+  it('shows the registered church name, location, pastor and WhatsApp and hides the declared data', async () => {
     mockAdminFetch.mockImplementation((url: string) =>
       Promise.resolve(String(url).includes('/api/admin/church/7')
-        ? { id: 7, name: 'Iglesia Registrada', city_name: 'Freetown', country_name: 'Sierra Leone' }
+        ? { id: 7, name: 'Iglesia Registrada', city_name: 'Freetown', country_name: 'Sierra Leone',
+            pastor_name: 'Pastor Iglesia', pastor_whatsapp: '+23276999999' }
         : {}))
 
     await act(async () => {
@@ -174,12 +174,41 @@ describe('UserEditModal — church data depends on whether the church is registe
     expect(iglesia).toContain('Iglesia Registrada')
     expect(iglesia).toContain('Freetown')
     expect(iglesia).toContain('Sierra Leone')
-    // Ni la declaración del usuario ni el contacto del pastor.
+    expect(iglesia).toContain('Pastor Iglesia')
+    expect(iglesia).toContain('+23276999999')
+    // Ni la declaración del usuario ni su contacto del pastor.
     expect(screen.queryByTestId('user-pastor-info')).toBeNull()
     expect(screen.queryByPlaceholderText('Church/mosque name...')).toBeNull()
     expect(screen.queryByText('City of Place of Worship')).toBeNull()
     expect(document.body.textContent || '').not.toContain('Pastor Juan')
     expect(document.body.textContent || '').not.toContain('Iglesia Declarada')
+  })
+
+  it('saves the edited pastor name and WhatsApp for an unregistered church', async () => {
+    mockAdminFetch.mockResolvedValue({})
+
+    await act(async () => {
+      render(React.createElement(UserEditModal, {
+        lang: 'en', t,
+        user: { id: 1, nombre: 'Ana', church_id: null, pastor_name: 'Pastor Juan', pastor_whatsapp: '+23276123456' } as any,
+        onClose: () => {}, onSaved: () => {},
+      }))
+    })
+
+    await waitFor(() => expect(screen.getByTestId('user-pastor-whatsapp')).toBeTruthy())
+    fireEvent.change(screen.getByTestId('user-pastor-name'), { target: { value: 'Pastor Pedro' } })
+    fireEvent.change(screen.getByTestId('user-pastor-whatsapp'), { target: { value: '+23276999888' } })
+    await act(async () => {
+      fireEvent.click(screen.getByText('save'))
+    })
+
+    await waitFor(() => {
+      const patch = mockAdminFetch.mock.calls.find((c: any[]) => c[1]?.method === 'PATCH')
+      expect(patch).toBeTruthy()
+      const body = JSON.parse((patch as any[])[1].body)
+      expect(body.pastor_name).toBe('Pastor Pedro')
+      expect(body.pastor_whatsapp).toBe('+23276999888')
+    })
   })
 
   it('shows the church registration number and document when the user is a pastor', async () => {

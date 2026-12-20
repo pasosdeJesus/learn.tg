@@ -107,12 +107,12 @@ profile gets verified.
 2. **Church data depends on whether the church exists** (`usuario.church_id`):
    - **Church not in the `church` table yet**: the modal keeps the declared
      church name (*Place of Worship*) and the autocompleted town (*City of Place
-     of Worship*), and adds a block with the **pastor name and WhatsApp** so you
-     can contact the pastor. For a lead pastor or co-pastor it also shows the
+     of Worship*), and shows the **pastor name and WhatsApp** (editable by the
+     verifier) so you can contact the pastor. For a lead pastor or co-pastor it also shows the
      **registration number, the denomination and the registration document
      (editable by the verifier)**.
-   - **Church already registered**: the modal shows only the church's canonical
-     **name and location** and hides the declaration and the pastor contact.
+   - **Church already registered**: the modal shows the church's canonical
+     **name, location, pastor and pastor WhatsApp** and hides the declaration.
 
    The church controls (items 3, 4 and 6) appear **only for Christians**
    (`usuario.religion_id = 2`, R-#281). For any other religion the modal hides
