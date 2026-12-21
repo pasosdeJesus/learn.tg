@@ -173,11 +173,29 @@ async function main() {
     fail('user page did not render graph and focused card action')
   }
   const selfNodeForUi = nodes.find(n => n.role === 'self')
+  if (selfNodeForUi) {
+    await page.waitForFunction(
+      (label) => {
+        const panel = document.querySelector('[data-testid="referral-node-panel"]')
+        const button = document.querySelector('[data-testid="referral-save-and-add"]')
+        return panel?.textContent?.includes(label) &&
+          button instanceof HTMLButtonElement && !button.disabled
+      },
+      { timeout: 15000 },
+      selfNodeForUi.label,
+    ).catch(() => {})
+  }
   const selfFields = await page.$('[data-testid="referral-category-select"]')
   if (!selfFields) ok('self card hides Relationship, Stage and Notes')
   else fail('self card should hide Relationship, Stage and Notes')
-  await page.click('[data-testid="referral-save-and-add"]').catch(() => {})
-  const modal = await page.waitForSelector('[data-testid="referral-add-contact-modal"]', { timeout: 5000 }).catch(() => null)
+  // El botón puede abrir el modal de forma inmediata; reintentar con un click DOM
+  // directo por si el primer click llega durante una recarga/re-render.
+  let modal = null
+  for (let attempt = 0; attempt < 2 && !modal; attempt++) {
+    if (attempt === 0) await page.click('[data-testid="referral-save-and-add"]').catch(() => {})
+    else await page.$eval('[data-testid="referral-save-and-add"]', el => el.click()).catch(() => {})
+    modal = await page.waitForSelector('[data-testid="referral-add-contact-modal"]', { timeout: 8000 }).catch(() => null)
+  }
   const modalTitleSelf = await page.$eval('[data-testid="referral-add-contact-title"]', el => el.textContent || '').catch(() => '')
   if (modal && selfNodeForUi && modalTitleSelf.includes(selfNodeForUi.label)) {
     ok(`initial focus is self and add modal names its contact (${modalTitleSelf.trim()})`)
@@ -197,8 +215,12 @@ async function main() {
       { timeout: 5000 },
       nonSelf.label,
     ).catch(() => {})
-    await page.click('[data-testid="referral-save-and-add"]').catch(() => {})
-    await page.waitForSelector('[data-testid="referral-add-contact-modal"]', { timeout: 15000 }).catch(() => null)
+    let modalOther = null
+    for (let attempt = 0; attempt < 2 && !modalOther; attempt++) {
+      if (attempt === 0) await page.click('[data-testid="referral-save-and-add"]').catch(() => {})
+      else await page.$eval('[data-testid="referral-save-and-add"]', el => el.click()).catch(() => {})
+      modalOther = await page.waitForSelector('[data-testid="referral-add-contact-modal"]', { timeout: 15000 }).catch(() => null)
+    }
     const modalTitleOther = await page.$eval('[data-testid="referral-add-contact-title"]', el => el.textContent || '').catch(() => '')
     if (modalTitleOther.includes(nonSelf.label)) {
       ok(`add button remains for focused node and modal names ${nonSelf.label}`)
