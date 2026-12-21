@@ -51,6 +51,12 @@ not break.
   inviter is the **unverified duplicate**, the verified account absorbs the duplicate's
   wallets and the duplicate row is deleted. `lib/wallet-handover.ts` refuses when the
   duplicate holds value (transactions, purchases, badges).
+- **Admin link** (R-#325, `POST /api/admin/user/[id]/wallets`): a verifier can attach a
+  new in-app wallet address to an existing account without losing its profile data. A
+  free address is inserted into `billetera_usuario`; an address that belongs to a
+  temporary in-app account is only absorbed under the R-#288 guard (unverified, not a
+  verifier, no value) and deleted, otherwise the API answers `409`. The existing
+  `usuario` is always the survivor and the action is logged as `admin_wallet_link`.
 - **Unlink** (`POST /api/wallet/unlink`): removes the wallet and **revokes its SBTs** on
   chain; the account always keeps at least one wallet.
 
@@ -123,6 +129,7 @@ not break.
 | POST | `/api/wallet/accept` | session (invited wallet) | Probe/confirm the invitation |
 | POST | `/api/wallet/cancel` | session | Cancel a pending invitation (idempotent) |
 | POST | `/api/wallet/unlink` | session | Remove a wallet and revoke its SBTs |
+| POST | `/api/admin/user/[id]/wallets` | admin | Link a new in-app wallet to an existing account (R-#325) |
 | GET, PATCH | `/api/profile` | session (owner) | Read/update the profile |
 | POST, DELETE | `/api/user/id-photo` | owner or admin | Upload/delete ID documents |
 | GET | `/api/user/id-photo/[userId]` | owner or admin | Serve a document |

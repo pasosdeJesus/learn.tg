@@ -153,6 +153,17 @@ profile gets verified.
    referrer already received rewards for this user, the modal says so: changing the
    referrer **does not move** what was already paid, only what comes next
    (`lib/referral-admin.ts`).
+10. **Wallets and credentials** (`Billeteras y credenciales`, R-#265 and R-#325): shows
+    the account's wallets and its minted SBTs (revoke/re-mint of a lost wallet in
+    `doc/wallet-auth.md`). Under **Link in-app wallet** the verifier can enter a new
+    in-app wallet address and confirm. The existing account is the **survivor**: its
+    profile, profile score, verification flags, church data, privacy switches, progress,
+    transactions, credentials and referrals are kept. If the address does not belong to
+    any account it is added to this one; if it belongs to the temporary in-app account,
+    that duplicate is absorbed and deleted only when it is unverified, is not a
+    verifier and holds no value (same guard as R-#288), otherwise the action is refused
+    with `409` and nothing changes. The action is recorded in `userevent` as
+    `admin_wallet_link`.
 
 ## All Churches (`/{lang}/admin/churches`)
 

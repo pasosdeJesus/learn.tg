@@ -57,6 +57,11 @@ se mueven fondos: la billetera solo cambia la cuenta a la que pertenece.
   cuenta verificada. Revisa la dirección o pide ayuda a un verificador.
 - **“La cuenta ya tiene transacciones o credenciales.”** La cuenta temporal tiene
   valor; un verificador debe resolverlo antes de enviar la solicitud.
+- **Un verificador puede enlazar la billetera por ti.** Desde el modal de usuario del panel
+  de administración (Billeteras y credenciales), un verificador puede agregar la nueva
+  billetera de la aplicación a tu cuenta existente sin perder los datos de tu perfil, y
+  absorber la cuenta temporal cuando no tiene valor. Pide ayuda a un verificador si no
+  puedes terminar los pasos.
 - **No veo la solicitud en la cuenta verificada.** Inicia sesión con la billetera
   verificada y abre **Perfil → Billeteras en esta cuenta**. La solicitud también está
   en la pestaña **Cuentas** del panel de la billetera. Verifica que estés en la cuenta

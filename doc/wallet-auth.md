@@ -246,6 +246,20 @@ operation **refuse**; the reference list is read from `pg_constraint`, so a new 
 to `usuario` cannot be forgotten. `apps/web/m-engine.json` declares `billetera_invitada`
 again because the app now writes the handover request and reads received ones.
 
+### Admin wallet link (R-#325)
+
+`POST /api/admin/user/[id]/wallets` (admin only, `authenticateAdmin`) links a new
+in-app wallet address to an existing account from the user modal
+(`components/admin/AdminCredentialsSection.tsx`). The existing `usuario` is always
+the survivor: its profile, profile score, verification, church data, privacy
+switches, progress and credentials are untouched. A free address is inserted into
+`billetera_usuario` with `linked_by = admin:<verifier wallet>`; if the address
+already belongs to the same account the call is idempotent; if it belongs to a
+temporary in-app account, `lib/admin-wallet-link.ts` reuses the handover guard
+(R-#288) inside one transaction and only absorbs the duplicate when it is
+unverified, not a verifier and holds no value, otherwise it answers `409` with
+the blocking reason. The action is recorded in `userevent` as `admin_wallet_link`.
+
 ### WalletDialog (`components/WalletDialog.tsx`)
 
 Since F2 of https://gitlab.com/pasosdeJesus/m/-/work_items/75 the modal is the

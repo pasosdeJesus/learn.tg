@@ -56,6 +56,10 @@ account and no funds move: the wallet only changes the account it belongs to.
   verified account. Check the address or ask a verifier.
 - **“The account already holds transactions or credentials.”** The temporary account
   has value; a verifier must resolve it before the request can be sent.
+- **A verifier can link the wallet for you.** From the admin user modal (Wallets and
+  credentials), a verifier can attach the new in-app wallet to your existing account
+  without losing your profile data, and safely absorb the temporary account when it
+  holds no value. Ask a verifier if you cannot finish the steps yourself.
 - **I do not see the request on the verified account.** Sign in with the verified
   wallet and open **Profile → Wallets in this account**. The request is also in the
   wallet panel's **Accounts** tab. Check that you are in the right account.

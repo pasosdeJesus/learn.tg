@@ -24,6 +24,7 @@ export {
   inspectWallet,
   signInWallet,
   linkSecondWallet,
+  linkWallet,
   unlinkAccountWallet,
   inviteWalletToAccount,
   acceptWalletInvitation,

@@ -192,7 +192,7 @@ export function classifyReferences(rows: ReferencingRow[]): Eligibility {
 
 export async function checkHandoverEligibility(
   db: Kysely<any>,
-  args: { duplicateId: number; survivorId: number },
+  args: { duplicateId: number; survivorId: number; allowUnverifiedSurvivor?: boolean },
 ): Promise<Eligibility> {
   if (args.duplicateId === args.survivorId) return { ok: false, code: 'same-account' }
 
@@ -207,7 +207,9 @@ export async function checkHandoverEligibility(
   const survivor = await loadAccount(db, args.survivorId)
   if (!survivor) return { ok: false, code: 'survivor-not-found' }
   if (survivor.fechadeshabilitacion) return { ok: false, code: 'survivor-disabled' }
-  if (!isVerifiedAccount(survivor)) return { ok: false, code: 'survivor-not-verified' }
+  if (!args.allowUnverifiedSurvivor && !isVerifiedAccount(survivor)) {
+    return { ok: false, code: 'survivor-not-verified' }
+  }
 
   const references = classifyReferences(await referencesOf(db, args.duplicateId))
   if (!references.ok) return references
@@ -223,6 +225,86 @@ export async function checkHandoverEligibility(
 export interface HandoverResult {
   moved: number
   wallets: AccountWalletRow[]
+  deleted: Record<string, number>
+}
+
+export interface HandoverOptions {
+  duplicateId: number
+  survivorId: number
+  linkedBy?: string
+  allowUnverifiedSurvivor?: boolean
+}
+
+async function performHandover(
+  db: Kysely<any>,
+  args: HandoverOptions,
+): Promise<HandoverResult> {
+  const check = await checkHandoverEligibility(db, args)
+  if (!check.ok) throw new HandoverError(check.code, check.detail)
+
+  const moved = await sql<{ billetera: string }>`
+    UPDATE billetera_usuario
+       SET usuario_id = ${args.survivorId}, updated_at = now(),
+           linked_by = COALESCE(${args.linkedBy ?? null}::varchar, linked_by)
+     WHERE usuario_id = ${args.duplicateId}
+    RETURNING billetera
+  `.execute(db)
+
+  // A concurrent accept may have moved the wallets after our check and before the
+  // update took its row locks. Nothing is ours to delete then: refuse cleanly.
+  if (moved.rows.length === 0) {
+    throw new HandoverError('already-completed', `usuario ${args.duplicateId}`)
+  }
+
+  const deleted: Record<string, number> = {}
+  for (const table of DELETED_TABLES) {
+    const result = await sql`
+      DELETE FROM ${sql.raw(quoteIdent(table))}
+       WHERE usuario_id = ${args.duplicateId}
+    `.execute(db)
+    deleted[table] = Number(result.numAffectedRows ?? 0n)
+  }
+
+  await sql`
+    INSERT INTO userevent (usuario_id, event_type, event_data, created_at)
+    VALUES (
+      ${args.survivorId},
+      'account_handover',
+      ${JSON.stringify({
+        duplicate_usuario_id: args.duplicateId,
+        wallets: moved.rows.map((row) => row.billetera.toLowerCase()),
+        deleted,
+      })}::jsonb,
+      now()
+    )
+  `.execute(db)
+
+  await sql`
+    INSERT INTO verification_log (usuario_id, action, details, performed_by, created_at)
+    VALUES (
+      ${args.survivorId},
+      'wallet_handover',
+      ${JSON.stringify({
+        duplicate_usuario_id: args.duplicateId,
+        wallets: moved.rows.map((row) => row.billetera.toLowerCase()),
+        moved: moved.rows.length,
+      })}::jsonb,
+      ${args.survivorId},
+      now()
+    )
+  `.execute(db)
+
+  await sql`UPDATE usuario SET session_epoch = session_epoch + 1 WHERE id = ${args.duplicateId}`.execute(db)
+  await sql`DELETE FROM usuario WHERE id = ${args.duplicateId}`.execute(db)
+
+  const wallets = await sql<AccountWalletRow>`
+    SELECT id, usuario_id, billetera, linked_at
+      FROM billetera_usuario
+     WHERE usuario_id = ${args.survivorId}
+     ORDER BY linked_at, id
+  `.execute(db)
+
+  return { moved: moved.rows.length, wallets: wallets.rows, deleted }
 }
 
 /**
@@ -233,73 +315,19 @@ export async function handoverWallet(
   db: Kysely<any>,
   args: { duplicateId: number; survivorId: number },
 ): Promise<HandoverResult> {
-  return db.transaction().execute(async (trx) => {
-    const check = await checkHandoverEligibility(trx, args)
-    if (!check.ok) throw new HandoverError(check.code, check.detail)
+  return db.transaction().execute((trx) => performHandover(trx, args))
+}
 
-    const moved = await sql<{ billetera: string }>`
-      UPDATE billetera_usuario
-         SET usuario_id = ${args.survivorId}, updated_at = now()
-       WHERE usuario_id = ${args.duplicateId}
-      RETURNING billetera
-    `.execute(trx)
-
-    // A concurrent accept may have moved the wallets after our check and before the
-    // update took its row locks. Nothing is ours to delete then: refuse cleanly.
-    if (moved.rows.length === 0) {
-      throw new HandoverError('already-completed', `usuario ${args.duplicateId}`)
-    }
-
-    const deleted: Record<string, number> = {}
-    for (const table of DELETED_TABLES) {
-      const result = await sql`
-        DELETE FROM ${sql.raw(quoteIdent(table))}
-         WHERE usuario_id = ${args.duplicateId}
-      `.execute(trx)
-      deleted[table] = Number(result.numAffectedRows ?? 0n)
-    }
-
-    await sql`
-      INSERT INTO userevent (usuario_id, event_type, event_data, created_at)
-      VALUES (
-        ${args.survivorId},
-        'account_handover',
-        ${JSON.stringify({
-          duplicate_usuario_id: args.duplicateId,
-          wallets: moved.rows.map((row) => row.billetera.toLowerCase()),
-          deleted,
-        })}::jsonb,
-        now()
-      )
-    `.execute(trx)
-
-    await sql`
-      INSERT INTO verification_log (usuario_id, action, details, performed_by, created_at)
-      VALUES (
-        ${args.survivorId},
-        'wallet_handover',
-        ${JSON.stringify({
-          duplicate_usuario_id: args.duplicateId,
-          wallets: moved.rows.map((row) => row.billetera.toLowerCase()),
-          moved: moved.rows.length,
-        })}::jsonb,
-        ${args.survivorId},
-        now()
-      )
-    `.execute(trx)
-
-    await sql`UPDATE usuario SET session_epoch = session_epoch + 1 WHERE id = ${args.duplicateId}`.execute(trx)
-    await sql`DELETE FROM usuario WHERE id = ${args.duplicateId}`.execute(trx)
-
-    const wallets = await sql<AccountWalletRow>`
-      SELECT id, usuario_id, billetera, linked_at
-        FROM billetera_usuario
-       WHERE usuario_id = ${args.survivorId}
-       ORDER BY linked_at, id
-    `.execute(trx)
-
-    return { moved: moved.rows.length, wallets: wallets.rows }
-  })
+/**
+ * Same as {@link handoverWallet}, but inside a transaction owned by the caller.
+ * Used by the admin wallet link (R-#325), which inserts or absorbs the wallet
+ * and records its own admin event atomically.
+ */
+export async function handoverWalletInTransaction(
+  db: Kysely<any>,
+  args: HandoverOptions,
+): Promise<HandoverResult> {
+  return performHandover(db, args)
 }
 
 /** Creates a handover request from the duplicate to an address that already has an account. */

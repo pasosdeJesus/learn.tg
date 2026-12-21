@@ -743,10 +743,11 @@ export function UserEditModal({ lang, t, user, onClose, onSaved }: { lang: strin
         </div>
         {/* R-#265: billeteras de la cuenta y credenciales; el verificador puede revocar
             el SBT de una billetera perdida o comprometida y re-acuñarlo a otra de la
-            misma cuenta. */}
+            misma cuenta. R-#325: también puede enlazar una nueva billetera in-app. */}
         <AdminCredentialsSection
           lang={lang}
           userId={user.id}
+          userLabel={user.nombre || user.nusuario || `#${user.id}`}
           wallets={accountWallets}
           credentials={accountCredentials}
         />

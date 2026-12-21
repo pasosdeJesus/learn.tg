@@ -22,6 +22,7 @@ export interface AdminCredentialItem {
 interface AdminCredentialsSectionProps {
   lang: string
   userId: number
+  userLabel?: string
   wallets: AdminWalletItem[]
   credentials: AdminCredentialItem[]
 }
@@ -29,6 +30,57 @@ interface AdminCredentialsSectionProps {
 function short(address?: string | null): string {
   if (!address) return '—'
   return `${address.slice(0, 6)}…${address.slice(-4)}`
+}
+
+const LINK_ERROR_TEXT: Record<string, { en: string; es: string }> = {
+  'invalid-address': {
+    en: 'Enter a valid 0x wallet address.',
+    es: 'Ingresa una dirección 0x válida.',
+  },
+  'wallet-owned-by-other': {
+    en: 'That wallet already belongs to another account.',
+    es: 'Esa billetera ya pertenece a otra cuenta.',
+  },
+  'duplicate-has-value': {
+    en: 'The temporary account already holds value and cannot be absorbed automatically.',
+    es: 'La cuenta temporal ya tiene valor y no se puede absorber automáticamente.',
+  },
+  'duplicate-verified': {
+    en: 'The wallet belongs to a verified account; it was not linked.',
+    es: 'La billetera pertenece a una cuenta verificada; no se enlazó.',
+  },
+  'duplicate-is-verifier': {
+    en: 'The wallet belongs to a verifier account; it was not linked.',
+    es: 'La billetera pertenece a una cuenta verificadora; no se enlazó.',
+  },
+  'duplicate-disabled': {
+    en: 'The temporary account is disabled.',
+    es: 'La cuenta temporal está deshabilitada.',
+  },
+  'survivor-disabled': {
+    en: 'The target account is disabled.',
+    es: 'La cuenta destino está deshabilitada.',
+  },
+  'survivor-not-verified': {
+    en: 'The target account is not verified.',
+    es: 'La cuenta destino no está verificada.',
+  },
+  'user-not-found': {
+    en: 'User not found.',
+    es: 'Usuario no encontrado.',
+  },
+  'no-wallets': {
+    en: 'The temporary account has no wallet to move.',
+    es: 'La cuenta temporal no tiene billetera que mover.',
+  },
+}
+
+function linkErrorText(code: string, es: boolean): string {
+  const entry = LINK_ERROR_TEXT[code]
+  if (entry) return es ? entry.es : entry.en
+  return es
+    ? `No se pudo enlazar la billetera: ${code || 'error desconocido'}`
+    : `Could not link the wallet: ${code || 'unknown error'}`
 }
 
 /**
@@ -43,19 +95,68 @@ function short(address?: string | null): string {
 export function AdminCredentialsSection({
   lang,
   userId,
+  userLabel,
   wallets,
   credentials,
 }: AdminCredentialsSectionProps) {
   const [rows, setRows] = useState<AdminCredentialItem[]>(credentials)
+  const [walletList, setWalletList] = useState<AdminWalletItem[]>(wallets)
   const [busy, setBusy] = useState<number | null>(null)
   const [message, setMessage] = useState('')
   const [targets, setTargets] = useState<Record<number, string>>({})
+  const [newWallet, setNewWallet] = useState('')
+  const [linkConfirming, setLinkConfirming] = useState(false)
+  const [linking, setLinking] = useState(false)
+  const [linkError, setLinkError] = useState('')
+  const [linkMessage, setLinkMessage] = useState('')
 
   const es = lang === 'es'
 
   // El modal pide las billeteras/credenciales al abrirse: cuando llegan, la sección
   // debe reflejarlas (el estado local solo guarda las acciones hechas aquí).
   useEffect(() => { setRows(credentials) }, [credentials])
+  useEffect(() => { setWalletList(wallets) }, [wallets])
+
+  function startLink() {
+    const value = newWallet.trim()
+    setLinkError('')
+    setLinkMessage('')
+    if (!/^0x[0-9a-fA-F]{40}$/.test(value)) {
+      setLinkError(linkErrorText('invalid-address', es))
+      return
+    }
+    setLinkConfirming(true)
+  }
+
+  async function confirmLink() {
+    setLinking(true)
+    setLinkError('')
+    setLinkMessage('')
+    try {
+      const result = await adminFetch<{
+        wallets?: AdminWalletItem[]
+        action?: string
+      }>(`/api/admin/user/${userId}/wallets`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: newWallet.trim() }),
+      })
+      if (Array.isArray(result.wallets)) setWalletList(result.wallets)
+      setNewWallet('')
+      setLinkConfirming(false)
+      setLinkMessage(
+        result.action === 'absorbed-duplicate'
+          ? (es ? 'Billetera enlazada y cuenta temporal absorbida.' : 'Wallet linked and temporary account absorbed.')
+          : result.action === 'already-linked'
+            ? (es ? 'Esa billetera ya estaba enlazada a esta cuenta.' : 'That wallet was already linked to this account.')
+            : (es ? 'Billetera enlazada.' : 'Wallet linked.'),
+      )
+    } catch (error) {
+      setLinkError(linkErrorText(error instanceof Error ? error.message : '', es))
+    } finally {
+      setLinking(false)
+    }
+  }
 
   async function revoke(row: AdminCredentialItem) {
     setBusy(row.token_id)
@@ -122,25 +223,102 @@ export function AdminCredentialsSection({
     }
   }
 
-  if (wallets.length === 0 && rows.length === 0) return null
-
   return (
     <div className="mt-6 border-t pt-4" data-testid="admin-credentials">
       <h4 className="text-sm font-semibold text-gray-700 mb-2">
         {es ? 'Billeteras y credenciales' : 'Wallets and credentials'}
       </h4>
 
-      <ul className="mb-3 flex flex-wrap gap-2" data-testid="admin-wallets">
-        {wallets.map((wallet) => (
-          <li
-            key={wallet.id}
-            className="rounded bg-gray-100 px-2 py-1 font-mono text-xs text-gray-700"
-            title={wallet.billetera}
+      {walletList.length > 0 && (
+        <ul className="mb-3 flex flex-wrap gap-2" data-testid="admin-wallets">
+          {walletList.map((wallet) => (
+            <li
+              key={wallet.id}
+              className="rounded bg-gray-100 px-2 py-1 font-mono text-xs text-gray-700"
+              title={wallet.billetera}
+            >
+              {short(wallet.billetera)}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mb-4 rounded border border-gray-200 p-2" data-testid="admin-wallet-link">
+        <p className="mb-1 text-xs font-medium text-gray-700">
+          {es ? 'Enlazar billetera in-app' : 'Link in-app wallet'}
+        </p>
+        <div className="flex gap-2">
+          <input
+            data-testid="admin-wallet-link-input"
+            type="text"
+            value={newWallet}
+            onChange={(event) => {
+              setNewWallet(event.target.value)
+              setLinkConfirming(false)
+              setLinkError('')
+              setLinkMessage('')
+            }}
+            placeholder="0x..."
+            className="min-w-0 flex-1 rounded border border-gray-300 px-2 py-1 font-mono text-xs"
+          />
+          <Button
+            variant="default"
+            size="sm"
+            data-testid="admin-wallet-link-submit"
+            disabled={linking || !newWallet.trim()}
+            onClick={startLink}
+            className="text-[11px]"
           >
-            {short(wallet.billetera)}
-          </li>
-        ))}
-      </ul>
+            {es ? 'Enlazar' : 'Link'}
+          </Button>
+        </div>
+        {linkConfirming && (
+          <div
+            data-testid="admin-wallet-link-confirm"
+            className="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900"
+          >
+            <p>
+              {es
+                ? `¿Enlazar ${short(newWallet.trim())} a ${userLabel || `#${userId}`}? Se conservan todos los datos de perfil de la cuenta existente. La billetera podrá acceder a esta cuenta.`
+                : `Link ${short(newWallet.trim())} to ${userLabel || `#${userId}`}? All profile data of the existing account is kept. The wallet will access this account.`}
+            </p>
+            <div className="mt-2 flex gap-2">
+              <Button
+                variant="default"
+                size="sm"
+                data-testid="admin-wallet-link-confirm-button"
+                disabled={linking}
+                onClick={() => { void confirmLink() }}
+                className="text-[11px]"
+              >
+                {linking
+                  ? (es ? 'Enlazando...' : 'Linking...')
+                  : (es ? 'Confirmar enlace' : 'Confirm link')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                data-testid="admin-wallet-link-cancel"
+                disabled={linking}
+                onClick={() => setLinkConfirming(false)}
+                className="text-[11px]"
+              >
+                {es ? 'Cancelar' : 'Cancel'}
+              </Button>
+            </div>
+          </div>
+        )}
+        {linkError && (
+          <p className="mt-2 text-[11px] text-red-600" data-testid="admin-wallet-link-error">
+            {linkError}
+          </p>
+        )}
+        {linkMessage && (
+          <p className="mt-2 text-[11px] text-green-700" data-testid="admin-wallet-link-message">
+            {linkMessage}
+          </p>
+        )}
+      </div>
 
       {rows.length === 0 ? (
         <p className="text-xs text-gray-500">
@@ -172,7 +350,7 @@ export function AdminCredentialsSection({
                   </Button>
                 )}
               </div>
-              {row.revoked_at && wallets.length > 0 && (
+              {row.revoked_at && walletList.length > 0 && (
                 <div className="mt-1 flex items-center gap-2">
                   <select
                     data-testid={`admin-credential-target-${row.token_id}`}
@@ -183,7 +361,7 @@ export function AdminCredentialsSection({
                     className="rounded border border-gray-300 px-1 py-0.5 font-mono text-[11px]"
                   >
                     <option value="">{es ? 'Billetera destino…' : 'Target wallet…'}</option>
-                    {wallets.map((wallet) => (
+                    {walletList.map((wallet) => (
                       <option key={wallet.id} value={wallet.billetera}>
                         {short(wallet.billetera)}
                       </option>
