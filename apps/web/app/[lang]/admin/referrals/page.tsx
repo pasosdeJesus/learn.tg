@@ -357,7 +357,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
               {(selected.profilescore != null || selected.verified != null) && (
                 <div className="text-xs text-gray-600" data-testid="admin-referral-node-verified">
                   {t('profileScore')}: {selected.profilescore ?? '—'} ·{' '}
-                  {(selected.verified ?? (Number(selected.profilescore ?? 0) > 50))
+                  {(selected.verified ?? (Number(selected.profilescore ?? 0) >= 50))
                     ? t('verified')
                     : t('unverified')}
                 </div>

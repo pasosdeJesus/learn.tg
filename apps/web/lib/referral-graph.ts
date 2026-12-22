@@ -344,7 +344,7 @@ export async function buildAdminGraph(db: any, filters: AdminGraphFilters = {}):
       usuario_id: id,
       role: targetUserId != null && id === targetUserId ? 'self' : 'other',
       profilescore: u.profilescore == null ? null : Number(u.profilescore),
-      verified: Number(u.profilescore ?? 0) > 50,
+      verified: Number(u.profilescore ?? 0) >= 50,
       nombre: u.nombre ?? null,
       whatsapp: u.whatsapp ?? null,
       religion_nombre: u.religion_nombre ?? null,

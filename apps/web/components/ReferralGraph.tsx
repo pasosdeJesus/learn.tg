@@ -113,10 +113,19 @@ function nodeCategory(node: GraphNodeLike): string | null | undefined {
   return node.labels?.[0]?.categoria
 }
 
+function profileScoreColor(profilescore: number | null | undefined): string {
+  const score = Number(profilescore ?? 0)
+  const t = Math.min(100, Math.max(0, Number.isFinite(score) ? score : 0)) / 100
+  const gray = [156, 163, 175]
+  const green = [22, 163, 74]
+  const rgb = gray.map((value, i) => Math.round(value + (green[i] - value) * t))
+  return `rgb(${rgb.join(', ')})`
+}
+
 function nodeColor(node: GraphNodeLike, colorBy: 'oikos' | 'verified' = 'oikos'): string {
   if (colorBy === 'verified') {
-    const verified = node.verified ?? Number(node.profilescore ?? 0) > 50
-    return verified ? '#16a34a' : '#9ca3af'
+    if (node.kind === 'contact') return '#9ca3af'
+    return profileScoreColor(node.profilescore)
   }
   const stage = nodeStage(node)
   if (stage && STAGE_COLORS[stage]) return STAGE_COLORS[stage]
@@ -555,7 +564,7 @@ export function ReferralGraph({
             const label = node.label.length > 18 ? `${node.label.slice(0, 17)}…` : node.label
             const stage = nodeStage(node)
             const category = nodeCategory(node)
-            const verified = node.verified ?? Number(node.profilescore ?? 0) > 50
+            const verified = node.verified ?? Number(node.profilescore ?? 0) >= 50
             return (
               <g
                 key={node.id}
@@ -591,7 +600,7 @@ export function ReferralGraph({
                   {node.label}{stage ? ` — ${STAGE_LABELS[stage]?.[isEs ? 'es' : 'en'] || stage}` : ''}
                   {category ? ` (${CATEGORY_LABELS[category]?.[isEs ? 'es' : 'en'] || category})` : ''}
                   {colorBy === 'verified'
-                    ? ` — ${verified ? (isEs ? 'Verificado' : 'Verified') : (isEs ? 'No verificado' : 'Unverified')}`
+                    ? ` — ${verified ? (isEs ? 'Verificado' : 'Verified') : (isEs ? 'No verificado' : 'Unverified')}${node.profilescore != null ? ` (${isEs ? 'puntaje' : 'profile score'} ${node.profilescore})` : ''}`
                     : ''}
                 </title>
               </g>
@@ -610,13 +619,17 @@ export function ReferralGraph({
       <div className="flex flex-wrap gap-3 text-xs text-gray-600" aria-label={isEs ? 'Leyenda' : 'Legend'} data-testid="referral-graph-legend">
         {colorBy === 'verified' ? (
           <>
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block w-3 h-3 rounded-full" style={{ backgroundColor: '#16a34a' }} />
-              {isEs ? 'Verificado (puntaje de perfil > 50)' : 'Verified (profile score > 50)'}
+            <span className="inline-flex items-center gap-2">
+              <span>0</span>
+              <span
+                className="inline-block h-3 w-28 rounded"
+                style={{ background: 'linear-gradient(to right, rgb(156, 163, 175), rgb(22, 163, 74))' }}
+                data-testid="referral-graph-profile-gradient"
+              />
+              <span>100</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block w-3 h-3 rounded-full" style={{ backgroundColor: '#9ca3af' }} />
-              {isEs ? 'No verificado (puntaje de perfil ≤ 50)' : 'Unverified (profile score ≤ 50)'}
+              {isEs ? 'Puntaje de perfil (≥ 50 verificado)' : 'Profile score (≥ 50 verified)'}
             </span>
           </>
         ) : (

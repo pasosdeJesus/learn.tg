@@ -84,13 +84,14 @@ describe('ReferralGraph edges', () => {
     expect(container.querySelector('[data-testid="referral-graph-drag-arrow"]')).toBeNull()
   })
 
-  it('colors admin nodes by verification and hides the Oikos legend', () => {
+  it('shades admin nodes from gray (score 0) to vivid green (score 100) and hides the Oikos legend', () => {
     const { container } = render(
       <ReferralGraph
         data={{
           nodes: [
-            { ...nodes[0], verified: true, profilescore: 80 },
-            { ...nodes[1], verified: false, profilescore: 20 },
+            { ...nodes[0], profilescore: 0 },
+            { ...nodes[1], profilescore: 100 },
+            { id: 'user:3', kind: 'user', label: 'maria', usuario_id: 3, profilescore: 50 },
           ],
           edges: [],
         }}
@@ -98,12 +99,15 @@ describe('ReferralGraph edges', () => {
         colorBy="verified"
       />,
     )
-    const circle1 = container.querySelector('[data-node-id="user:1"] circle')!
-    const circle2 = container.querySelector('[data-node-id="user:2"] circle')!
-    expect(circle1.getAttribute('fill')).toBe('#16a34a')
-    expect(circle2.getAttribute('fill')).toBe('#9ca3af')
-    expect(screen.getByText('Verificado (puntaje de perfil > 50)')).toBeInTheDocument()
-    expect(screen.getByText('No verificado (puntaje de perfil ≤ 50)')).toBeInTheDocument()
+    const circle0 = container.querySelector('[data-node-id="user:1"] circle')!
+    const circle100 = container.querySelector('[data-node-id="user:2"] circle')!
+    const circle50 = container.querySelector('[data-node-id="user:3"] circle')!
+    expect(circle0.getAttribute('fill')).toBe('rgb(156, 163, 175)')
+    expect(circle100.getAttribute('fill')).toBe('rgb(22, 163, 74)')
+    expect(circle50.getAttribute('fill')).not.toBe(circle0.getAttribute('fill'))
+    expect(circle50.getAttribute('fill')).not.toBe(circle100.getAttribute('fill'))
+    expect(screen.getByTestId('referral-graph-profile-gradient')).toBeInTheDocument()
+    expect(screen.getByText('Puntaje de perfil (≥ 50 verificado)')).toBeInTheDocument()
     expect(screen.queryByText('Orar')).not.toBeInTheDocument()
     expect(screen.queryByText('Familia')).not.toBeInTheDocument()
   })

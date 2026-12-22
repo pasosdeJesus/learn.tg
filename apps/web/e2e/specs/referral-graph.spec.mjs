@@ -143,10 +143,11 @@ async function main() {
   if (edgeMarkers.length > 0 && edgeMarkers.every(m => m && m.startsWith('url(#'))) ok(`graph edges are arrows (${edgeMarkers.length} edges)`)
   else fail(`graph edges are not arrows: ${JSON.stringify(edgeMarkers.slice(0, 3))}`)
   const adminLegend = await page.$eval('[data-testid="referral-graph-legend"]', el => el.textContent || '').catch(() => '')
-  if (/Verified|Verificado/i.test(adminLegend) && !/Pray|Orar|Care|Cuidar|Share|Compartir/i.test(adminLegend)) {
-    ok('admin graph legend explains verification colors (no Oikos stages)')
+  const adminGradient = await page.$('[data-testid="referral-graph-profile-gradient"]')
+  if (adminGradient && /Verified|Verificado/i.test(adminLegend) && !/Pray|Orar|Care|Cuidar|Share|Compartir/i.test(adminLegend)) {
+    ok('admin graph legend explains the profile-score gradient (no Oikos stages)')
   } else {
-    fail(`admin graph legend should show verification only: ${adminLegend.slice(0, 120)}`)
+    fail(`admin graph legend should show the profile-score gradient only: ${adminLegend.slice(0, 120)}`)
   }
 
   // ── Test 2: user graph API ──
