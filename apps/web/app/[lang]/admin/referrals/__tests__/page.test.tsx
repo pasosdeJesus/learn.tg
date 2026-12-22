@@ -110,6 +110,7 @@ describe('Admin referrals page — add relationship', () => {
     expect(await screen.findByTestId('admin-referral-node-name')).toHaveTextContent('Name: Ana Perez')
     expect(screen.getByTestId('admin-referral-node-whatsapp')).toHaveTextContent('+232 76 111111')
     expect(screen.getByTestId('admin-referral-node-religion')).toHaveTextContent('Religion: Christianity')
+    expect(screen.getByTestId('admin-referral-node-edit')).toHaveAttribute('href', '/en/admin/user/1')
 
     const country = screen.getByTestId('admin-referral-filter-country')
     const religion = screen.getByTestId('admin-referral-filter-religion')

@@ -142,8 +142,10 @@ function layoutNodes(nodes: GraphNodeLike[], edges: GraphEdgeLike[]) {
   for (const n of nodes) byId.set(n.id, n)
 
   // Oikos Map: cada componente se dibuja en anillos concéntricos alrededor de
-  // su nodo central (el usuario si está, o el de mayor grado). Los usuarios
-  // aislados van en una rejilla compacta.
+  // su nodo central (el usuario si está, o el de mayor grado), pero cada rama
+  // ocupa su propio sector angular según sus hojas: los referidos de un
+  // referido se despliegan alrededor de su rama y no alrededor del centro.
+  // Los usuarios aislados van en una rejilla compacta.
   if (nodes.length <= 2000) {
     const adj = new Map<string, string[]>()
     for (const n of nodes) adj.set(n.id, [])
@@ -177,25 +179,40 @@ function layoutNodes(nodes: GraphNodeLike[], edges: GraphEdgeLike[]) {
     const layoutComponent = (comp: string[]) => {
       const centerId = comp.find(id => byId.get(id)?.role === 'self')
         || comp.slice().sort((a, b) => (adj.get(b)?.length || 0) - (adj.get(a)?.length || 0))[0]
+      const rank = (id: string) => {
+        const n = byId.get(id)
+        return n?.role === 'referrer' ? 0 : n?.kind === 'contact' ? 2 : 1
+      }
+      const sortIds = (ids: string[]) => ids.slice().sort((a, b) =>
+        rank(a) - rank(b) || (byId.get(a)?.label || '').localeCompare(byId.get(b)?.label || ''))
+
+      // Árbol de expansión BFS desde el centro (los ciclos quedan como aristas
+      // no-árbol, pero ningún nodo se pierde).
       const level = new Map<string, number>([[centerId, 0]])
+      const childrenOf = new Map<string, string[]>()
+      for (const id of comp) childrenOf.set(id, [])
       const queue = [centerId]
       let head = 0
       while (head < queue.length) {
         const id = queue[head++]
         const lv = level.get(id) || 0
-        for (const nb of adj.get(id) || []) {
+        const neighbors = sortIds(Array.from(new Set(adj.get(id) || [])).filter(nb => byId.has(nb)))
+        for (const nb of neighbors) {
           if (level.has(nb)) continue
           level.set(nb, lv + 1)
+          childrenOf.get(id)!.push(nb)
           queue.push(nb)
         }
       }
+
       const rings = new Map<number, string[]>()
       for (const id of comp) {
         const lv = level.get(id) || 0
+        if (lv === 0) continue
         if (!rings.has(lv)) rings.set(lv, [])
         rings.get(lv)!.push(id)
       }
-      const sortedLevels = Array.from(rings.keys()).sort((a, b) => a - b).filter(lv => lv > 0)
+      const sortedLevels = Array.from(rings.keys()).sort((a, b) => a - b)
       let prevRadius = 0
       const radiusByLevel = new Map<number, number>()
       for (const lv of sortedLevels) {
@@ -207,24 +224,52 @@ function layoutNodes(nodes: GraphNodeLike[], edges: GraphEdgeLike[]) {
       const maxRadius = Math.max(150, prevRadius)
       const cx = maxRadius + 60
       const cy = maxRadius + 60
+
+      // Cada subárbol recibe un sector angular proporcional a sus hojas; el
+      // nodo se ubica en el punto medio de su sector y a la distancia de su nivel.
+      const leafCount = new Map<string, number>()
+      const byDepthDesc = comp.slice().sort((a, b) =>
+        (level.get(b) || 0) - (level.get(a) || 0)
+        || (byId.get(a)?.label || '').localeCompare(byId.get(b)?.label || ''))
+      for (const id of byDepthDesc) {
+        const kids = childrenOf.get(id) || []
+        leafCount.set(id, kids.length === 0
+          ? 1
+          : kids.reduce((sum, kid) => sum + (leafCount.get(kid) || 1), 0))
+      }
+      const totalLeaves = leafCount.get(centerId) || 1
+      const angleOf = new Map<string, number>()
+      let leafIndex = 0
+      const assignAngles = (id: string): { min: number; max: number } => {
+        const kids = childrenOf.get(id) || []
+        if (kids.length === 0) {
+          const angle = totalLeaves === 1
+            ? -Math.PI / 2
+            : -Math.PI / 2 + (2 * Math.PI * leafIndex) / totalLeaves
+          leafIndex++
+          angleOf.set(id, angle)
+          return { min: angle, max: angle }
+        }
+        let min = Infinity
+        let max = -Infinity
+        for (const kid of kids) {
+          const range = assignAngles(kid)
+          if (range.min < min) min = range.min
+          if (range.max > max) max = range.max
+        }
+        angleOf.set(id, (min + max) / 2)
+        return { min, max }
+      }
+      assignAngles(centerId)
+
       const positions = new Map<string, { x: number; y: number }>()
       positions.set(centerId, { x: cx, y: cy })
-      for (const lv of sortedLevels) {
-        const ids = rings.get(lv)!.slice().sort((a, b) => {
-          if (lv === 1) {
-            const rank = (id: string) => {
-              const n = byId.get(id)
-              return n?.role === 'referrer' ? 0 : n?.kind === 'contact' ? 2 : 1
-            }
-            return rank(a) - rank(b) || (byId.get(a)?.label || '').localeCompare(byId.get(b)?.label || '')
-          }
-          return (byId.get(a)?.label || '').localeCompare(byId.get(b)?.label || '')
-        })
+      for (const id of comp) {
+        if (id === centerId) continue
+        const lv = level.get(id) || 1
         const radius = radiusByLevel.get(lv) || 150
-        ids.forEach((id, i) => {
-          const angle = -Math.PI / 2 + (2 * Math.PI * i) / ids.length
-          positions.set(id, { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) })
-        })
+        const angle = angleOf.get(id) ?? -Math.PI / 2
+        positions.set(id, { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) })
       }
       return { positions, width: 2 * cx, height: 2 * cy }
     }

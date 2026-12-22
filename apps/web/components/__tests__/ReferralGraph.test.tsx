@@ -111,4 +111,36 @@ describe('ReferralGraph edges', () => {
     expect(screen.queryByText('Orar')).not.toBeInTheDocument()
     expect(screen.queryByText('Familia')).not.toBeInTheDocument()
   })
+
+  it('lays out a second connected referrer branch outward from its own node', () => {
+    const data = {
+      nodes: [
+        { id: 'user:1', kind: 'user' as const, label: 'root', usuario_id: 1, role: 'self' },
+        { id: 'user:2', kind: 'user' as const, label: 'b', usuario_id: 2, role: 'referred' },
+        { id: 'user:3', kind: 'user' as const, label: 'c', usuario_id: 3, role: 'referred' },
+        { id: 'user:4', kind: 'user' as const, label: 'd', usuario_id: 4, role: 'referred' },
+      ],
+      edges: [
+        { from: 'user:1', to: 'user:2', kind: 'referral' },
+        { from: 'user:2', to: 'user:3', kind: 'referral' },
+        { from: 'user:1', to: 'user:4', kind: 'referral' },
+      ],
+    }
+    const { container } = render(<ReferralGraph data={data} lang="en" />)
+    const position = (id: string) => {
+      const g = container.querySelector(`[data-node-id="${id}"]`)!
+      const match = /translate\(([-\d.]+),([-\d.]+)\)/.exec(g.getAttribute('transform') || '')
+      return { x: Number(match?.[1]), y: Number(match?.[2]) }
+    }
+    const root = position('user:1')
+    const b = position('user:2')
+    const c = position('user:3')
+    const d = position('user:4')
+    // b and its referred c share a radial branch (same x, increasing distance);
+    // d (the other child of root) is on the opposite side.
+    expect(b.y).toBeLessThan(root.y)
+    expect(c.y).toBeLessThan(b.y)
+    expect(Math.abs(b.x - c.x)).toBeLessThan(1)
+    expect(d.y).toBeGreaterThan(root.y)
+  })
 })

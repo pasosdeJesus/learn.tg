@@ -37,6 +37,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
       relationUnchanged: 'That referral relationship already existed.',
       needBoth: 'Choose two different users.',
       profileScore: 'Profile score', verified: 'Verified', unverified: 'Unverified',
+      editUser: 'Edit user',
       name: 'Name', whatsapp: 'WhatsApp', religion: 'Religion',
       countryFilter: 'Country', religionFilter: 'Religion',
       allCountries: 'All countries', allReligions: 'All religions',
@@ -53,6 +54,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
       relationUnchanged: 'Esa relación de referido ya existía.',
       needBoth: 'Elige dos usuarios distintos.',
       profileScore: 'Puntaje de perfil', verified: 'Verificado', unverified: 'No verificado',
+      editUser: 'Editar usuario',
       name: 'Nombre', whatsapp: 'WhatsApp', religion: 'Religión',
       countryFilter: 'País', religionFilter: 'Religión',
       allCountries: 'Todos los países', allReligions: 'Todas las religiones',
@@ -363,12 +365,21 @@ export default function AdminReferralsPage({ params }: PageProps) {
                 </div>
               )}
               {selected.usuario_id && (
-                <Link
-                  href={`/${lang}/admin/users?search=${encodeURIComponent(selected.label)}`}
-                  className="inline-block text-xs text-blue-600 hover:underline"
-                >
-                  {t('viewUser')} →
-                </Link>
+                <div className="flex flex-wrap gap-3">
+                  <Link
+                    href={`/${lang}/admin/users?search=${encodeURIComponent(selected.label)}`}
+                    className="inline-block text-xs text-blue-600 hover:underline"
+                  >
+                    {t('viewUser')} →
+                  </Link>
+                  <Link
+                    href={`/${lang}/admin/user/${selected.usuario_id}`}
+                    data-testid="admin-referral-node-edit"
+                    className="inline-block text-xs text-blue-600 hover:underline"
+                  >
+                    {t('editUser')} →
+                  </Link>
+                </div>
               )}
             </div>
           ) : (

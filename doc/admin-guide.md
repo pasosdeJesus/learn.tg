@@ -67,7 +67,8 @@ users are nodes and `referralrelationship` edges show who referred whom. Both th
 admin graph and the personal map use the same SVG component with a radial layout:
 each connected component is drawn in concentric rings around its central node
 (the user when present, otherwise the highest-degree node) and isolated users in
-a compact grid. The admin graph shows **only accounts and referral edges**: the
+a compact grid; each branch gets its own angular sector, so the referred users of
+a referred user fan out around their own referrer instead of around the center. The admin graph shows **only accounts and referral edges**: the
 external contacts and private labels each user creates in their own Oikos Map are
 not returned by the admin endpoint. In the admin graph nodes are shaded on a
 gradient from **gray at profile score 0** to **vivid green at 100** (the legend
@@ -85,7 +86,7 @@ recorded in `verification_log` as `update_referrer`). You can also **drag from
 the referrer node to the referred node**: a blue arrow follows the pointer, the
 target node highlights, and releasing over another user creates the
 `referrer → referred` relationship with the same rules. The node detail below shows
-the node's id and links to its record in **All Users**. Filters: user id / root id,
+the node's id, links to its record in **All Users** and **Edit user** (`/{lang}/admin/user/{id}`). Filters: user id / root id,
 country, religion, or search by username/name; a very large graph is truncated and the page says so.
 
 The same component is the **personal Oikos Map** at `/{lang}/referrals/graph`

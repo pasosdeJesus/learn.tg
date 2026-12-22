@@ -116,6 +116,12 @@ async function main() {
   } else {
     fail(`admin node detail lacks name/WhatsApp/religion: ${nodeDetail.slice(0, 160)}`)
   }
+  const editUserHref = await page.$eval('[data-testid="admin-referral-node-edit"]', el => el.getAttribute('href')).catch(() => null)
+  if (editUserHref && /\/admin\/user\/\d+$/.test(editUserHref)) {
+    ok(`admin node detail links to edit the user (${editUserHref})`)
+  } else {
+    fail(`admin node detail has no edit user link: ${editUserHref}`)
+  }
   const dragHint = await page.$('[data-testid="referral-graph-drag-hint"]')
   if (dragHint) ok('admin graph explains the drag-to-connect interaction')
   else fail('admin graph has no drag-to-connect hint')
