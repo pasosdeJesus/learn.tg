@@ -131,14 +131,15 @@ describe('inviteByWallet (R-#299)', () => {
       .mockResolvedValueOnce(null) // getChurchCluster(invitado)
       .mockResolvedValueOnce(null) // invitación existente
       .mockResolvedValueOnce({ id: 88 }) // insert returning id
+      .mockResolvedValueOnce({ id: 1, recipient: 'user:1', type: 'notice', title: 'notice', is_read: false, created_at: new Date() }) // notify invited
     const res = await inviteByWallet(buildDeps() as GdclusterDeps, post({ walletAddress: WALLET, invitedWallet: INVITED }))
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.success).toBe(true)
     expect(json.invitationId).toBe(88)
     expect(json.reinvited).toBe(false)
-    // historia (invitation_sent), notificación y userevent
-    expect(mockExecute.mock.calls.length).toBeGreaterThanOrEqual(3)
+    // historia (invitation_sent) y userevent; la notificación usa executeTakeFirst
+    expect(mockExecute.mock.calls.length).toBeGreaterThanOrEqual(2)
   })
 
   it('reopens a rejected invitation once (invite_count 1 → 2)', async () => {
@@ -156,6 +157,7 @@ describe('inviteByWallet (R-#299)', () => {
       .mockResolvedValueOnce({ tipo_region: 1 })
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 1, recipient: 'user:7', type: 'cluster_invitation', title: 'notice', is_read: false, created_at: new Date() }) // notify invited
     const res = await inviteByWallet(buildDeps() as GdclusterDeps, post({ walletAddress: WALLET, invitationId: 88 }))
     expect(res.status).toBe(200)
     const json = await res.json()

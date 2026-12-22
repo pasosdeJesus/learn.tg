@@ -1,4 +1,5 @@
 import { Kysely, sql } from 'kysely'
+import { createNotification, userRecipient } from '@pasosdejesus/m/notifications'
 import { createPublicClient, createWalletClient, http, parseUnits, formatUnits, type Address } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { celo, celoSepolia } from 'viem/chains'
@@ -145,17 +146,15 @@ export async function awardPastorBonus(
   const explorerUrl = IS_PRODUCTION
     ? `https://celoscan.io/tx/${hash}`
     : `https://sepolia.celoscan.io/tx/${hash}`
-  await db.insertInto('notifications').values({
-    usuario_id: userId,
+  await createNotification(db, {
+    recipient: userRecipient(userId),
     type: 'pastor_bonus',
     title: isEnglish ? '22 SLEARN welcome bonus received' : 'Bono de bienvenida de 22 SLEARN recibido',
-    content: isEnglish
+    body: isEnglish
       ? "Congratulations! You received 22 SLEARN as a welcome bonus for being a verified lead pastor in learn.tg. You can use SLEARN in the platform's paid courses. To spend it you need a little CELO for the network fee (gas). Do not worry: the free Web3 & UBI course teaches you how to claim free CELO every day (0.2 CELO/day)."
       : '¡Felicidades! Has recibido 22 SLEARN como bono de bienvenida por ser pastor principal verificado en learn.tg. Puedes usar los SLEARN en los cursos de pago de la plataforma. Para gastarlos necesitas un poco de CELO para la comisión de la red (gas). No te preocupes: el curso gratuito Web3 & UBI te enseña cómo reclamar CELO gratis todos los días (0.2 CELO/día).',
     link: explorerUrl,
-    is_read: false,
-    created_at: new Date(),
-  } as any).execute()
+  })
 
   return { awarded: true, hash }
 }

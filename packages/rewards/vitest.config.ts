@@ -13,6 +13,8 @@ export default {
       { find: 'viem/accounts', replacement: `${appModules}viem/_esm/accounts/index.js` },
       { find: 'viem/chains', replacement: `${appModules}viem/_esm/chains/index.js` },
       { find: 'viem', replacement: `${appModules}viem` },
+      { find: '@pasosdejesus/m/notifications/react', replacement: `${appModules}@pasosdejesus/m/dist/notifications/react.js` },
+      { find: '@pasosdejesus/m/notifications', replacement: `${appModules}@pasosdejesus/m/dist/notifications/index.js` },
       { find: '@pasosdejesus/m/test-utils/kysely-mocks', replacement: `${appModules}@pasosdejesus/m/dist/test-utils/kysely-mocks.js` },
       { find: '@pasosdejesus/m/blockchain/deployments', replacement: `${appModules}@pasosdejesus/m/dist/blockchain/deployments.js` },
       { find: '@pasosdejesus/mpdj/test-utils', replacement: `${appModules}@pasosdejesus/mpdj/dist/test-utils/blockchain-mocks.js` },

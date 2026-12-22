@@ -245,6 +245,7 @@ describe('gd-presentation (R-#161)', () => {
       .mockResolvedValueOnce({ ...CLUSTER, gd_status: 'under_review', gd_requested_at: new Date() })
       .mockResolvedValueOnce({ numUpdatedRows: 1n }) // conditional update applied (the state is the lock)
       .mockResolvedValueOnce({ usuario_id: 5, idioma: 'es' })
+      .mockResolvedValueOnce({ id: 1, recipient: 'user:5', type: 'gd_presentation', title: 'notice', is_read: false, created_at: new Date() }) // notify initiator
     mockExecute.mockResolvedValue([])
     const admin = { usuario_id: 1, billetera: WALLET }
     const req = new NextRequest('http://localhost/api/cluster/3/gd-presentation', {
@@ -253,9 +254,9 @@ describe('gd-presentation (R-#161)', () => {
     })
     const res = await updatePresentation(deps({ authenticateAdmin: vi.fn().mockResolvedValue(admin) }) as GdclusterDeps, req, { id: '3' })
     expect(res.status).toBe(200)
-    // history + userevent + notificación al iniciador (el UPDATE va por executeTakeFirst,
-    // porque es condicional al estado actual: el estado es el candado)
-    expect(mockExecute.mock.calls.length).toBeGreaterThanOrEqual(3)
+    // history + userevent (la notificación usa executeTakeFirst; el UPDATE va por
+    // executeTakeFirst, porque es condicional al estado actual: el estado es el candado)
+    expect(mockExecute.mock.calls.length).toBeGreaterThanOrEqual(2)
   })
 
   it('requires an admin to move the presentation state (403)', async () => {

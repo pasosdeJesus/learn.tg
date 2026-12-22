@@ -1566,14 +1566,17 @@ export interface Nonce {
 }
 
 export interface Notifications {
-  content: string | null;
+  body: string | null;
   created_at: Generated<Timestamp>;
   id: Generated<number>;
   is_read: Generated<boolean>;
   link: string | null;
+  payload: Json | null;
+  read_at: Timestamp | null;
+  recipient: string;
   ref_key: string | null;
-  title: string | null;
-  type: string | null;
+  title: string;
+  type: string;
   usuario_id: number | null;
 }
 

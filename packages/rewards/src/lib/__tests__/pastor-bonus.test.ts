@@ -189,6 +189,7 @@ describe('awardPastorBonus', () => {
     mockExecuteTakeFirst
       .mockResolvedValueOnce(eligiblePastorRow())
       .mockResolvedValueOnce(null) // no existing pastor_bonus
+      .mockResolvedValueOnce({ id: 1, recipient: 'user:1', type: 'pastor_bonus', title: 'x', is_read: false }) // notification row
     mockExecute.mockResolvedValue([])
     const { db, publicClient, walletClient } = buildDeps()
 
@@ -201,14 +202,15 @@ describe('awardPastorBonus', () => {
       args: [PASTOR_WALLET, 2200n],
     }))
     expect(publicClient.waitForTransactionReceipt).toHaveBeenCalledWith({ hash: '0xPASTORBONUSHASH12345678901234567890' })
-    // transaction + verification_log + notifications rows
-    expect(mockExecute).toHaveBeenCalledTimes(3)
+    // transaction + verification_log rows (the notification uses executeTakeFirst)
+    expect(mockExecute).toHaveBeenCalledTimes(2)
   })
 
   it('awards the welcome bonus to a Zionist lead pastor too (GD access, not the bonus, carries that filter)', async () => {
     mockExecuteTakeFirst
       .mockResolvedValueOnce(eligiblePastorRow({ position_israel_gaza: 'yes' }))
       .mockResolvedValueOnce(null) // no existing pastor_bonus
+      .mockResolvedValueOnce({ id: 1, recipient: 'user:1', type: 'pastor_bonus', title: 'x', is_read: false }) // notification row
     mockExecute.mockResolvedValue([])
     const { db, walletClient } = buildDeps()
 

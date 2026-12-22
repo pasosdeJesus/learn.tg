@@ -15,17 +15,32 @@ function fakeDb(existing: Row[] = []) {
         select: () => self,
         where: () => self,
         limit: () => self,
+        offset: () => self,
+        orderBy: () => self,
+        executeTakeFirst: async () => existing[0],
         execute: async () => existing,
       }
       return self
     }),
-    insertInto: vi.fn((table: string) => ({
-      values: (v: Row) => ({
-        execute: vi.fn(async () => {
-          if (table === 'notifications') inserts.push(v)
-        }),
-      }),
-    })),
+    insertInto: vi.fn((table: string) => {
+      let pending: Row = {}
+      const builder: any = {
+        values: (v: Row) => {
+          pending = v
+          return builder
+        },
+        onConflict: () => builder,
+        returning: () => builder,
+        executeTakeFirst: async () => {
+          if (existing.length > 0) return undefined
+          const row = pending
+          if (table === 'notifications') inserts.push(row)
+          return { id: 1, is_read: false, created_at: new Date(), ...row }
+        },
+        execute: async () => [],
+      }
+      return builder
+    }),
   }
   return { db, inserts }
 }
@@ -47,15 +62,13 @@ describe('recordOfflineAnswerNotice (R-#242)', () => {
     expect(inserted).toBe(true)
     expect(inserts).toHaveLength(1)
     expect(inserts[0]).toMatchObject({
-      usuario_id: 42,
+      recipient: 'user:42',
       type: OFFLINE_ANSWER_TYPE,
       link: '/en/web3-and-ubi/guide1/test',
       ref_key: `${OFFLINE_ANSWER_TYPE}:${SAVED_AT}`,
-      is_read: false,
     })
-    expect(inserts[0].content).toContain('0.75 USDT')
-    expect(inserts[0].content).toContain('0.75 SLEARN')
-    expect(inserts[0].created_at).toBeInstanceOf(Date)
+    expect(inserts[0].body).toContain('0.75 USDT')
+    expect(inserts[0].body).toContain('0.75 SLEARN')
   })
 
   it('names the words to fix when the answer was not perfect', async () => {
@@ -67,7 +80,7 @@ describe('recordOfflineAnswerNotice (R-#242)', () => {
       offlineSavedAt: SAVED_AT,
     })
 
-    expect(inserts[0].content).toContain('#3, #5')
+    expect(inserts[0].body).toContain('#3, #5')
     expect(inserts[0].title).toBe('Your saved answer was reviewed')
   })
 
@@ -77,7 +90,7 @@ describe('recordOfflineAnswerNotice (R-#242)', () => {
     await recordOfflineAnswerNotice(db, 7, { lang: 'es', offlineSavedAt: SAVED_AT })
 
     expect(inserts[0].title).toBe('Tu respuesta guardada fue revisada')
-    expect(inserts[0].content).toContain('sin beca nueva')
+    expect(inserts[0].body).toContain('sin beca nueva')
   })
 
   it('keeps the server message when there is no new scholarship', async () => {
@@ -89,7 +102,7 @@ describe('recordOfflineAnswerNotice (R-#242)', () => {
       offlineSavedAt: SAVED_AT,
     })
 
-    expect(inserts[0].content).toContain('waiting period of 24 hours')
+    expect(inserts[0].body).toContain('waiting period of 24 hours')
   })
 
   it('does not duplicate the notice when the replay runs twice', async () => {

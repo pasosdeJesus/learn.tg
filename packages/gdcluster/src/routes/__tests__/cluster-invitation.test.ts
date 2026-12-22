@@ -83,6 +83,8 @@ describe('acceptInvitation (https://github.com/pasosdeJesus/learn.tg/issues/220)
       .mockResolvedValueOnce(null) // existingMembership
       .mockResolvedValueOnce({ id: 3, name: 'Esperanza', status: 'pending', initiator_church_id: 11 }) // cluster
       .mockResolvedValueOnce({ created_by: 1 }) // leader's church → notify
+      .mockResolvedValueOnce({ id: 1, recipient: 'user:1', type: 'notice', title: 'notice', is_read: false, created_at: new Date() }) // notify leader
+      .mockResolvedValueOnce({ id: 2, recipient: 'user:1', type: 'notice', title: 'notice', is_read: false, created_at: new Date() }) // notify inviter
     mockExecute.mockResolvedValue([])
     // getClusterMembers (execute on the select chain) → 3 members
     const deps = buildDeps()
@@ -128,6 +130,7 @@ describe('acceptInvitation (https://github.com/pasosdeJesus/learn.tg/issues/220)
       .mockResolvedValueOnce({ gd_status: 'forming' }) // cluster target: membership not frozen
       .mockResolvedValueOnce(null) // existingMembership
       .mockResolvedValueOnce({ id: 3, name: 'Esperanza', status: 'active', initiator_church_id: 11 }) // already active
+      .mockResolvedValueOnce({ id: 1, recipient: 'user:1', type: 'notice', title: 'notice', is_read: false, created_at: new Date() }) // notify inviter
     const membersRows = [
       { church_id: 11, church_name: 'A', joined_at: new Date() },
       { church_id: 12, church_name: 'B', joined_at: new Date() },
@@ -183,6 +186,7 @@ describe('rejectInvitation (https://github.com/pasosdeJesus/learn.tg/issues/220)
     mockExecuteTakeFirst
       .mockResolvedValueOnce({ id: 9, clustergd_id: 3, invited_pastor_id: 5, invited_church_id: 20, invited_by_id: 1, status: 'pending' }) // invitation
       .mockResolvedValueOnce({ id: 3, name: 'Esperanza', slug: 'esp' }) // cluster
+      .mockResolvedValueOnce({ id: 1, recipient: 'user:1', type: 'notice', title: 'notice', is_read: false, created_at: new Date() }) // notify inviter
     mockExecute.mockResolvedValue([])
     const res = await rejectInvitation(buildDeps() as GdclusterDeps, post('/api/cluster/invitation/reject', {
       walletAddress: WALLET, token: TOKEN, invitationId: 9,

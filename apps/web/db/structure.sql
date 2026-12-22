@@ -1202,6 +1202,24 @@ CREATE FUNCTION public.msip_ubicacionpre_tras_crear_vereda() RETURNS trigger
 
 
 --
+-- Name: notifications_sync_usuario_id(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.notifications_sync_usuario_id() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $_$
+    BEGIN
+      IF NEW.recipient ~ '^user:[0-9]+$' THEN
+        NEW.usuario_id := substring(NEW.recipient FROM 6)::integer;
+      ELSE
+        NEW.usuario_id := NULL;
+      END IF;
+      RETURN NEW;
+    END;
+    $_$;
+
+
+--
 -- Name: refresh_church_activity_cache(integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5910,13 +5928,16 @@ ALTER SEQUENCE public.nonce_id_seq OWNED BY public.nonce.id;
 CREATE TABLE public.notifications (
     id integer NOT NULL,
     usuario_id integer,
-    type character varying(50),
-    title character varying(200),
-    content text,
+    type character varying(60) NOT NULL,
+    title text NOT NULL,
+    body text,
     link character varying(500),
     is_read boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT '2026-08-16 18:21:31.035-05'::timestamp with time zone NOT NULL,
-    ref_key character varying(100)
+    ref_key character varying(150),
+    recipient character varying(120) NOT NULL,
+    payload jsonb,
+    read_at timestamp without time zone
 );
 
 
@@ -8797,6 +8818,13 @@ CREATE INDEX idx_m_hdi_year ON public.m_hdi USING btree (year);
 
 
 --
+-- Name: idx_notifications_recipient_unread; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_notifications_recipient_unread ON public.notifications USING btree (recipient, is_read);
+
+
+--
 -- Name: idx_premium_course_usuario_billetera; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9126,6 +9154,13 @@ CREATE INDEX msip_ubicacionpre_vereda_id_idx ON public.msip_ubicacionpre USING b
 
 
 --
+-- Name: notifications_recipient_type_ref_key_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX notifications_recipient_type_ref_key_unique ON public.notifications USING btree (recipient, type, ref_key);
+
+
+--
 -- Name: notifications_type_ref_key_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9333,6 +9368,13 @@ CREATE TRIGGER msip_tras_crear_pais AFTER INSERT ON public.msip_pais FOR EACH RO
 --
 
 CREATE TRIGGER msip_tras_crear_vereda AFTER INSERT ON public.msip_vereda FOR EACH ROW EXECUTE FUNCTION public.msip_ubicacionpre_tras_crear_vereda();
+
+
+--
+-- Name: notifications notifications_sync_usuario_id; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER notifications_sync_usuario_id BEFORE INSERT OR UPDATE OF recipient ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.notifications_sync_usuario_id();
 
 
 --

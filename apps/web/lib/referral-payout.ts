@@ -5,6 +5,7 @@
 // wallet (PRIVATE_KEY_REFERRAL_WALLET); si no hay fondos se omite (logged).
 // Idempotente: verifica `transaction` antes de pagar de nuevo.
 import { Kysely, sql } from 'kysely'
+import { createNotification, userRecipient } from '@pasosdejesus/m/notifications'
 import { createWalletClient, http } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { getChain, getPublicClient, getUsdtAddress, sendTxAndWait } from '@/lib/backend-config'
@@ -119,15 +120,13 @@ async function notifyReferralReward(
         : `${action.text} La recompensa habría sido ${valueLine}, pero la billetera de referidos no tiene fondos suficientes, así que se pagó 0.`
       link = isEnglish ? '/en/referrals' : '/es/referidos'
     }
-    await db.insertInto('notifications').values({
-      usuario_id: referrerId,
+    await createNotification(db, {
+      recipient: userRecipient(referrerId),
       type: tipo,
       title: action.title,
-      content,
+      body: content,
       link,
-      is_read: false,
-      created_at: new Date(),
-    } as any).execute()
+    })
   } catch (e) {
     console.warn('[referral] notification failed:', e instanceof Error ? e.message : String(e))
   }

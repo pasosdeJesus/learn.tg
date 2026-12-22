@@ -1,4 +1,9 @@
 import type { Kysely } from 'kysely'
+import {
+  createNotification,
+  markNotificationsByRef,
+  userRecipient,
+} from '@pasosdejesus/m/notifications'
 
 // Alertas in-app a los verificadores (https://github.com/pasosdeJesus/learn.tg/issues/223 — patrón "billetera del backend
 // como intermediaria"): cuando una operación deja fondos pendientes en la
@@ -52,29 +57,15 @@ export async function raiseVerifierAlert(db: Kysely<any>, evt: VerifierAlertEven
   const ids = await getVerifierUserIds(db)
   let inserted = 0
   for (const usuarioId of ids) {
-    const dup = await db
-      .selectFrom('notifications')
-      .select('id')
-      .where('usuario_id', '=', usuarioId)
-      .where('type', '=', evt.type)
-      .where('ref_key', '=', evt.refKey)
-      .limit(1)
-      .execute()
-    if (dup.length > 0) continue
-    await db
-      .insertInto('notifications')
-      .values({
-        usuario_id: usuarioId,
-        type: evt.type,
-        title: evt.title.slice(0, 200),
-        content: evt.content,
-        link: evt.link || '',
-        ref_key: evt.refKey,
-        is_read: false,
-        created_at: new Date(),
-      })
-      .execute()
-    inserted++
+    const { created } = await createNotification(db, {
+      recipient: userRecipient(usuarioId),
+      type: evt.type,
+      title: evt.title.slice(0, 200),
+      body: evt.content,
+      link: evt.link || null,
+      refKey: evt.refKey,
+    })
+    if (created) inserted++
   }
   return inserted
 }
@@ -84,12 +75,5 @@ export async function raiseVerifierAlert(db: Kysely<any>, evt: VerifierAlertEven
  * (la operación se resolvió: reenvío completado, etc.).
  */
 export async function resolveVerifierAlert(db: Kysely<any>, ref: VerifierAlertRef): Promise<number> {
-  const res: any = await db
-    .updateTable('notifications')
-    .set({ is_read: true })
-    .where('type', '=', ref.type)
-    .where('ref_key', '=', ref.refKey)
-    .execute()
-  const n = Number(res?.numUpdatedRows ?? 0)
-  return Number.isNaN(n) ? 0 : n
+  return markNotificationsByRef(db, { type: ref.type, refKey: ref.refKey })
 }

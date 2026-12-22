@@ -1,4 +1,5 @@
 import { Kysely, sql } from 'kysely'
+import { createNotification, userRecipient } from '@pasosdejesus/m/notifications'
 
 /**
  * Type 1 = country without restrictions (`msip_pais.tipo_region = 1`).
@@ -166,10 +167,13 @@ export async function notifyUser(
   content: string,
   link = ''
 ): Promise<void> {
-  await db
-    .insertInto('notifications')
-    .values({ usuario_id: usuarioId, type, title, content, link, is_read: false, created_at: new Date() })
-    .execute()
+  await createNotification(db, {
+    recipient: userRecipient(usuarioId),
+    type,
+    title,
+    body: content,
+    link: link || null,
+  })
 }
 
 /** Registro auditable en `userevent` (espejo de los eventos de `clustergd_history`). */

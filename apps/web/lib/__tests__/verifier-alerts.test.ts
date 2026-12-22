@@ -26,7 +26,10 @@ function fakeDb(opts: {
     const self: any = {
       where: () => self,
       limit: () => self,
+      offset: () => self,
+      orderBy: () => self,
       execute: async () => rows,
+      executeTakeFirst: async () => rows[0],
     }
     return self
   }
@@ -35,26 +38,35 @@ function fakeDb(opts: {
     selectFrom: vi.fn((table: string) => ({
       select: () => (table === 'billetera_usuario' ? q(users) : q(existing)),
     })),
-    insertInto: vi.fn((table: string) => ({
-      values: (v: Row) => ({
-        execute: vi.fn(async () => {
-          if (table === 'notifications') {
-            inserts.push(v)
-            opts.onInsert?.(v)
-          }
-        }),
-      }),
-    })),
+    insertInto: vi.fn((table: string) => {
+      let pending: Row = {}
+      const builder: any = {
+        values: (v: Row) => {
+          pending = v
+          return builder
+        },
+        onConflict: () => builder,
+        returning: () => builder,
+        executeTakeFirst: async () => {
+          if (table !== 'notifications') return undefined
+          if (existing.length > 0) return undefined
+          const v = pending
+          inserts.push(v)
+          opts.onInsert?.(v)
+          return { id: 1, is_read: false, created_at: new Date(), ...v }
+        },
+        execute: async () => [],
+      }
+      return builder
+    }),
     updateTable: vi.fn((table: string) => ({
       set: (payload: Row) => {
         updates.push({ table, payload })
-        return {
-          where: () => ({
-            where: () => ({
-              execute: vi.fn(async () => ({ numUpdatedRows: BigInt(opts.updateRows ?? 0) })),
-            }),
-          }),
+        const self: any = {
+          where: () => self,
+          execute: vi.fn(async () => ({ numUpdatedRows: BigInt(opts.updateRows ?? 0) })),
         }
+        return self
       },
     })),
   }
@@ -106,9 +118,8 @@ describe('raiseVerifierAlert', () => {
     for (const row of inserts) {
       expect(row).toMatchObject({
         type: 'funds_forward_pending', ref_key: 'campaign:lensenia:0x11',
-        is_read: false,
       })
-      expect([10, 20]).toContain(row.usuario_id)
+      expect(['user:10', 'user:20']).toContain(row.recipient)
     }
   })
 
@@ -137,6 +148,7 @@ describe('resolveVerifierAlert', () => {
     expect(n).toBe(3)
     expect(updates).toHaveLength(1)
     expect(updates[0].table).toBe('notifications')
-    expect(updates[0].payload).toEqual({ is_read: true })
+    expect(updates[0].payload).toMatchObject({ is_read: true })
+    expect(updates[0].payload.read_at).toBeInstanceOf(Date)
   })
 })

@@ -1,4 +1,5 @@
 import type { Kysely } from 'kysely'
+import { createNotification, userRecipient } from '@pasosdejesus/m/notifications'
 
 /**
  * R-#242: aviso duradero del resultado de una respuesta resuelta sin conexión.
@@ -36,16 +37,6 @@ export async function recordOfflineAnswerNotice(
 ): Promise<boolean> {
   const refKey = `${OFFLINE_ANSWER_TYPE}:${outcome.offlineSavedAt}`
 
-  const duplicate = await db
-    .selectFrom('notifications')
-    .select('id')
-    .where('usuario_id', '=', usuarioId)
-    .where('type', '=', OFFLINE_ANSWER_TYPE)
-    .where('ref_key', '=', refKey)
-    .limit(1)
-    .execute()
-  if (duplicate.length > 0) return false
-
   const es = String(outcome.lang || '').toLowerCase().startsWith('es')
   const usdt = Number(outcome.scholarshipUsdt ?? 0)
   const slearn = Number(outcome.scholarshipSlearn ?? 0)
@@ -68,19 +59,14 @@ export async function recordOfflineAnswerNotice(
     content = detail ? `${prefix} ${detail}` : prefix
   }
 
-  await db
-    .insertInto('notifications')
-    .values({
-      usuario_id: usuarioId,
-      type: OFFLINE_ANSWER_TYPE,
-      title: title.slice(0, 200),
-      content: content.slice(0, 500),
-      link: outcome.path || '',
-      ref_key: refKey,
-      is_read: false,
-      created_at: new Date(),
-    })
-    .execute()
+  const { created } = await createNotification(db, {
+    recipient: userRecipient(usuarioId),
+    type: OFFLINE_ANSWER_TYPE,
+    title: title.slice(0, 200),
+    body: content.slice(0, 500),
+    link: outcome.path || null,
+    refKey,
+  })
 
-  return true
+  return created
 }

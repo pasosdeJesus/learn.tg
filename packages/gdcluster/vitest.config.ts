@@ -22,6 +22,8 @@ export default {
       { find: '@pasosdejesus/usdt/hooks/useContractPayment', replacement: `${appModules}@pasosdejesus/usdt/dist/hooks/useContractPayment.js` },
       { find: '@pasosdejesus/usdt/hooks/useGasEstimation', replacement: `${appModules}@pasosdejesus/usdt/dist/hooks/useGasEstimation.js` },
       { find: '@pasosdejesus/usdt/components/TransactionStatus', replacement: `${appModules}@pasosdejesus/usdt/dist/components/TransactionStatus.js` },
+      { find: '@pasosdejesus/m/notifications/react', replacement: `${appModules}@pasosdejesus/m/dist/notifications/react.js` },
+      { find: '@pasosdejesus/m/notifications', replacement: `${appModules}@pasosdejesus/m/dist/notifications/index.js` },
       { find: '@pasosdejesus/m/test-utils/kysely-mocks', replacement: `${appModules}@pasosdejesus/m/dist/test-utils/kysely-mocks.js` },
       { find: '@pasosdejesus/m/plugin', replacement: `${appModules}@pasosdejesus/m/dist/plugin.js` },
       { find: '@pasosdejesus/m/shadcn-components/ui/use-toast', replacement: `${appModules}@pasosdejesus/m/dist/shadcn_components/ui/use-toast.js` },
