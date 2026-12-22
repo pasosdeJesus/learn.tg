@@ -5933,7 +5933,7 @@ CREATE TABLE public.notifications (
     body text,
     link character varying(500),
     is_read boolean DEFAULT false NOT NULL,
-    created_at timestamp with time zone DEFAULT '2026-08-16 18:21:31.035-05'::timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     ref_key character varying(150),
     recipient character varying(120) NOT NULL,
     payload jsonb,
