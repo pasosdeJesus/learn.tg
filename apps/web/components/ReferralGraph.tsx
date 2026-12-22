@@ -14,6 +14,8 @@ export interface GraphNodeLike {
   categoria?: string | null
   etapa?: string | null
   notas?: string | null
+  verified?: boolean
+  profilescore?: number | null
   labels?: Array<{ owner_usuario_id?: number; categoria?: string | null; etapa?: string | null; notas?: string | null }>
 }
 
@@ -37,6 +39,7 @@ interface Props {
   selectedId?: string | null
   onNodeClick?: (node: GraphNodeLike) => void
   onConnect?: (from: GraphNodeLike, to: GraphNodeLike) => void
+  colorBy?: 'oikos' | 'verified'
   testId?: string
   nodeTestId?: string
 }
@@ -106,7 +109,11 @@ function nodeCategory(node: GraphNodeLike): string | null | undefined {
   return node.labels?.[0]?.categoria
 }
 
-function nodeColor(node: GraphNodeLike): string {
+function nodeColor(node: GraphNodeLike, colorBy: 'oikos' | 'verified' = 'oikos'): string {
+  if (colorBy === 'verified') {
+    const verified = node.verified ?? Number(node.profilescore ?? 0) > 50
+    return verified ? '#16a34a' : '#9ca3af'
+  }
   const stage = nodeStage(node)
   if (stage && STAGE_COLORS[stage]) return STAGE_COLORS[stage]
   const cat = nodeCategory(node)
@@ -321,6 +328,7 @@ export function ReferralGraph({
   selectedId = null,
   onNodeClick,
   onConnect,
+  colorBy = 'oikos',
   testId = 'referral-graph',
   nodeTestId = 'referral-graph-node',
 }: Props) {
@@ -543,6 +551,7 @@ export function ReferralGraph({
             const label = node.label.length > 18 ? `${node.label.slice(0, 17)}…` : node.label
             const stage = nodeStage(node)
             const category = nodeCategory(node)
+            const verified = node.verified ?? Number(node.profilescore ?? 0) > 50
             return (
               <g
                 key={node.id}
@@ -562,7 +571,7 @@ export function ReferralGraph({
               >
                 <circle
                   r={22}
-                  fill={nodeColor(node)}
+                  fill={nodeColor(node, colorBy)}
                   stroke={selected ? '#111827' : isDragTarget ? '#2563eb' : isDragSource ? '#93c5fd' : '#ffffff'}
                   strokeWidth={selected || isDragTarget ? 3 : 2}
                 />
@@ -577,6 +586,9 @@ export function ReferralGraph({
                 <title>
                   {node.label}{stage ? ` — ${STAGE_LABELS[stage]?.[isEs ? 'es' : 'en'] || stage}` : ''}
                   {category ? ` (${CATEGORY_LABELS[category]?.[isEs ? 'es' : 'en'] || category})` : ''}
+                  {colorBy === 'verified'
+                    ? ` — ${verified ? (isEs ? 'Verificado' : 'Verified') : (isEs ? 'No verificado' : 'Unverified')}`
+                    : ''}
                 </title>
               </g>
             )
@@ -591,19 +603,34 @@ export function ReferralGraph({
           {isEs ? 'Grafo truncado: usa un filtro para ver menos usuarios.' : 'Graph truncated: use a filter to see fewer users.'}
         </p>
       )}
-      <div className="flex flex-wrap gap-3 text-xs text-gray-600" aria-label={isEs ? 'Leyenda' : 'Legend'}>
-        {Object.entries(STAGE_LABELS).map(([key, labels]) => (
-          <span key={key} className="inline-flex items-center gap-1">
-            <span className="inline-block w-3 h-3 rounded-full" style={{ backgroundColor: STAGE_COLORS[key] }} />
-            {labels[isEs ? 'es' : 'en']}
-          </span>
-        ))}
-        {Object.entries(CATEGORY_LABELS).map(([key, labels]) => (
-          <span key={key} className="inline-flex items-center gap-1">
-            <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: CATEGORY_COLORS[key] }} />
-            {labels[isEs ? 'es' : 'en']}
-          </span>
-        ))}
+      <div className="flex flex-wrap gap-3 text-xs text-gray-600" aria-label={isEs ? 'Leyenda' : 'Legend'} data-testid="referral-graph-legend">
+        {colorBy === 'verified' ? (
+          <>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block w-3 h-3 rounded-full" style={{ backgroundColor: '#16a34a' }} />
+              {isEs ? 'Verificado (puntaje de perfil > 50)' : 'Verified (profile score > 50)'}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block w-3 h-3 rounded-full" style={{ backgroundColor: '#9ca3af' }} />
+              {isEs ? 'No verificado (puntaje de perfil ≤ 50)' : 'Unverified (profile score ≤ 50)'}
+            </span>
+          </>
+        ) : (
+          <>
+            {Object.entries(STAGE_LABELS).map(([key, labels]) => (
+              <span key={key} className="inline-flex items-center gap-1">
+                <span className="inline-block w-3 h-3 rounded-full" style={{ backgroundColor: STAGE_COLORS[key] }} />
+                {labels[isEs ? 'es' : 'en']}
+              </span>
+            ))}
+            {Object.entries(CATEGORY_LABELS).map(([key, labels]) => (
+              <span key={key} className="inline-flex items-center gap-1">
+                <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: CATEGORY_COLORS[key] }} />
+                {labels[isEs ? 'es' : 'en']}
+              </span>
+            ))}
+          </>
+        )}
       </div>
     </div>
   )

@@ -33,6 +33,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
       addRelationSubmit: 'Add relationship', relationAdded: 'Referral relationship saved.',
       relationUnchanged: 'That referral relationship already existed.',
       needBoth: 'Choose two different users.',
+      profileScore: 'Profile score', verified: 'Verified', unverified: 'Unverified',
     },
     es: {
       title: 'Grafo de referidos', accessDenied: 'Acceso denegado. Se requiere billetera verificadora.',
@@ -45,6 +46,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
       addRelationSubmit: 'Agregar relación', relationAdded: 'Relación de referido guardada.',
       relationUnchanged: 'Esa relación de referido ya existía.',
       needBoth: 'Elige dos usuarios distintos.',
+      profileScore: 'Puntaje de perfil', verified: 'Verificado', unverified: 'No verificado',
     },
   })
 
@@ -203,6 +205,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
                 selectedId={selected?.id || null}
                 onNodeClick={setSelected}
                 onConnect={connectNodes}
+                colorBy="verified"
                 testId="admin-referral-graph"
                 nodeTestId="admin-referral-node"
               />
@@ -263,6 +266,14 @@ export default function AdminReferralsPage({ params }: PageProps) {
                 {t('user')}
                 {selected.usuario_id ? ` #${selected.usuario_id}` : ''}
               </div>
+              {(selected.profilescore != null || selected.verified != null) && (
+                <div className="text-xs text-gray-600" data-testid="admin-referral-node-verified">
+                  {t('profileScore')}: {selected.profilescore ?? '—'} ·{' '}
+                  {(selected.verified ?? (Number(selected.profilescore ?? 0) > 50))
+                    ? t('verified')
+                    : t('unverified')}
+                </div>
+              )}
               {selected.usuario_id && (
                 <Link
                   href={`/${lang}/admin/users?search=${encodeURIComponent(selected.label)}`}

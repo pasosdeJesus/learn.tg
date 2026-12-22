@@ -24,6 +24,8 @@ export interface ReferralGraphNode {
   parent_usuario_id?: number | null
   role?: 'self' | 'referrer' | 'referred' | 'contact' | 'other'
   depth?: number
+  profilescore?: number | null
+  verified?: boolean
   categoria?: ReferralCategory | null
   etapa?: ReferralStage | null
   notas?: string | null
@@ -260,7 +262,7 @@ export async function buildAdminGraph(db: any, filters: AdminGraphFilters = {}):
   const limit = Math.min(Math.max(filters.limit ?? 800, 1), 2000)
   const allUsers = await db
     .selectFrom('usuario as u')
-    .select(['u.id', 'u.nusuario', 'u.nombre'])
+    .select(['u.id', 'u.nusuario', 'u.nombre', 'u.profilescore'])
     .orderBy('u.id', 'asc')
     .execute()
   const userById = new Map<number, any>()
@@ -333,6 +335,8 @@ export async function buildAdminGraph(db: any, filters: AdminGraphFilters = {}):
       label: u.nusuario || `#${id}`,
       usuario_id: id,
       role: targetUserId != null && id === targetUserId ? 'self' : 'other',
+      profilescore: u.profilescore == null ? null : Number(u.profilescore),
+      verified: Number(u.profilescore ?? 0) > 50,
     })
   }
 

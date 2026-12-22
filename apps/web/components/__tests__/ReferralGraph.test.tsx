@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as React from 'react'
-import { render, fireEvent, act } from '@testing-library/react'
+import { render, fireEvent, act, screen } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { ReferralGraph } from '../ReferralGraph'
@@ -82,5 +82,29 @@ describe('ReferralGraph edges', () => {
       expect.objectContaining({ id: 'user:2' }),
     )
     expect(container.querySelector('[data-testid="referral-graph-drag-arrow"]')).toBeNull()
+  })
+
+  it('colors admin nodes by verification and hides the Oikos legend', () => {
+    const { container } = render(
+      <ReferralGraph
+        data={{
+          nodes: [
+            { ...nodes[0], verified: true, profilescore: 80 },
+            { ...nodes[1], verified: false, profilescore: 20 },
+          ],
+          edges: [],
+        }}
+        lang="es"
+        colorBy="verified"
+      />,
+    )
+    const circle1 = container.querySelector('[data-node-id="user:1"] circle')!
+    const circle2 = container.querySelector('[data-node-id="user:2"] circle')!
+    expect(circle1.getAttribute('fill')).toBe('#16a34a')
+    expect(circle2.getAttribute('fill')).toBe('#9ca3af')
+    expect(screen.getByText('Verificado (puntaje de perfil > 50)')).toBeInTheDocument()
+    expect(screen.getByText('No verificado (puntaje de perfil ≤ 50)')).toBeInTheDocument()
+    expect(screen.queryByText('Orar')).not.toBeInTheDocument()
+    expect(screen.queryByText('Familia')).not.toBeInTheDocument()
   })
 })

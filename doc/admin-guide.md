@@ -69,7 +69,11 @@ each connected component is drawn in concentric rings around its central node
 (the user when present, otherwise the highest-degree node) and isolated users in
 a compact grid. The admin graph shows **only accounts and referral edges**: the
 external contacts and private labels each user creates in their own Oikos Map are
-not returned by the admin endpoint. Edges are drawn as **arrows** from the referrer
+not returned by the admin endpoint. In the admin graph nodes are colored by
+**verification**: **green** for users with profile score **> 50** and **gray**
+otherwise (the legend explains this); the personal Oikos Map keeps its
+Pray/Care/Share/Disciple and relationship-category colors and legend, and the
+admin detail panel shows the node's profile score and verification status. Edges are drawn as **arrows** from the referrer
 to the referred user (reciprocal pairs are offset so both arrows are visible). The
 panel on the right has **Add referral relationship**: choose who refers
 (`Refers`) and the referred user, and the verifier saves it through
