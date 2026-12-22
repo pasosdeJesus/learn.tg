@@ -91,6 +91,12 @@ async function main() {
   const adminNodes = await page.$$('[data-testid="admin-referral-node"]')
   if (adminGraph && adminNodes.length > 0) ok(`admin page renders graph (${adminNodes.length} nodes)`)
   else fail('admin page did not render referral graph')
+  const addRelationForm = await page.$('[data-testid="admin-referral-add"]')
+  if (addRelationForm) ok('admin page has the add referral relationship form')
+  else fail('admin page has no add referral relationship form')
+  const edgeMarkers = await page.$$eval('[data-testid="referral-graph-edge"]', els => els.map(e => e.getAttribute('marker-end')))
+  if (edgeMarkers.length > 0 && edgeMarkers.every(m => m && m.startsWith('url(#'))) ok(`graph edges are arrows (${edgeMarkers.length} edges)`)
+  else fail(`graph edges are not arrows: ${JSON.stringify(edgeMarkers.slice(0, 3))}`)
 
   // ── Test 2: user graph API ──
   console.log('\n── Test 2: user referral graph API ──')
@@ -116,6 +122,41 @@ async function main() {
   const hasEdge = filtered.status === 200 && (filtered.body?.edges || []).length > 0
   if (hasEdge) ok(`admin graph filters by user ${filterId} and returns referral edges (${filtered.body.edges.length})`)
   else fail(`admin graph filter failed for user ${filterId}: ${filtered.status}`)
+
+  // Admin users: Referred by column and server-side sorting.
+  const sortedUsers = await api(`${base}/api/admin/users?${q}&sort=referred_by&dir=desc&lang=es&limite=5`)
+  if (sortedUsers.status === 200 && Array.isArray(sortedUsers.body?.users)) {
+    ok(`GET /api/admin/users?sort=referred_by → 200 (${sortedUsers.body.users.length} rows)`)
+    if ('referrer_id' in (sortedUsers.body.users[0] || {})) ok('admin users include referrer_id for the Referred by column')
+    else fail('admin users lack referrer_id')
+  } else {
+    fail(`GET /api/admin/users?sort=referred_by → ${sortedUsers.status}`)
+  }
+  const badSort = await api(`${base}/api/admin/users?${q}&sort=password`)
+  if (badSort.status === 400) ok('admin users rejects an unknown sort column (400)')
+  else fail(`admin users accepted an unknown sort column: ${badSort.status}`)
+  const selfRelation = await api(`${base}/api/admin/referrals/relationship?${q}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ referrer_id: 191, referred_id: 191 }),
+  })
+  if (selfRelation.status === 400 && /cannot refer themselves/i.test(String(selfRelation.body?.error || ''))) {
+    ok('POST /api/admin/referrals/relationship rejects a self-referral (400)')
+  } else {
+    fail(`POST /api/admin/referrals/relationship self check failed: ${selfRelation.status}`)
+  }
+  await page.goto(`${base}/en/admin/users`, { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('[data-testid="sort-referred_by"]', { timeout: 60000 }).catch(() => {})
+  const sortButton = await page.$('[data-testid="sort-referred_by"]')
+  if (sortButton) {
+    await page.click('[data-testid="sort-referred_by"]').catch(() => {})
+    const sortedUrl = await page.waitForFunction(() => window.location.search.includes('sort=referred_by'), { timeout: 10000 })
+      .then(() => true).catch(() => false)
+    if (sortedUrl) ok('admin users page sorts by Referido por and keeps it in the URL')
+    else fail('admin users page did not apply the Referido por sort')
+  } else {
+    fail('admin users page has no Referido por sort header')
+  }
 
   // ── Test 3: external contact CRUD ──
   console.log('\n── Test 3: external contact CRUD ──')
