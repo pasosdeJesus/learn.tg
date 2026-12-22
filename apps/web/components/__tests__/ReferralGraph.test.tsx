@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+import * as React from 'react'
+import { render } from '@testing-library/react'
+import '@testing-library/jest-dom'
+import { describe, it, expect } from 'vitest'
+import { ReferralGraph } from '../ReferralGraph'
+
+const nodes = [
+  { id: 'user:1', kind: 'user' as const, label: 'ana', usuario_id: 1, role: 'self' as const },
+  { id: 'user:2', kind: 'user' as const, label: 'juan', usuario_id: 2, role: 'referred' as const },
+]
+
+describe('ReferralGraph edges', () => {
+  it('draws referral edges as arrows pointing from referrer to referred', () => {
+    const { container } = render(
+      <ReferralGraph
+        data={{ nodes, edges: [{ from: 'user:1', to: 'user:2', kind: 'referral' }] }}
+        lang="en"
+      />,
+    )
+    const edge = container.querySelector('[data-testid="referral-graph-edge"]') as SVGLineElement
+    expect(edge).not.toBeNull()
+    expect(edge.getAttribute('data-from')).toBe('user:1')
+    expect(edge.getAttribute('data-to')).toBe('user:2')
+    const markerEnd = edge.getAttribute('marker-end') || ''
+    expect(markerEnd).toMatch(/^url\(#.+\)$/)
+    const markerId = markerEnd.slice(5, -1)
+    const marker = container.querySelector(`marker[id="${markerId}"]`)
+    expect(marker).not.toBeNull()
+    expect(marker?.querySelector('path')).not.toBeNull()
+  })
+
+  it('offsets reciprocal edges so both arrows are distinguishable', () => {
+    const { container } = render(
+      <ReferralGraph
+        data={{
+          nodes,
+          edges: [
+            { from: 'user:1', to: 'user:2', kind: 'referral' },
+            { from: 'user:2', to: 'user:1', kind: 'referral' },
+          ],
+        }}
+        lang="en"
+      />,
+    )
+    const edges = Array.from(container.querySelectorAll('[data-testid="referral-graph-edge"]')) as SVGLineElement[]
+    expect(edges).toHaveLength(2)
+    const mid = (edge: SVGLineElement) => [
+      (Number(edge.getAttribute('x1')) + Number(edge.getAttribute('x2'))) / 2,
+      (Number(edge.getAttribute('y1')) + Number(edge.getAttribute('y2'))) / 2,
+    ]
+    const [mx0, my0] = mid(edges[0])
+    const [mx1, my1] = mid(edges[1])
+    expect(Math.hypot(mx0 - mx1, my0 - my1)).toBeGreaterThan(1)
+  })
+})

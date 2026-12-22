@@ -291,7 +291,7 @@ export async function getUserLeaderboardStats(
 // Puntaje de plataforma de varios usuarios a la vez (para el listado de /admin/users).
 // Se calcula con la misma poblacion del tablero (region tipo 1, sin excluidos): quien no
 // pertenece a ella no tiene platform_score (null).
-export function buildPlatformScoresForUsersQuery(db: Kysely<DB>, userIds: number[]): any {
+export function buildPlatformScoresAllQuery(db: Kysely<DB>): any {
   const scored: any = scoredLeaderboardQuery(db)
   return db
     .selectFrom(scored.as('lb'))
@@ -299,6 +299,10 @@ export function buildPlatformScoresForUsersQuery(db: Kysely<DB>, userIds: number
       sql<number>`"lb"."usuario_id"`.as('usuario_id'),
       sql<number>`"lb"."platform_score"`.as('platform_score'),
     ])
+}
+
+export function buildPlatformScoresForUsersQuery(db: Kysely<DB>, userIds: number[]): any {
+  return buildPlatformScoresAllQuery(db)
     .where(sql<boolean>`"lb"."usuario_id" IN (${sql.join(userIds.map((id) => sql`${id}`), sql`, `)})`)
 }
 

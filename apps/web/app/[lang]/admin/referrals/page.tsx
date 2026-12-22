@@ -1,6 +1,7 @@
 'use client'
 
 import { use, useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import Link from 'next/link'
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
 import { createComponentT } from '@/lib/hooks/useTranslation'
@@ -28,6 +29,10 @@ export default function AdminReferralsPage({ params }: PageProps) {
       graphError: 'Could not load the graph.', labels: 'Labels', relationship: 'Relationship',
       stage: 'Stage', notes: 'Notes', viewUser: 'View in users', back: 'Back to dashboard',
       owner: 'Owner', noLabels: 'No labels', contact: 'Added person', user: 'User',
+      addRelation: 'Add referral relationship', referrerNode: 'Refers', referredNode: 'Referred user',
+      addRelationSubmit: 'Add relationship', relationAdded: 'Referral relationship saved.',
+      relationUnchanged: 'That referral relationship already existed.',
+      needBoth: 'Choose two different users.',
     },
     es: {
       title: 'Grafo de referidos', accessDenied: 'Acceso denegado. Se requiere billetera verificadora.',
@@ -36,6 +41,10 @@ export default function AdminReferralsPage({ params }: PageProps) {
       graphError: 'No se pudo cargar el grafo.', labels: 'Etiquetas', relationship: 'Relación',
       stage: 'Etapa', notes: 'Notas', viewUser: 'Ver en usuarios', back: 'Volver al panel',
       owner: 'Dueño', noLabels: 'Sin etiquetas', contact: 'Persona agregada', user: 'Usuario',
+      addRelation: 'Agregar relación de referido', referrerNode: 'Refiere a', referredNode: 'Referido',
+      addRelationSubmit: 'Agregar relación', relationAdded: 'Relación de referido guardada.',
+      relationUnchanged: 'Esa relación de referido ya existía.',
+      needBoth: 'Elige dos usuarios distintos.',
     },
   })
 
@@ -47,6 +56,10 @@ export default function AdminReferralsPage({ params }: PageProps) {
   const [rootId, setRootId] = useState('')
   const [search, setSearch] = useState('')
   const [filtersReady, setFiltersReady] = useState(false)
+  const [addReferrerId, setAddReferrerId] = useState('')
+  const [addReferredId, setAddReferredId] = useState('')
+  const [savingRelation, setSavingRelation] = useState(false)
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
@@ -78,12 +91,42 @@ export default function AdminReferralsPage({ params }: PageProps) {
 
   useEffect(() => { load() }, [load])
 
+  const addRelationship = async (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    const referrerId = Number(addReferrerId)
+    const referredId = Number(addReferredId)
+    if (!Number.isInteger(referrerId) || !Number.isInteger(referredId) || referrerId <= 0 || referredId <= 0 || referrerId === referredId) {
+      setError(t('needBoth'))
+      return
+    }
+    setSavingRelation(true)
+    try {
+      const res = await adminFetch<{ changed?: boolean }>('/api/admin/referrals/relationship', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ referrer_id: referrerId, referred_id: referredId }),
+      })
+      setNotice(res.changed === false ? t('relationUnchanged') : t('relationAdded'))
+      await load()
+    } catch (err: any) {
+      setError(err?.message || String(err))
+    } finally {
+      setSavingRelation(false)
+    }
+  }
+
   const isVerifier = address && VERIFIER_WALLETS.includes(address.toLowerCase())
   if (!isVerifier) {
     return <div className="max-w-4xl mx-auto p-6"><p className="text-red-600">{t('accessDenied')}</p></div>
   }
 
   const graphData = graph || { nodes: [], edges: [] }
+  const userNodes = graphData.nodes
+    .filter(n => n.kind === 'user' && n.usuario_id)
+    .slice()
+    .sort((a, b) => a.label.localeCompare(b.label))
 
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6">
@@ -138,6 +181,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
       </div>
 
       {error && <p className="mb-3 text-sm text-red-600" role="alert">{error}</p>}
+      {notice && <p className="mb-3 text-sm text-green-700" data-testid="admin-referral-notice">{notice}</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-3">
@@ -155,7 +199,53 @@ export default function AdminReferralsPage({ params }: PageProps) {
             )
           )}
         </div>
-        <aside className="border rounded-lg p-4 h-fit">
+        <aside className="border rounded-lg p-4 h-fit space-y-4">
+          <section data-testid="admin-referral-add" className="space-y-2">
+            <h2 className="text-sm font-semibold">{t('addRelation')}</h2>
+            <form onSubmit={addRelationship} className="space-y-2 text-sm">
+              <label className="block text-xs text-gray-600">
+                <span className="block mb-1">{t('referrerNode')}</span>
+                <select
+                  data-testid="admin-referral-add-referrer"
+                  value={addReferrerId}
+                  onChange={e => setAddReferrerId(e.target.value)}
+                  className="border rounded px-2 py-1 w-full bg-white"
+                >
+                  <option value="">—</option>
+                  {userNodes.map(n => (
+                    <option key={n.id} value={String(n.usuario_id)}>
+                      {n.label} (#{n.usuario_id})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs text-gray-600">
+                <span className="block mb-1">{t('referredNode')}</span>
+                <select
+                  data-testid="admin-referral-add-referred"
+                  value={addReferredId}
+                  onChange={e => setAddReferredId(e.target.value)}
+                  className="border rounded px-2 py-1 w-full bg-white"
+                >
+                  <option value="">—</option>
+                  {userNodes.map(n => (
+                    <option key={n.id} value={String(n.usuario_id)}>
+                      {n.label} (#{n.usuario_id})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="submit"
+                data-testid="admin-referral-add-submit"
+                disabled={savingRelation}
+                className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded disabled:opacity-40"
+              >
+                {t('addRelationSubmit')}
+              </button>
+            </form>
+          </section>
+          <div className="border-t pt-3" data-testid="admin-referral-node-detail">
           {selected ? (
             <div className="space-y-2 text-sm">
               <div className="font-semibold">{selected.label}</div>
@@ -177,6 +267,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
               {lang === 'es' ? 'Pulsa un nodo para ver sus datos.' : 'Click a node to see its details.'}
             </p>
           )}
+          </div>
         </aside>
       </div>
     </div>

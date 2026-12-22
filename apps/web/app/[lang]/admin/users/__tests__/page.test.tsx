@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { Suspense } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
@@ -39,6 +39,7 @@ describe('Admin users page (R-#315)', () => {
             whatsapp: '+232 76 000000', religion_nombre: 'Cristianismo',
             religion_name_english: 'Christianity', pais_nombre: 'Sierra Leona',
             profilescore: 80, platform_score: 42.5, in_app_wallet: true,
+            referrer_id: 7, referrer_nusuario: 'juan', referrer_nombre: 'Juan Perez',
           }],
           total: 1,
           pagination: { page: 1, limit: 50, total: 1, totalPages: 1, from: 1, to: 1 },
@@ -79,6 +80,8 @@ describe('Admin users page (R-#315)', () => {
     expect(screen.getByTestId('user-platform-score')).toHaveTextContent('42.5')
     expect(screen.getByTestId('user-profile-score')).toHaveTextContent('80')
     expect(screen.getByTestId('user-in-app-wallet')).toHaveTextContent('Yes')
+    expect(screen.getByTestId('user-referred-by')).toHaveTextContent('#7 juan')
+    expect(screen.getByTestId('user-referred-by')).toHaveAttribute('title', '#7 juan (Juan Perez)')
     expect(screen.getByTestId('course-filter')).toHaveValue('10')
     expect(screen.getByTestId('country-filter')).toHaveValue('694')
     expect(screen.getByTestId('religion-filter')).toHaveValue('2')
@@ -86,6 +89,31 @@ describe('Admin users page (R-#315)', () => {
       const calls = vi.mocked(adminFetch).mock.calls.map(c => String(c[0]))
       expect(calls.some(url => url.includes('/api/admin/users') &&
         url.includes('courseId=10') && url.includes('pais_id=694') && url.includes('religion_id=2'))).toBe(true)
+    })
+  })
+
+  it('makes every data column sortable and sends the order to the API', async () => {
+    const { default: AdminUsersPage } = await import('../page')
+    render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminUsersPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    await screen.findByTestId('user-whatsapp')
+    for (const key of [
+      'id', 'name', 'whatsapp', 'wallet', 'country', 'religion', 'church',
+      'referred_by', 'platform_score', 'profile_score', 'in_app_wallet',
+    ]) {
+      expect(screen.getByTestId(`sort-${key}`)).toBeInTheDocument()
+    }
+    expect(screen.queryByTestId('sort-actions')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('sort-referred_by'))
+    await waitFor(() => {
+      const calls = vi.mocked(adminFetch).mock.calls.map(c => String(c[0]))
+      expect(calls.some(url => url.includes('/api/admin/users') &&
+        url.includes('sort=referred_by') && url.includes('dir=asc') && url.includes('lang=en'))).toBe(true)
     })
   })
 })

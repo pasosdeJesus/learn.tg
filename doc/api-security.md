@@ -245,6 +245,9 @@ session on purpose and expose only public data:
 - `/api/admin/referrals/graph` is **admin-only** (`authenticateAdmin`); the admin
   keeps the full referral graph (accounts and `referralrelationship` edges only).
   Private external contacts and labels are not returned by the admin endpoint.
+- `POST /api/admin/referrals/relationship` is **admin-only** (`authenticateAdmin`)
+  and creates or changes one `referralrelationship` (`referrer_id` → `referred_id`)
+  through `setReferrer`; it logs `update_referrer` in `verification_log`.
 
 ### When to run it
 

@@ -38,11 +38,14 @@ and **Referral Graph** (`/{lang}/admin/referrals`).
 ## All Users (`/{lang}/admin/users`)
 
 Table with ID, name (and email), WhatsApp, wallet, country, religion, church,
-**Platform Score**, **Profile Score**, **In-App wallet** and actions
+**Referred by** (`#id username`, from `referralrelationship`; dash when nobody
+referred them), **Platform Score**, **Profile Score**, **In-App wallet** and actions
 (`View Profile`, `Edit`). Platform Score is the same value as in the leaderboard
 population (dash for users outside it); In-App wallet says **Yes** when the account
 has signed in with the in-app wallet (from `userevent.event_data.wallet_source = 'in-app'`).
-Search looks in username, name, email, WhatsApp and wallet with a
+Every data column is **sortable server-side**: click a header to sort ascending and
+click again to reverse (`sort=<column>&dir=asc|desc`; unknown columns are rejected);
+the order is kept in the URL like the filters. Search looks in username, name, email, WhatsApp and wallet with a
 300 ms debounce. The **Course**, **Country** and **Religion** selects filter the list
 (R-#315): a course filter matches students with a premium purchase of that course or progress
 in one of its guides, and the filters are kept in the URL so a course roster can be linked
@@ -66,8 +69,14 @@ each connected component is drawn in concentric rings around its central node
 (the user when present, otherwise the highest-degree node) and isolated users in
 a compact grid. The admin graph shows **only accounts and referral edges**: the
 external contacts and private labels each user creates in their own Oikos Map are
-not returned by the admin endpoint. The panel on the right shows the node's id and
-links to its record in **All Users**. Filters: user id / root id, or search by
+not returned by the admin endpoint. Edges are drawn as **arrows** from the referrer
+to the referred user (reciprocal pairs are offset so both arrows are visible). The
+panel on the right has **Add referral relationship**: choose who refers
+(`Refers`) and the referred user, and the verifier saves it through
+`POST /api/admin/referrals/relationship` (same `setReferrer` rules as the user
+modal: no self-referral, the referrer must not be a newer account; the change is
+recorded in `verification_log` as `update_referrer`). The node detail below shows
+the node's id and links to its record in **All Users**. Filters: user id / root id, or search by
 username/name; a very large graph is truncated and the page says so.
 
 The same component is the **personal Oikos Map** at `/{lang}/referrals/graph`

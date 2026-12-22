@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useId, useMemo, useState } from 'react'
 
 export interface GraphNodeLike {
   id: string
@@ -301,6 +301,9 @@ export function ReferralGraph({
   const edges = data.edges || []
   const { positions, width, height } = useMemo(() => layoutNodes(nodes, edges), [nodes, edges])
   const [zoom, setZoom] = useState(1)
+  const markerBase = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const referralMarkerId = `${markerBase}-referral-arrow`
+  const contactMarkerId = `${markerBase}-contact-arrow`
   const isEs = lang === 'es'
   const changeZoom = (delta: number) => {
     setZoom(z => Math.min(3, Math.max(0.5, Math.round((z + delta) * 100) / 100)))
@@ -341,17 +344,64 @@ export function ReferralGraph({
           role="img"
           aria-label={isEs ? 'Mapa Oikos de referidos' : 'Oikos Map of referrals'}
         >
+          <defs>
+            <marker
+              id={referralMarkerId}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="10"
+              markerHeight="10"
+              markerUnits="userSpaceOnUse"
+              orient="auto"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8" />
+            </marker>
+            <marker
+              id={contactMarkerId}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="10"
+              markerHeight="10"
+              markerUnits="userSpaceOnUse"
+              orient="auto"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#cbd5e1" />
+            </marker>
+          </defs>
           {edges.map((e, i) => {
             const a = positions.get(e.from)
             const b = positions.get(e.to)
             if (!a || !b) return null
+            const dx = b.x - a.x
+            const dy = b.y - a.y
+            const len = Math.hypot(dx, dy) || 1
+            const ux = dx / len
+            const uy = dy / len
+            const reverse = edges.some(other => other.from === e.to && other.to === e.from)
+            // En relaciones recíprocas separa las dos flechas para distinguirlas.
+            const offset = reverse ? 5 : 0
+            const px = -uy * offset
+            const py = ux * offset
+            const NODE_R = 22
+            const x1 = a.x + px + ux * (NODE_R + 2)
+            const y1 = a.y + py + uy * (NODE_R + 2)
+            const x2 = b.x + px - ux * (NODE_R + 4)
+            const y2 = b.y + py - uy * (NODE_R + 4)
+            const isContact = e.kind === 'contact'
             return (
               <line
                 key={`${e.from}-${e.to}-${i}`}
-                x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-                stroke={e.kind === 'contact' ? '#cbd5e1' : '#94a3b8'}
-                strokeWidth={e.kind === 'contact' ? 1.5 : 2}
-                strokeDasharray={e.kind === 'contact' ? '4 4' : undefined}
+                x1={x1} y1={y1} x2={x2} y2={y2}
+                stroke={isContact ? '#cbd5e1' : '#94a3b8'}
+                strokeWidth={isContact ? 1.5 : 2}
+                strokeDasharray={isContact ? '4 4' : undefined}
+                markerEnd={`url(#${isContact ? contactMarkerId : referralMarkerId})`}
+                data-testid="referral-graph-edge"
+                data-from={e.from}
+                data-to={e.to}
+                data-kind={e.kind}
               />
             )
           })}

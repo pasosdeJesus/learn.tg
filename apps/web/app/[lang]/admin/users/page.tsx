@@ -43,6 +43,9 @@ type AdminUserRow = UserItem & {
   religion_name_english?: string | null
   platform_score?: number | null
   in_app_wallet?: boolean
+  referrer_id?: number | null
+  referrer_nusuario?: string | null
+  referrer_nombre?: string | null
 }
 
 export default function AdminUsersPage({ params }: PageProps) {
@@ -66,6 +69,8 @@ export default function AdminUsersPage({ params }: PageProps) {
   // **todos** los usuarios y se cortaban en el navegador.
   const [pagination, setPagination] = useState<PaginationMeta | null>(null)
   const [page, setPage] = useState(1)
+  const [sortKey, setSortKey] = useState('id')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
 
   // Debounce search input
   useEffect(() => {
@@ -73,13 +78,15 @@ export default function AdminUsersPage({ params }: PageProps) {
     return () => clearTimeout(timer)
   }, [search])
 
-  // Leer filtros iniciales de la URL (?courseId=&pais_id=&religion_id=&search=)
+  // Leer filtros iniciales de la URL (?courseId=&pais_id=&religion_id=&search=&sort=&dir=)
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
     setCourseId(q.get('courseId') || '')
     setPaisId(q.get('pais_id') || '')
     setReligionId(q.get('religion_id') || '')
     setSearch(q.get('search') || '')
+    setSortKey(q.get('sort') || 'id')
+    setSortDir(q.get('dir') === 'asc' ? 'asc' : 'desc')
     setFiltersReady(true)
   }, [])
 
@@ -107,6 +114,7 @@ export default function AdminUsersPage({ params }: PageProps) {
       id: 'ID', name: 'Name', whatsapp: 'WhatsApp', wallet: 'Wallet', country: 'Country',
       religion: 'Religion', church: 'Church', platformScore: 'Platform Score',
       profileScore: 'Profile Score', inAppWallet: 'In-App wallet', actions: 'Actions',
+      referredBy: 'Referred by',
       courseFilter: 'Course', countryFilter: 'Country', religionFilter: 'Religion',
       allCourses: 'All courses', allCountries: 'All countries', allReligions: 'All religions',
       viewProfile: 'View Profile', edit: 'Edit', noUsers: 'No users found.',
@@ -118,6 +126,7 @@ export default function AdminUsersPage({ params }: PageProps) {
       id: 'ID', name: 'Nombre', whatsapp: 'WhatsApp', wallet: 'Billetera', country: 'País',
       religion: 'Religión', church: 'Iglesia', platformScore: 'Puntaje de Plataforma',
       profileScore: 'Puntaje de Perfil', inAppWallet: 'Billetera in-app', actions: 'Acciones',
+      referredBy: 'Referido por',
       courseFilter: 'Curso', countryFilter: 'País', religionFilter: 'Religión',
       allCourses: 'Todos los cursos', allCountries: 'Todos los países', allReligions: 'Todas las religiones',
       viewProfile: 'Ver Perfil', edit: 'Editar', noUsers: 'No se encontraron usuarios.',
@@ -134,6 +143,9 @@ export default function AdminUsersPage({ params }: PageProps) {
       if (courseId) params.set('courseId', courseId)
       if (paisId) params.set('pais_id', paisId)
       if (religionId) params.set('religion_id', religionId)
+      params.set('sort', sortKey)
+      params.set('dir', sortDir)
+      params.set('lang', lang)
       params.set('limite', String(PAGE_SIZE))
       params.set('pagina', String(page))
       const data = await adminFetch<{ users: AdminUserRow[]; total: number; pagination?: PaginationMeta }>(`/api/admin/users?${params}`)
@@ -144,14 +156,14 @@ export default function AdminUsersPage({ params }: PageProps) {
       console.error('Failed to fetch users:', err)
     }
     setLoading(false)
-  }, [debouncedSearch, page, courseId, paisId, religionId, filtersReady])
+  }, [debouncedSearch, page, courseId, paisId, religionId, sortKey, sortDir, lang, filtersReady])
 
   useEffect(() => { fetchUsers() }, [fetchUsers])
 
-  // Un filtro nuevo vuelve a la primera página (la página 7 de otra búsqueda no existe).
-  useEffect(() => { setPage(1) }, [debouncedSearch, courseId, paisId, religionId])
+  // Un filtro o un orden nuevos vuelven a la primera página.
+  useEffect(() => { setPage(1) }, [debouncedSearch, courseId, paisId, religionId, sortKey, sortDir])
 
-  // Mantener los filtros en la URL para poder enlazar a los estudiantes de un curso.
+  // Mantener los filtros y el orden en la URL para poder enlazar al listado.
   useEffect(() => {
     if (!filtersReady) return
     const params = new URLSearchParams()
@@ -159,9 +171,13 @@ export default function AdminUsersPage({ params }: PageProps) {
     if (paisId) params.set('pais_id', paisId)
     if (religionId) params.set('religion_id', religionId)
     if (debouncedSearch) params.set('search', debouncedSearch)
+    if (sortKey !== 'id' || sortDir !== 'desc') {
+      params.set('sort', sortKey)
+      params.set('dir', sortDir)
+    }
     const qs = params.toString()
     window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
-  }, [courseId, paisId, religionId, debouncedSearch, filtersReady])
+  }, [courseId, paisId, religionId, debouncedSearch, sortKey, sortDir, filtersReady])
 
   const isVerifier = address && VERIFIER_WALLETS.includes(address.toLowerCase())
 
@@ -186,6 +202,45 @@ export default function AdminUsersPage({ params }: PageProps) {
     if (!raw) return null
     const digits = raw.replace(/\D/g, '')
     return digits.length >= 7 ? `https://wa.me/${digits}` : null
+  }
+
+  const toggleSort = (key: string) => {
+    if (sortKey === key) setSortDir(d => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSortKey(key)
+      setSortDir('asc')
+    }
+  }
+
+  const columns: Array<{
+    key: string; label: string; align?: 'left' | 'right' | 'center'
+    className?: string; sortable?: boolean
+  }> = [
+    { key: 'id', label: t('id') },
+    { key: 'name', label: t('name') },
+    { key: 'whatsapp', label: t('whatsapp') },
+    { key: 'wallet', label: t('wallet'), className: 'hidden sm:table-cell' },
+    { key: 'country', label: t('country'), className: 'hidden md:table-cell' },
+    { key: 'religion', label: t('religion'), className: 'hidden md:table-cell' },
+    { key: 'church', label: t('church'), className: 'hidden lg:table-cell' },
+    { key: 'referred_by', label: t('referredBy'), className: 'hidden md:table-cell' },
+    { key: 'platform_score', label: t('platformScore'), align: 'right' },
+    { key: 'profile_score', label: t('profileScore'), align: 'right' },
+    { key: 'in_app_wallet', label: t('inAppWallet'), align: 'center' },
+    { key: 'actions', label: t('actions'), align: 'center', sortable: false },
+  ]
+
+  const referrerText = (u: AdminUserRow) => {
+    if (!u.referrer_id) return '—'
+    const handle = u.referrer_nusuario || u.referrer_nombre || ''
+    return `#${u.referrer_id}${handle ? ` ${handle}` : ''}`
+  }
+  const referrerTitle = (u: AdminUserRow) => {
+    if (!u.referrer_id) return ''
+    const parts = [`#${u.referrer_id}`]
+    if (u.referrer_nusuario) parts.push(u.referrer_nusuario)
+    if (u.referrer_nombre) parts.push(`(${u.referrer_nombre})`)
+    return parts.join(' ')
   }
 
   return (
@@ -262,17 +317,29 @@ export default function AdminUsersPage({ params }: PageProps) {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b">
                 <tr>
-                  <th className="px-3 py-2 text-left">{t('id')}</th>
-                  <th className="px-3 py-2 text-left">{t('name')}</th>
-                  <th className="px-3 py-2 text-left">{t('whatsapp')}</th>
-                  <th className="px-3 py-2 text-left hidden sm:table-cell">{t('wallet')}</th>
-                  <th className="px-3 py-2 text-left hidden md:table-cell">{t('country')}</th>
-                  <th className="px-3 py-2 text-left hidden md:table-cell">{t('religion')}</th>
-                  <th className="px-3 py-2 text-left hidden lg:table-cell">{t('church')}</th>
-                  <th className="px-3 py-2 text-right">{t('platformScore')}</th>
-                  <th className="px-3 py-2 text-right">{t('profileScore')}</th>
-                  <th className="px-3 py-2 text-center">{t('inAppWallet')}</th>
-                  <th className="px-3 py-2 text-center">{t('actions')}</th>
+                  {columns.map(col => {
+                    const alignClass = col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
+                    const active = sortKey === col.key
+                    return (
+                      <th
+                        key={col.key}
+                        className={`px-3 py-2 ${alignClass} ${col.className || ''}`}
+                        aria-sort={col.sortable === false ? undefined : active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      >
+                        {col.sortable === false ? col.label : (
+                          <button
+                            type="button"
+                            data-testid={`sort-${col.key}`}
+                            onClick={() => toggleSort(col.key)}
+                            className={`inline-flex items-center gap-1 hover:text-blue-600 ${active ? 'font-semibold text-gray-900' : ''}`}
+                          >
+                            {col.label}
+                            <span aria-hidden="true">{active ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}</span>
+                          </button>
+                        )}
+                      </th>
+                    )
+                  })}
                 </tr>
               </thead>
               <tbody>
@@ -304,6 +371,9 @@ export default function AdminUsersPage({ params }: PageProps) {
                       <td className="px-3 py-2 hidden md:table-cell text-xs" data-testid="user-religion">{religionLabel}</td>
                       <td className="px-3 py-2 hidden lg:table-cell text-xs max-w-[120px] truncate">
                         {(u as any).church_name || '—'}
+                      </td>
+                      <td className="px-3 py-2 hidden md:table-cell text-xs max-w-[160px] truncate" data-testid="user-referred-by" title={referrerTitle(u) || undefined}>
+                        {referrerText(u)}
                       </td>
                       <td className="px-3 py-2 text-right text-xs" data-testid="user-platform-score">
                         {u.platform_score ?? '—'}
