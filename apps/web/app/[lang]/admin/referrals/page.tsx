@@ -91,15 +91,12 @@ export default function AdminReferralsPage({ params }: PageProps) {
 
   useEffect(() => { load() }, [load])
 
-  const addRelationship = async (e: FormEvent) => {
-    e.preventDefault()
+  const saveRelationship = async (referrerId: number, referredId: number) => {
     setError('')
     setNotice('')
-    const referrerId = Number(addReferrerId)
-    const referredId = Number(addReferredId)
     if (!Number.isInteger(referrerId) || !Number.isInteger(referredId) || referrerId <= 0 || referredId <= 0 || referrerId === referredId) {
       setError(t('needBoth'))
-      return
+      return false
     }
     setSavingRelation(true)
     try {
@@ -110,11 +107,23 @@ export default function AdminReferralsPage({ params }: PageProps) {
       })
       setNotice(res.changed === false ? t('relationUnchanged') : t('relationAdded'))
       await load()
+      return true
     } catch (err: any) {
       setError(err?.message || String(err))
+      return false
     } finally {
       setSavingRelation(false)
     }
+  }
+
+  const addRelationship = async (e: FormEvent) => {
+    e.preventDefault()
+    await saveRelationship(Number(addReferrerId), Number(addReferredId))
+  }
+
+  const connectNodes = async (from: GraphNodeLike, to: GraphNodeLike) => {
+    if (!from.usuario_id || !to.usuario_id) return
+    await saveRelationship(Number(from.usuario_id), Number(to.usuario_id))
   }
 
   const isVerifier = address && VERIFIER_WALLETS.includes(address.toLowerCase())
@@ -193,6 +202,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
                 readOnly
                 selectedId={selected?.id || null}
                 onNodeClick={setSelected}
+                onConnect={connectNodes}
                 testId="admin-referral-graph"
                 nodeTestId="admin-referral-node"
               />

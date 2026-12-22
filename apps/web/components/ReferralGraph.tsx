@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useId, useMemo, useState } from 'react'
+import React, { useId, useEffect, useMemo, useRef, useState } from 'react'
 
 export interface GraphNodeLike {
   id: string
@@ -36,8 +36,34 @@ interface Props {
   readOnly?: boolean
   selectedId?: string | null
   onNodeClick?: (node: GraphNodeLike) => void
+  onConnect?: (from: GraphNodeLike, to: GraphNodeLike) => void
   testId?: string
   nodeTestId?: string
+}
+
+interface DragState {
+  from: GraphNodeLike
+  x: number
+  y: number
+  targetId: string | null
+}
+
+function clientToSvg(svg: SVGSVGElement | null, clientX: number, clientY: number) {
+  if (!svg) return { x: clientX, y: clientY }
+  const ctm = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null
+  if (ctm && typeof ctm.inverse === 'function' && typeof DOMPoint !== 'undefined') {
+    const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse())
+    return { x: p.x, y: p.y }
+  }
+  const rect = typeof svg.getBoundingClientRect === 'function' ? svg.getBoundingClientRect() : null
+  const vb = svg.viewBox?.baseVal
+  if (rect && vb && rect.width > 0 && rect.height > 0) {
+    return {
+      x: vb.x + ((clientX - rect.left) / rect.width) * vb.width,
+      y: vb.y + ((clientY - rect.top) / rect.height) * vb.height,
+    }
+  }
+  return { x: clientX, y: clientY }
 }
 
 const STAGE_COLORS: Record<string, string> = {
@@ -294,6 +320,7 @@ export function ReferralGraph({
   readOnly = false,
   selectedId = null,
   onNodeClick,
+  onConnect,
   testId = 'referral-graph',
   nodeTestId = 'referral-graph-node',
 }: Props) {
@@ -301,13 +328,73 @@ export function ReferralGraph({
   const edges = data.edges || []
   const { positions, width, height } = useMemo(() => layoutNodes(nodes, edges), [nodes, edges])
   const [zoom, setZoom] = useState(1)
+  const svgRef = useRef<SVGSVGElement | null>(null)
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const dragRef = useRef<DragState | null>(null)
+  const suppressClickRef = useRef(false)
   const markerBase = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const referralMarkerId = `${markerBase}-referral-arrow`
   const contactMarkerId = `${markerBase}-contact-arrow`
+  const dragMarkerId = `${markerBase}-drag-arrow`
   const isEs = lang === 'es'
   const changeZoom = (delta: number) => {
     setZoom(z => Math.min(3, Math.max(0.5, Math.round((z + delta) * 100) / 100)))
   }
+
+  const updateDrag = (next: DragState | null) => {
+    dragRef.current = next
+    setDrag(next)
+  }
+
+  function nodeIdFromTarget(target: EventTarget | null): string | null {
+    const el = target as Element | null
+    const g = el?.closest?.('[data-node-id]') as Element | null
+    return g?.getAttribute('data-node-id') || null
+  }
+
+  function startConnect(event: React.PointerEvent, node: GraphNodeLike) {
+    if (!onConnect || node.kind !== 'user') return
+    if (event.button !== undefined && event.button !== 0) return
+    const p = clientToSvg(svgRef.current, event.clientX, event.clientY)
+    updateDrag({ from: node, x: p.x, y: p.y, targetId: null })
+  }
+
+  useEffect(() => {
+    if (!drag || !onConnect) return
+    const onMove = (event: PointerEvent) => {
+      const current = dragRef.current
+      if (!current) return
+      const p = clientToSvg(svgRef.current, event.clientX, event.clientY)
+      updateDrag({ ...current, x: p.x, y: p.y, targetId: nodeIdFromTarget(event.target) })
+    }
+    const onUp = (event: PointerEvent) => {
+      const current = dragRef.current
+      updateDrag(null)
+      if (!current) return
+      const targetId = nodeIdFromTarget(event.target)
+      if (!targetId || targetId === current.from.id) return
+      const target = nodes.find(n => n.id === targetId)
+      if (!target || target.kind !== 'user') return
+      suppressClickRef.current = true
+      setTimeout(() => { suppressClickRef.current = false }, 0)
+      onConnect(current.from, target)
+    }
+    const onCancel = () => updateDrag(null)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+    }
+  }, [drag !== null, onConnect, nodes])
+
+  const dragFromPos = drag ? positions.get(drag.from.id) : null
+  const dragTargetNode = drag?.targetId ? nodes.find(n => n.id === drag.targetId) : null
+  const dragEndPos = dragTargetNode
+    ? positions.get(dragTargetNode.id)
+    : (drag ? { x: drag.x, y: drag.y } : null)
 
   return (
     <div data-testid={testId} className="space-y-3">
@@ -336,9 +423,17 @@ export function ReferralGraph({
         <span className="text-gray-500">
           {isEs ? 'Acerca para ver el detalle; desplázate con las barras.' : 'Zoom in for detail; scroll with the scrollbars.'}
         </span>
+        {onConnect && (
+          <span className="text-blue-600" data-testid="referral-graph-drag-hint">
+            {isEs
+              ? 'Arrastra de un nodo a otro para crear la relación (el primero refiere al segundo).'
+              : 'Drag from one node to another to add who refers to whom (the first refers to the second).'}
+          </span>
+        )}
       </div>
       <div className="border rounded-lg bg-white overflow-auto" style={{ maxHeight: 620 }}>
         <svg
+          ref={svgRef}
           viewBox={`0 0 ${width} ${height}`}
           style={{ display: 'block', width: width * zoom, minWidth: '100%', height: height * zoom }}
           role="img"
@@ -368,6 +463,18 @@ export function ReferralGraph({
               orient="auto"
             >
               <path d="M 0 0 L 10 5 L 0 10 z" fill="#cbd5e1" />
+            </marker>
+            <marker
+              id={dragMarkerId}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="10"
+              markerHeight="10"
+              markerUnits="userSpaceOnUse"
+              orient="auto"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb" />
             </marker>
           </defs>
           {edges.map((e, i) => {
@@ -405,10 +512,34 @@ export function ReferralGraph({
               />
             )
           })}
+          {drag && dragFromPos && dragEndPos && (() => {
+            const dx = dragEndPos.x - dragFromPos.x
+            const dy = dragEndPos.y - dragFromPos.y
+            const len = Math.hypot(dx, dy) || 1
+            const ux = dx / len
+            const uy = dy / len
+            const NODE_R = 22
+            return (
+              <line
+                data-testid="referral-graph-drag-arrow"
+                x1={dragFromPos.x + ux * (NODE_R + 2)}
+                y1={dragFromPos.y + uy * (NODE_R + 2)}
+                x2={dragEndPos.x - ux * (NODE_R + 4)}
+                y2={dragEndPos.y - uy * (NODE_R + 4)}
+                stroke="#2563eb"
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                markerEnd={`url(#${dragMarkerId})`}
+                pointerEvents="none"
+              />
+            )
+          })()}
           {nodes.map(node => {
             const p = positions.get(node.id)
             if (!p) return null
             const selected = selectedId === node.id
+            const isDragSource = drag?.from.id === node.id
+            const isDragTarget = drag?.targetId === node.id
             const label = node.label.length > 18 ? `${node.label.slice(0, 17)}…` : node.label
             const stage = nodeStage(node)
             const category = nodeCategory(node)
@@ -418,14 +549,22 @@ export function ReferralGraph({
                 transform={`translate(${p.x},${p.y})`}
                 data-testid={nodeTestId}
                 data-node-id={node.id}
-                onClick={() => !readOnly || onNodeClick ? onNodeClick?.(node) : undefined}
-                style={{ cursor: onNodeClick ? 'pointer' : 'default' }}
+                onPointerDown={(event) => startConnect(event, node)}
+                onClick={() => {
+                  if (suppressClickRef.current) return
+                  if (!readOnly || onNodeClick) onNodeClick?.(node)
+                }}
+                style={{
+                  cursor: onConnect
+                    ? (isDragSource ? 'grabbing' : 'grab')
+                    : onNodeClick ? 'pointer' : 'default',
+                }}
               >
                 <circle
                   r={22}
                   fill={nodeColor(node)}
-                  stroke={selected ? '#111827' : '#ffffff'}
-                  strokeWidth={selected ? 3 : 2}
+                  stroke={selected ? '#111827' : isDragTarget ? '#2563eb' : isDragSource ? '#93c5fd' : '#ffffff'}
+                  strokeWidth={selected || isDragTarget ? 3 : 2}
                 />
                 <text y={38} textAnchor="middle" fontSize={11} fill="#111827">
                   {label}

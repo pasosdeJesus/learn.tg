@@ -75,7 +75,10 @@ panel on the right has **Add referral relationship**: choose who refers
 (`Refers`) and the referred user, and the verifier saves it through
 `POST /api/admin/referrals/relationship` (same `setReferrer` rules as the user
 modal: no self-referral, the referrer must not be a newer account; the change is
-recorded in `verification_log` as `update_referrer`). The node detail below shows
+recorded in `verification_log` as `update_referrer`). You can also **drag from
+the referrer node to the referred node**: a blue arrow follows the pointer, the
+target node highlights, and releasing over another user creates the
+`referrer → referred` relationship with the same rules. The node detail below shows
 the node's id and links to its record in **All Users**. Filters: user id / root id, or search by
 username/name; a very large graph is truncated and the page says so.
 

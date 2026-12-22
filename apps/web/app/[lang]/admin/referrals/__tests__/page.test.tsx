@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { Suspense } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
@@ -85,5 +85,42 @@ describe('Admin referrals page — add relationship', () => {
     expect(vi.mocked(adminFetch).mock.calls.some(
       c => String(c[0]).startsWith('/api/admin/referrals/relationship'),
     )).toBe(false)
+  })
+
+  it('creates the relation by dragging from the referrer node to the referred node', async () => {
+    const { default: AdminReferralsPage } = await import('../page')
+    const { container } = render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminReferralsPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    const source = await waitFor(() => {
+      const el = container.querySelector('[data-node-id="user:1"]')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    const target = container.querySelector('[data-node-id="user:2"]')!
+    expect(screen.getByTestId('referral-graph-drag-hint')).toBeInTheDocument()
+
+    await act(async () => {
+      fireEvent.pointerDown(source, { button: 0, clientX: 10, clientY: 10 })
+    })
+    await act(async () => {
+      fireEvent.pointerMove(window, { clientX: 50, clientY: 50 })
+      fireEvent.pointerUp(target, { clientX: 50, clientY: 50 })
+    })
+
+    await waitFor(() => {
+      const call = vi.mocked(adminFetch).mock.calls.find(
+        c => String(c[0]).startsWith('/api/admin/referrals/relationship'),
+      )
+      expect(call).toBeTruthy()
+      expect(call?.[1]).toMatchObject({
+        method: 'POST',
+        body: JSON.stringify({ referrer_id: 1, referred_id: 2 }),
+      })
+    })
+    expect(await screen.findByTestId('admin-referral-notice')).toHaveTextContent('Referral relationship saved.')
   })
 })

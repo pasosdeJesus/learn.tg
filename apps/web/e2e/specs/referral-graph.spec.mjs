@@ -94,6 +94,29 @@ async function main() {
   const addRelationForm = await page.$('[data-testid="admin-referral-add"]')
   if (addRelationForm) ok('admin page has the add referral relationship form')
   else fail('admin page has no add referral relationship form')
+  const dragHint = await page.$('[data-testid="referral-graph-drag-hint"]')
+  if (dragHint) ok('admin graph explains the drag-to-connect interaction')
+  else fail('admin graph has no drag-to-connect hint')
+  await page.evaluate(() => {
+    const nodes = document.querySelectorAll('[data-testid="admin-referral-node"]')
+    if (nodes.length >= 2) {
+      nodes[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+    }
+  })
+  const dragPreview = await page.waitForSelector('[data-testid="referral-graph-drag-arrow"]', { timeout: 5000 })
+    .then(() => true).catch(() => false)
+  if (dragPreview) ok('dragging from a node draws a temporary arrow')
+  else fail('drag-to-connect did not draw a temporary arrow')
+  await page.evaluate(() => {
+    window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 40, clientY: 40 }))
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 40, clientY: 40 }))
+  })
+  const dragCleared = await page.waitForFunction(
+    () => !document.querySelector('[data-testid="referral-graph-drag-arrow"]'),
+    { timeout: 5000 },
+  ).then(() => true).catch(() => false)
+  if (dragCleared) ok('releasing outside a node cancels the temporary arrow')
+  else fail('temporary drag arrow stayed after pointerup')
   const edgeMarkers = await page.$$eval('[data-testid="referral-graph-edge"]', els => els.map(e => e.getAttribute('marker-end')))
   if (edgeMarkers.length > 0 && edgeMarkers.every(m => m && m.startsWith('url(#'))) ok(`graph edges are arrows (${edgeMarkers.length} edges)`)
   else fail(`graph edges are not arrows: ${JSON.stringify(edgeMarkers.slice(0, 3))}`)

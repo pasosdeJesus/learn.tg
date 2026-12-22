@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import * as React from 'react'
-import { render } from '@testing-library/react'
+import { render, fireEvent, act } from '@testing-library/react'
 import '@testing-library/jest-dom'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { ReferralGraph } from '../ReferralGraph'
 
 const nodes = [
@@ -52,5 +52,35 @@ describe('ReferralGraph edges', () => {
     const [mx0, my0] = mid(edges[0])
     const [mx1, my1] = mid(edges[1])
     expect(Math.hypot(mx0 - mx1, my0 - my1)).toBeGreaterThan(1)
+  })
+
+  it('drags from a node to another and reports the pair to onConnect', async () => {
+    const onConnect = vi.fn()
+    const { container } = render(
+      <ReferralGraph
+        data={{ nodes, edges: [] }}
+        lang="en"
+        onConnect={onConnect}
+      />,
+    )
+    const source = container.querySelector('[data-node-id="user:1"]')!
+    const target = container.querySelector('[data-node-id="user:2"]')!
+
+    await act(async () => {
+      fireEvent.pointerDown(source, { button: 0, clientX: 10, clientY: 10 })
+    })
+    expect(container.querySelector('[data-testid="referral-graph-drag-arrow"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="referral-graph-drag-hint"]')).not.toBeNull()
+
+    await act(async () => {
+      fireEvent.pointerMove(window, { clientX: 60, clientY: 60 })
+      fireEvent.pointerUp(target, { clientX: 60, clientY: 60 })
+    })
+    expect(onConnect).toHaveBeenCalledTimes(1)
+    expect(onConnect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'user:1' }),
+      expect.objectContaining({ id: 'user:2' }),
+    )
+    expect(container.querySelector('[data-testid="referral-graph-drag-arrow"]')).toBeNull()
   })
 })
