@@ -82,6 +82,12 @@ async function main() {
       (adminApi.body.labels || []).length > 0
     if (!hasPrivate) ok('admin graph exposes no private contacts or labels')
     else fail('admin graph exposes private contacts/labels')
+    const sampleNode = (adminApi.body.nodes || [])[0] || {}
+    if (['nombre', 'whatsapp', 'religion_nombre'].every(k => Object.prototype.hasOwnProperty.call(sampleNode, k))) {
+      ok('admin graph nodes include name, WhatsApp and religion fields')
+    } else {
+      fail('admin graph nodes lack name/WhatsApp/religion fields')
+    }
   } else {
     fail(`GET /api/admin/referrals/graph → ${adminApi.status} ${JSON.stringify(adminApi.body).slice(0, 100)}`)
   }
@@ -94,6 +100,22 @@ async function main() {
   const addRelationForm = await page.$('[data-testid="admin-referral-add"]')
   if (addRelationForm) ok('admin page has the add referral relationship form')
   else fail('admin page has no add referral relationship form')
+  const filtersLoaded = await page.waitForFunction(() => {
+    const country = document.querySelector('[data-testid="admin-referral-filter-country"]')
+    const religion = document.querySelector('[data-testid="admin-referral-filter-religion"]')
+    return country && religion && country.options.length > 1 && religion.options.length > 1
+  }, { timeout: 15000 }).then(() => true).catch(() => false)
+  if (filtersLoaded) ok('admin page has populated country and religion filters')
+  else fail('admin country/religion filters were not populated')
+  await page.click('[data-testid="admin-referral-node"]').catch(() => {})
+  const nodeDetail = await page.waitForSelector('[data-testid="admin-referral-node-name"]', { timeout: 10000 })
+    .then(() => page.$eval('[data-testid="admin-referral-node-detail"]', el => el.textContent || ''))
+    .catch(() => '')
+  if (/Name:/i.test(nodeDetail) && /WhatsApp:/i.test(nodeDetail) && /Religion:/i.test(nodeDetail)) {
+    ok('admin node detail shows name, WhatsApp and religion')
+  } else {
+    fail(`admin node detail lacks name/WhatsApp/religion: ${nodeDetail.slice(0, 160)}`)
+  }
   const dragHint = await page.$('[data-testid="referral-graph-drag-hint"]')
   if (dragHint) ok('admin graph explains the drag-to-connect interaction')
   else fail('admin graph has no drag-to-connect hint')

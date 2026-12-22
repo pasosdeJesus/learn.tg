@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { Suspense } from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
 import { adminFetch } from '@/lib/admin-fetch'
 
@@ -19,13 +19,22 @@ const VERIFIER = '0x1111111111111111111111111111111111111111'
 
 const GRAPH = {
   nodes: [
-    { id: 'user:1', kind: 'user', label: 'ana', usuario_id: 1, role: 'self' },
-    { id: 'user:2', kind: 'user', label: 'juan', usuario_id: 2, role: 'other' },
+    {
+      id: 'user:1', kind: 'user', label: 'ana', usuario_id: 1, role: 'self',
+      profilescore: 80, verified: true, nombre: 'Ana Perez',
+      whatsapp: '+232 76 111111', religion_nombre: 'Cristianismo', religion_name_english: 'Christianity',
+    },
+    {
+      id: 'user:2', kind: 'user', label: 'juan', usuario_id: 2, role: 'other',
+      profilescore: 20, verified: false, nombre: 'Juan',
+      whatsapp: null, religion_nombre: null, religion_name_english: null,
+    },
   ],
   edges: [],
 }
 
 describe('Admin referrals page — add relationship', () => {
+  const originalFetch = global.fetch
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubEnv('NEXT_PUBLIC_VERIFIER_WALLET', VERIFIER)
@@ -35,7 +44,22 @@ describe('Admin referrals page — add relationship', () => {
       if (url.startsWith('/api/admin/referrals/relationship')) return { ok: true, changed: true } as any
       return {} as any
     })
+    global.fetch = vi.fn(async (url: any) => {
+      const u = String(url)
+      if (u.includes('/api/countries')) {
+        return { json: async () => [{ id: 694, nombre: 'Sierra Leona', nombreiso_ingles: 'Sierra Leone' }] } as any
+      }
+      if (u.includes('/api/religions')) {
+        return { json: async () => [{ id: 2, nombre: 'Cristianismo', name_english: 'Christianity' }] } as any
+      }
+      return { json: async () => [] } as any
+    }) as any
     window.history.replaceState(null, '', '/en/admin/referrals')
+  })
+
+  afterEach(() => {
+    global.fetch = originalFetch
+    vi.unstubAllEnvs()
   })
 
   it('lets the verifier make one node refer to another', async () => {
@@ -66,6 +90,38 @@ describe('Admin referrals page — add relationship', () => {
       })
     })
     expect(await screen.findByTestId('admin-referral-notice')).toHaveTextContent('Referral relationship saved.')
+  })
+
+  it('shows name, WhatsApp and religion in the node detail and filters by country/religion', async () => {
+    const { default: AdminReferralsPage } = await import('../page')
+    const { container } = render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminReferralsPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    const node = await waitFor(() => {
+      const el = container.querySelector('[data-node-id="user:1"]')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    fireEvent.click(node)
+
+    expect(await screen.findByTestId('admin-referral-node-name')).toHaveTextContent('Name: Ana Perez')
+    expect(screen.getByTestId('admin-referral-node-whatsapp')).toHaveTextContent('+232 76 111111')
+    expect(screen.getByTestId('admin-referral-node-religion')).toHaveTextContent('Religion: Christianity')
+
+    const country = screen.getByTestId('admin-referral-filter-country')
+    const religion = screen.getByTestId('admin-referral-filter-religion')
+    await waitFor(() => expect(country).toHaveTextContent('Sierra Leone'))
+    await waitFor(() => expect(religion).toHaveTextContent('Christianity'))
+    fireEvent.change(country, { target: { value: '694' } })
+    fireEvent.change(religion, { target: { value: '2' } })
+    await waitFor(() => {
+      const calls = vi.mocked(adminFetch).mock.calls.map(c => String(c[0]))
+      expect(calls.some(url => url.includes('/api/admin/referrals/graph') &&
+        url.includes('pais_id=694') && url.includes('religion_id=2'))).toBe(true)
+    })
   })
 
   it('rejects choosing the same node twice', async () => {

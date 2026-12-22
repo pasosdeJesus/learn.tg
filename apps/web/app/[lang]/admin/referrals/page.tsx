@@ -18,6 +18,9 @@ const VERIFIER_WALLETS = (process.env.NEXT_PUBLIC_VERIFIER_WALLET || '')
   .map(w => w.trim().toLowerCase())
   .filter(Boolean)
 
+interface CountryOption { id: number; nombre?: string; nombreiso_ingles?: string }
+interface ReligionOption { id: number; nombre?: string; name_english?: string }
+
 export default function AdminReferralsPage({ params }: PageProps) {
   const { lang } = use(params)
   const { address } = useAuthAddress()
@@ -34,6 +37,9 @@ export default function AdminReferralsPage({ params }: PageProps) {
       relationUnchanged: 'That referral relationship already existed.',
       needBoth: 'Choose two different users.',
       profileScore: 'Profile score', verified: 'Verified', unverified: 'Unverified',
+      name: 'Name', whatsapp: 'WhatsApp', religion: 'Religion',
+      countryFilter: 'Country', religionFilter: 'Religion',
+      allCountries: 'All countries', allReligions: 'All religions',
     },
     es: {
       title: 'Grafo de referidos', accessDenied: 'Acceso denegado. Se requiere billetera verificadora.',
@@ -47,6 +53,9 @@ export default function AdminReferralsPage({ params }: PageProps) {
       relationUnchanged: 'Esa relación de referido ya existía.',
       needBoth: 'Elige dos usuarios distintos.',
       profileScore: 'Puntaje de perfil', verified: 'Verificado', unverified: 'No verificado',
+      name: 'Nombre', whatsapp: 'WhatsApp', religion: 'Religión',
+      countryFilter: 'País', religionFilter: 'Religión',
+      allCountries: 'Todos los países', allReligions: 'Todas las religiones',
     },
   })
 
@@ -57,6 +66,10 @@ export default function AdminReferralsPage({ params }: PageProps) {
   const [userId, setUserId] = useState('')
   const [rootId, setRootId] = useState('')
   const [search, setSearch] = useState('')
+  const [paisId, setPaisId] = useState('')
+  const [religionId, setReligionId] = useState('')
+  const [countries, setCountries] = useState<CountryOption[]>([])
+  const [religions, setReligions] = useState<ReligionOption[]>([])
   const [filtersReady, setFiltersReady] = useState(false)
   const [addReferrerId, setAddReferrerId] = useState('')
   const [addReferredId, setAddReferredId] = useState('')
@@ -68,7 +81,22 @@ export default function AdminReferralsPage({ params }: PageProps) {
     setUserId(q.get('usuario_id') || '')
     setRootId(q.get('root_id') || '')
     setSearch(q.get('search') || '')
+    setPaisId(q.get('pais_id') || '')
+    setReligionId(q.get('religion_id') || '')
     setFiltersReady(true)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/countries')
+      .then(r => r.json())
+      .then(d => { if (!cancelled) setCountries(Array.isArray(d) ? d : []) })
+      .catch(() => {})
+    fetch('/api/religions')
+      .then(r => r.json())
+      .then(d => { if (!cancelled) setReligions(Array.isArray(d) ? d : []) })
+      .catch(() => {})
+    return () => { cancelled = true }
   }, [])
 
   const load = useCallback(async () => {
@@ -80,6 +108,8 @@ export default function AdminReferralsPage({ params }: PageProps) {
       if (userId) params.set('usuario_id', userId)
       if (rootId) params.set('root_id', rootId)
       if (search) params.set('search', search)
+      if (paisId) params.set('pais_id', paisId)
+      if (religionId) params.set('religion_id', religionId)
       const qs = params.toString()
       const data = await adminFetch<ReferralGraphLike>(`/api/admin/referrals/graph${qs ? `?${qs}` : ''}`)
       setGraph(data)
@@ -89,7 +119,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
       setError(e?.message || t('graphError'))
       setLoading(false)
     }
-  }, [filtersReady, userId, rootId, search])
+  }, [filtersReady, userId, rootId, search, paisId, religionId])
 
   useEffect(() => { load() }, [load])
 
@@ -175,6 +205,38 @@ export default function AdminReferralsPage({ params }: PageProps) {
             className="border rounded px-2 py-1 text-sm w-56"
           />
         </label>
+        <label className="text-xs text-gray-600">
+          <span className="block mb-1">{t('countryFilter')}</span>
+          <select
+            data-testid="admin-referral-filter-country"
+            value={paisId}
+            onChange={e => setPaisId(e.target.value)}
+            className="border rounded px-2 py-1 text-sm text-gray-900 bg-white min-w-[10rem]"
+          >
+            <option value="">{t('allCountries')}</option>
+            {countries.map(c => (
+              <option key={c.id} value={String(c.id)}>
+                {lang === 'en' && c.nombreiso_ingles ? c.nombreiso_ingles : (c.nombre || `#${c.id}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs text-gray-600">
+          <span className="block mb-1">{t('religionFilter')}</span>
+          <select
+            data-testid="admin-referral-filter-religion"
+            value={religionId}
+            onChange={e => setReligionId(e.target.value)}
+            className="border rounded px-2 py-1 text-sm text-gray-900 bg-white min-w-[10rem]"
+          >
+            <option value="">{t('allReligions')}</option>
+            {religions.map(r => (
+              <option key={r.id} value={String(r.id)}>
+                {lang === 'en' && r.name_english ? r.name_english : (r.nombre || `#${r.id}`)}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           type="button"
           onClick={load}
@@ -184,7 +246,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
         </button>
         <button
           type="button"
-          onClick={() => { setUserId(''); setRootId(''); setSearch('') }}
+          onClick={() => { setUserId(''); setRootId(''); setSearch(''); setPaisId(''); setReligionId('') }}
           className="text-xs border px-3 py-1.5 rounded"
         >
           {t('clear')}
@@ -266,6 +328,32 @@ export default function AdminReferralsPage({ params }: PageProps) {
                 {t('user')}
                 {selected.usuario_id ? ` #${selected.usuario_id}` : ''}
               </div>
+              {selected.kind === 'user' && (
+                <>
+                  <div className="text-xs text-gray-700" data-testid="admin-referral-node-name">
+                    {t('name')}: {selected.nombre || '—'}
+                  </div>
+                  <div className="text-xs text-gray-700" data-testid="admin-referral-node-whatsapp">
+                    {t('whatsapp')}:{' '}
+                    {selected.whatsapp ? (
+                      <a
+                        href={`https://wa.me/${selected.whatsapp.replace(/\D/g, '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-green-700 hover:underline"
+                      >
+                        {selected.whatsapp}
+                      </a>
+                    ) : '—'}
+                  </div>
+                  <div className="text-xs text-gray-700" data-testid="admin-referral-node-religion">
+                    {t('religion')}:{' '}
+                    {(lang === 'en' && selected.religion_name_english)
+                      ? selected.religion_name_english
+                      : (selected.religion_nombre || '—')}
+                  </div>
+                </>
+              )}
               {(selected.profilescore != null || selected.verified != null) && (
                 <div className="text-xs text-gray-600" data-testid="admin-referral-node-verified">
                   {t('profileScore')}: {selected.profilescore ?? '—'} ·{' '}

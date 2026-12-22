@@ -73,7 +73,8 @@ not returned by the admin endpoint. In the admin graph nodes are colored by
 **verification**: **green** for users with profile score **> 50** and **gray**
 otherwise (the legend explains this); the personal Oikos Map keeps its
 Pray/Care/Share/Disciple and relationship-category colors and legend, and the
-admin detail panel shows the node's profile score and verification status. Edges are drawn as **arrows** from the referrer
+admin detail panel shows the node's profile score and verification status, plus
+its name, WhatsApp and religion. Edges are drawn as **arrows** from the referrer
 to the referred user (reciprocal pairs are offset so both arrows are visible). The
 panel on the right has **Add referral relationship**: choose who refers
 (`Refers`) and the referred user, and the verifier saves it through
@@ -83,8 +84,8 @@ recorded in `verification_log` as `update_referrer`). You can also **drag from
 the referrer node to the referred node**: a blue arrow follows the pointer, the
 target node highlights, and releasing over another user creates the
 `referrer → referred` relationship with the same rules. The node detail below shows
-the node's id and links to its record in **All Users**. Filters: user id / root id, or search by
-username/name; a very large graph is truncated and the page says so.
+the node's id and links to its record in **All Users**. Filters: user id / root id,
+country, religion, or search by username/name; a very large graph is truncated and the page says so.
 
 The same component is the **personal Oikos Map** at `/{lang}/referrals/graph`
 (linked from `/{lang}/referrals` with «Ver mi Mapa Oikos»). It shows the user's

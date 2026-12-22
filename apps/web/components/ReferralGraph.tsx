@@ -16,6 +16,10 @@ export interface GraphNodeLike {
   notas?: string | null
   verified?: boolean
   profilescore?: number | null
+  nombre?: string | null
+  whatsapp?: string | null
+  religion_nombre?: string | null
+  religion_name_english?: string | null
   labels?: Array<{ owner_usuario_id?: number; categoria?: string | null; etapa?: string | null; notas?: string | null }>
 }
 

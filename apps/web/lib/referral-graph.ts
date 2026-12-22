@@ -26,6 +26,10 @@ export interface ReferralGraphNode {
   depth?: number
   profilescore?: number | null
   verified?: boolean
+  nombre?: string | null
+  whatsapp?: string | null
+  religion_nombre?: string | null
+  religion_name_english?: string | null
   categoria?: ReferralCategory | null
   etapa?: ReferralStage | null
   notas?: string | null
@@ -262,7 +266,11 @@ export async function buildAdminGraph(db: any, filters: AdminGraphFilters = {}):
   const limit = Math.min(Math.max(filters.limit ?? 800, 1), 2000)
   const allUsers = await db
     .selectFrom('usuario as u')
-    .select(['u.id', 'u.nusuario', 'u.nombre', 'u.profilescore'])
+    .leftJoin('religion as r', 'r.id', 'u.religion_id')
+    .select([
+      'u.id', 'u.nusuario', 'u.nombre', 'u.profilescore', 'u.whatsapp',
+      'r.nombre as religion_nombre', 'r.name_english as religion_name_english',
+    ])
     .orderBy('u.id', 'asc')
     .execute()
   const userById = new Map<number, any>()
@@ -337,6 +345,10 @@ export async function buildAdminGraph(db: any, filters: AdminGraphFilters = {}):
       role: targetUserId != null && id === targetUserId ? 'self' : 'other',
       profilescore: u.profilescore == null ? null : Number(u.profilescore),
       verified: Number(u.profilescore ?? 0) > 50,
+      nombre: u.nombre ?? null,
+      whatsapp: u.whatsapp ?? null,
+      religion_nombre: u.religion_nombre ?? null,
+      religion_name_english: u.religion_name_english ?? null,
     })
   }
 
