@@ -427,13 +427,13 @@ async function main() {
       { walletAddress: referrerAddr, token: referrer.token }, referrer.cookies)
     const rewardNotif = (notif.notifications || []).find((n) =>
       n.type === 'referral_reward' &&
-      String(n.content || '').includes(`${expectedUsdt.toFixed(2)} USDT`) &&
-      String(n.content || '').includes(`${expectedSlearn.toFixed(2)} SLEARN`))
+      String(n.body || '').includes(`${expectedUsdt.toFixed(2)} USDT`) &&
+      String(n.body || '').includes(`${expectedSlearn.toFixed(2)} SLEARN`))
     if (rewardNotif) {
       ok(`Notificación referral_reward: "${rewardNotif.title}"`)
-      const content = String(rewardNotif.content || '')
-      if (content.includes('paid') || content.includes('pagada')) ok(`Contenido: ${content.slice(0, 140)}`)
-      else fail(`Contenido sin estado de pago: "${content.slice(0, 140)}"`)
+      const body = String(rewardNotif.body || '')
+      if (body.includes('paid') || body.includes('pagada')) ok(`Contenido: ${body.slice(0, 140)}`)
+      else fail(`Contenido sin estado de pago: "${body.slice(0, 140)}"`)
       if (rewardNotif.link && String(rewardNotif.link).includes('celoscan')) ok('Enlace al explorador de la tx')
       else fail(`Enlace inesperado: ${rewardNotif.link}`)
     } else {

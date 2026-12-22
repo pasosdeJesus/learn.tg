@@ -288,9 +288,9 @@ export async function getUserLeaderboardStats(
   }
 }
 
-// Puntaje de plataforma de varios usuarios a la vez (para el listado de /admin/users).
-// Se calcula con la misma poblacion del tablero (region tipo 1, sin excluidos): quien no
-// pertenece a ella no tiene platform_score (null).
+// Puntaje de plataforma de todos los usuarios que entran al tablero (region tipo 1,
+// sin excluidos): quien no pertenece a esa poblacion no tiene platform_score (null).
+// La usa el listado admin de usuarios como subconsulta para mostrar y ordenar la columna.
 export function buildPlatformScoresAllQuery(db: Kysely<DB>): any {
   const scored: any = scoredLeaderboardQuery(db)
   return db
@@ -299,24 +299,6 @@ export function buildPlatformScoresAllQuery(db: Kysely<DB>): any {
       sql<number>`"lb"."usuario_id"`.as('usuario_id'),
       sql<number>`"lb"."platform_score"`.as('platform_score'),
     ])
-}
-
-export function buildPlatformScoresForUsersQuery(db: Kysely<DB>, userIds: number[]): any {
-  return buildPlatformScoresAllQuery(db)
-    .where(sql<boolean>`"lb"."usuario_id" IN (${sql.join(userIds.map((id) => sql`${id}`), sql`, `)})`)
-}
-
-export async function getPlatformScoresForUsers(
-  db: Kysely<DB>,
-  userIds: number[]
-): Promise<Map<number, number | null>> {
-  const scores = new Map<number, number | null>()
-  if (userIds.length === 0) return scores
-  const rows: any[] = await buildPlatformScoresForUsersQuery(db, userIds).execute()
-  for (const row of rows) {
-    scores.set(Number(row.usuario_id), row.platform_score == null ? null : Number(row.platform_score))
-  }
-  return scores
 }
 
 // Puntaje en guias de un usuario que no esta en el tablero (se excluyo o es de region tipo

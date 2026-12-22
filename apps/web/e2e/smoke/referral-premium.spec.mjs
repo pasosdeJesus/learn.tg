@@ -432,9 +432,9 @@ async function main() {
     const notif = await apiGet('/api/notifications',
       { walletAddress: referrerAddr, token: referrer.token }, referrer.cookies)
     const types = (notif.notifications || []).map(n => n.type)
-    const rewardNotif = (notif.notifications || []).find(n => n.type === 'referral_reward' && /USDT/.test(String(n.content || '')))
-    const bonusNotif = (notif.notifications || []).find(n => n.type === 'referral_bonus' && n.subcategoria === undefined && /USDT/.test(String(n.content || '')))
-    if (rewardNotif) ok(`Notificación Form 1: "${rewardNotif.title}" (${String(rewardNotif.content).slice(0, 120)})`)
+    const rewardNotif = (notif.notifications || []).find(n => n.type === 'referral_reward' && /USDT/.test(String(n.body || '')))
+    const bonusNotif = (notif.notifications || []).find(n => n.type === 'referral_bonus' && n.subcategoria === undefined && /USDT/.test(String(n.body || '')))
+    if (rewardNotif) ok(`Notificación Form 1: "${rewardNotif.title}" (${String(rewardNotif.body).slice(0, 120)})`)
     else fail(`Sin notificación referral_reward. Types: ${JSON.stringify(types)}`)
     if (bonusNotif) ok(`Notificación Form 3 (pastor bonus): "${bonusNotif.title}"`)
     else fail(`Sin notificación referral_bonus. Types: ${JSON.stringify(types)}`)

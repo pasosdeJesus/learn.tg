@@ -12,12 +12,9 @@ interface ApiNotification {
   type?: string | null
   title?: string | null
   body?: string | null
-  content?: string | null
   link?: string | null
   isRead?: boolean
-  is_read?: boolean
   createdAt?: string | null
-  created_at?: string | null
 }
 
 /**
@@ -42,10 +39,10 @@ export function NotificationsBell({ lang = 'en' }: { lang?: string }) {
           id: n.id,
           type: n.type || '',
           title: n.title || '',
-          body: n.body ?? n.content ?? null,
+          body: n.body ?? null,
           link: n.link ?? null,
-          isRead: n.isRead ?? n.is_read ?? false,
-          createdAt: n.createdAt ?? n.created_at ?? null,
+          isRead: n.isRead ?? false,
+          createdAt: n.createdAt ?? null,
         })),
       )
       setUnread(res.data.unread || 0)

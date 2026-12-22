@@ -32,12 +32,12 @@ duplicate account's notifications and the existing FK stays valid.
   `packages/gdcluster/src/lib/gd-utils.ts` (`notifyUser`).
 - `GET /api/notifications` uses `listNotifications` and
   `countUnreadNotifications`; `POST /api/notifications/read` uses
-  `markAllNotificationsRead`. The GET response carries both the canonical
-  camelCase fields and the legacy snake_case aliases (`content`, `is_read`,
-  `created_at`, `ref_key`) consumed by existing smoke/E2E specs.
+  `markAllNotificationsRead`. The GET response uses the canonical camelCase
+  shape (`id`, `type`, `title`, `body`, `link`, `isRead`, `createdAt`,
+  `refKey`); smoke/E2E specs consume those fields too.
 - `components/NotificationsBell.tsx` is a thin wrapper around
   `NotificationsBell` from `@pasosdejesus/m/notifications/react`: it keeps
-  `useAuthedApi`, 60 s polling and mark-all-read, and maps legacy fields.
+  `useAuthedApi`, 60 s polling and mark-all-read, and maps the canonical fields.
 - `lib/verifier-alerts.ts` resolves alerts with `markNotificationsByRef`.
 
 When adding a notification type, reuse `createNotification` with a stable

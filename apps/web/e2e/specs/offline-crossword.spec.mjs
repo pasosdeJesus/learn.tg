@@ -415,15 +415,15 @@ async function main() {
     fail(`No quedó el aviso offline_answer en las notificaciones (${notice.total} avisos)`)
   } else if (Number.isFinite(queuedSavedAt) && queuedSavedAt) {
     const expected = `offline_answer:${queuedSavedAt}`
-    if (notice.notice.ref_key !== expected) {
-      fail(`El aviso no corresponde a esta entrega (ref_key ${notice.notice.ref_key} ≠ ${expected})`)
+    if (notice.notice.refKey !== expected) {
+      fail(`El aviso no corresponde a esta entrega (refKey ${notice.notice.refKey} ≠ ${expected})`)
     } else {
       ok(`Quedó el aviso duradero de la respuesta guardada ("${String(notice.notice.title)}")`)
     }
   } else {
-    const createdAt = new Date(notice.notice.created_at).getTime()
+    const createdAt = new Date(notice.notice.createdAt).getTime()
     if (!Number.isFinite(createdAt) || createdAt < startedAtMs - 60000) {
-      fail(`El aviso offline_answer es anterior a esta corrida (${notice.notice.created_at})`)
+      fail(`El aviso offline_answer es anterior a esta corrida (${notice.notice.createdAt})`)
     } else {
       ok(`Quedó el aviso duradero de la respuesta guardada ("${String(notice.notice.title)}")`)
     }

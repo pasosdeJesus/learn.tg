@@ -34,10 +34,10 @@ describe('NotificationsBell wrapper (@pasosdejesus/m/notifications/react)', () =
             id: 7,
             type: 'offline_answer',
             title: 'Saved answer reviewed',
-            content: 'Legacy body',
+            body: 'Saved body',
             link: '/en/guide1',
-            is_read: false,
-            created_at: '2026-09-21T10:00:00Z',
+            isRead: false,
+            createdAt: '2026-09-21T10:00:00Z',
           },
         ],
       },
@@ -52,14 +52,14 @@ describe('NotificationsBell wrapper (@pasosdejesus/m/notifications/react)', () =
     expect(api.authedGet).not.toHaveBeenCalled()
   })
 
-  it('maps legacy snake_case rows, shows the badge and marks all read', async () => {
+  it('displays the API rows, shows the badge and marks all read', async () => {
     render(<NotificationsBell lang="es" />)
 
     await waitFor(() => expect(screen.getByTestId('notifications-badge')).toHaveTextContent('1'))
     fireEvent.click(screen.getByTestId('notifications-toggle'))
 
     expect(screen.getByText('Saved answer reviewed')).toBeInTheDocument()
-    expect(screen.getByText('Legacy body')).toBeInTheDocument()
+    expect(screen.getByText('Saved body')).toBeInTheDocument()
     expect(screen.getByText(/Ver transacción/)).toBeInTheDocument()
     expect(screen.getByText(/Ver transacción/)).toHaveAttribute('href', '/en/guide1')
 
