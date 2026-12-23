@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import { courseStudentExistsSql } from './admin-students'
 
 export const REFERRAL_STAGES = ['pray', 'care', 'share', 'disciple'] as const
@@ -330,9 +331,7 @@ export async function buildAdminGraph(db: any, filters: AdminGraphFilters = {}):
     if (filters.courseId != null) q = q.where(courseStudentExistsSql(filters.courseId))
     if (filters.search) {
       const term = `%${String(filters.search).toLowerCase()}%`
-      q = q.where((qb: any) => qb
-        .where('u.nusuario', 'ilike', term)
-        .orWhere('u.nombre', 'ilike', term))
+      q = q.where(sql<boolean>`(u.nusuario ILIKE ${term} OR u.nombre ILIKE ${term})`)
     }
     const filteredRows = await q.execute()
     const allowed = new Set(filteredRows.map((r: any) => Number(r.id)))

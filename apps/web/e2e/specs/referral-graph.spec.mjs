@@ -235,6 +235,17 @@ async function main() {
   } else {
     fail('admin users page has no Referido por sort header')
   }
+  const walletStem = wallet.replace(/^0x/i, '').slice(0, 6)
+  for (const term of [walletStem, walletStem.toUpperCase()]) {
+    const walletSearch = await api(`${base}/api/admin/users?${q}&search=${encodeURIComponent(term)}&limite=10`)
+    const foundWallet = (walletSearch.body?.users || []).some(u =>
+      String(u.billetera || '').toLowerCase().includes(walletStem.toLowerCase()))
+    if (walletSearch.status === 200 && foundWallet) {
+      ok(`GET /api/admin/users?search=${term} finds the user by wallet substring (case-insensitive)`)
+    } else {
+      fail(`wallet search failed for ${term}: ${walletSearch.status} users=${(walletSearch.body?.users || []).length}`)
+    }
+  }
 
   // ── Test 3: external contact CRUD ──
   console.log('\n── Test 3: external contact CRUD ──')
