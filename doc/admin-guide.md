@@ -70,7 +70,8 @@ each connected component is drawn in concentric rings around its central node
 a compact grid; each branch gets its own angular sector, so the referred users of
 a referred user fan out around their own referrer instead of around the center. The admin graph shows **only accounts and referral edges**: the
 external contacts and private labels each user creates in their own Oikos Map are
-not returned by the admin endpoint. In the admin graph nodes are shaded on a
+not returned by the admin endpoint. Admin graph node labels show the person's
+**name** (falling back to username when empty). In the admin graph nodes are shaded on a
 gradient from **gray at profile score 0** to **vivid green at 100** (the legend
 shows the scale); profile score **≥ 50** is considered verified and is shown in
 the panel. The personal Oikos Map keeps its Pray/Care/Share/Disciple and
@@ -93,7 +94,10 @@ The same component is the **personal Oikos Map** at `/{lang}/referrals/graph`
 (linked from `/{lang}/referrals` with «Ver mi Mapa Oikos»). It shows the user's
 own node at the center with associated nodes in concentric rings, **who referred
 them**, their own referred users and their private external contacts, with zoom
-controls (`+`, `−`, `Reset`) and scrollbars. The view starts focused on «yo»
+controls (`+`, `−`, `Reset`) and scrollbars. Each owner can also give a private
+**Alias** to another account in their graph (alongside Relationship, Stage and
+Notes); it is stored per owner and shown as the node label only in that owner's
+map. The view starts focused on «yo»
 (self), whose card has no Relationship/Stage/Notes fields. At the bottom of the
 focused card are **Save** and **Add contact** (no Close button): the
 latter saves and opens a modal (name, relationship, stage) whose title names the

@@ -76,6 +76,7 @@ async function main() {
   // ── Test 1: admin graph API and page ──
   console.log('\n── Test 1: admin referral graph ──')
   const adminApi = await api(`${base}/api/admin/referrals/graph?${q}&limit=1000`)
+  let namedNode = null
   if (adminApi.status === 200 && Array.isArray(adminApi.body?.nodes) && Array.isArray(adminApi.body?.edges)) {
     ok(`GET /api/admin/referrals/graph → 200 (${adminApi.body.nodes.length} nodes, ${adminApi.body.edges.length} edges)`)
     const hasPrivate = (adminApi.body.nodes || []).some(n => n.kind === 'contact') ||
@@ -88,6 +89,9 @@ async function main() {
     } else {
       fail('admin graph nodes lack name/WhatsApp/religion fields')
     }
+    namedNode = (adminApi.body.nodes || []).find(n => n.nombre)
+    if (namedNode && namedNode.label === namedNode.nombre) ok('admin graph node labels show the person name')
+    else fail('admin graph node labels do not use the person name')
   } else {
     fail(`GET /api/admin/referrals/graph → ${adminApi.status} ${JSON.stringify(adminApi.body).slice(0, 100)}`)
   }
@@ -97,6 +101,13 @@ async function main() {
   const adminNodes = await page.$$('[data-testid="admin-referral-node"]')
   if (adminGraph && adminNodes.length > 0) ok(`admin page renders graph (${adminNodes.length} nodes)`)
   else fail('admin page did not render referral graph')
+  if (namedNode?.nombre) {
+    const prefix = namedNode.nombre.slice(0, Math.min(12, namedNode.nombre.length))
+    const renderedName = await page.$$eval('[data-testid="admin-referral-node"] text',
+      (els, text) => els.some(el => (el.textContent || '').includes(text)), prefix).catch(() => false)
+    if (renderedName) ok(`admin graph renders the person name on nodes (${prefix}…)`)
+    else fail(`admin graph did not render the person name (${prefix}…)`)
+  }
   const addRelationForm = await page.$('[data-testid="admin-referral-add"]')
   if (addRelationForm) ok('admin page has the add referral relationship form')
   else fail('admin page has no add referral relationship form')
@@ -350,10 +361,14 @@ async function main() {
   console.log('\n── Test 5: label a node in own graph ──')
   const referred = nodes.find(n => n.kind === 'user' && n.usuario_id && n.role !== 'self') || selfNode
   if (referred) {
+    const aliasName = 'E2E Alias'
     const labeled = await api(`${base}/api/referral/graph/labels?${q}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ target_usuario_id: referred.usuario_id, categoria: 'friends', etapa: 'share' }),
+      body: JSON.stringify({
+        target_usuario_id: referred.usuario_id, alias: aliasName,
+        categoria: 'friends', etapa: 'share',
+      }),
     })
     const afterLabel = await api(`${base}/api/referral/graph?${q}`)
     const nodeAfter = (afterLabel.body?.nodes || []).find(n => n.usuario_id === referred.usuario_id)
@@ -363,8 +378,68 @@ async function main() {
     } else {
       fail(`PUT label failed: ${labeled.status}`)
     }
+    if (nodeAfter?.label === aliasName && nodeAfter?.alias === aliasName && label?.alias === aliasName) {
+      ok(`private alias is shown on the Oikos node (${aliasName})`)
+    } else {
+      fail(`private alias was not applied to the node: ${nodeAfter?.label} / ${nodeAfter?.alias} / ${label?.alias}`)
+    }
+    const cleared = await api(`${base}/api/referral/graph/labels?${q}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target_usuario_id: referred.usuario_id, alias: null, categoria: 'friends', etapa: 'share' }),
+    })
+    const afterClear = await api(`${base}/api/referral/graph?${q}`)
+    const nodeCleared = (afterClear.body?.nodes || []).find(n => n.usuario_id === referred.usuario_id)
+    if (cleared.status === 200 && nodeCleared?.label !== aliasName) ok('alias can be cleared and node falls back to the account label')
+    else fail(`alias clear failed: ${cleared.status} label=${nodeCleared?.label}`)
   } else {
     fail('no referred user node to label in the local seed')
+  }
+
+  // ── Test 6: private alias field and node label in the Oikos Map UI ──
+  console.log('\n── Test 6: Oikos alias UI ──')
+  if (referred) {
+    const aliasUi = 'Alias E2E UI'
+    await page.goto(`${base}/en/referrals/graph`, { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('[data-testid="referral-graph-node"]', { timeout: 60000 }).catch(() => {})
+    const nodeSelector = `[data-testid="referral-graph-node"][data-node-id="${referred.id}"]`
+    await page.waitForSelector(nodeSelector, { timeout: 30000 }).catch(() => {})
+    await page.$eval(nodeSelector, el => {
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    }).catch(() => {})
+    const aliasInput = await page.waitForSelector('[data-testid="referral-alias-input"]', { timeout: 15000 }).catch(() => null)
+    if (aliasInput) ok('Oikos node panel shows the Alias field for a user node')
+    else fail('Oikos node panel has no Alias field')
+    if (aliasInput) {
+      await page.$eval('[data-testid="referral-alias-input"]', (el, value) => {
+        const input = el
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+        setter.call(input, value)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }, aliasUi)
+      await page.click('[data-testid="referral-save"]').catch(() => {})
+      const labelShowsAlias = await page.waitForFunction((sel, alias) => {
+        const g = document.querySelector(sel)
+        return !!g && Array.from(g.querySelectorAll('text')).some(t => (t.textContent || '').includes(alias))
+      }, { timeout: 15000 }, nodeSelector, aliasUi).then(() => true).catch(() => false)
+      if (labelShowsAlias) ok(`Oikos graph node shows the private alias (${aliasUi})`)
+      else fail('Oikos graph node did not show the saved alias')
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('[data-testid="referral-graph-node"]', { timeout: 60000 }).catch(() => {})
+      const aliasPersisted = await page.waitForFunction((sel, alias) => {
+        const g = document.querySelector(sel)
+        return !!g && Array.from(g.querySelectorAll('text')).some(t => (t.textContent || '').includes(alias))
+      }, { timeout: 15000 }, nodeSelector, aliasUi).then(() => true).catch(() => false)
+      if (aliasPersisted) ok('private alias persists on the Oikos node after reload')
+      else fail('private alias did not persist after reload')
+    }
+    await api(`${base}/api/referral/graph/labels?${q}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target_usuario_id: referred.usuario_id, alias: null, categoria: 'friends', etapa: 'share' }),
+    })
+  } else {
+    fail('no referred user node to test the alias UI')
   }
 
   if (branchId) {

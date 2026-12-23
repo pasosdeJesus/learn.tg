@@ -1622,6 +1622,7 @@ export interface ReferralContact {
 }
 
 export interface ReferralNodeLabel {
+  alias: string | null;
   categoria: string | null;
   created_at: Generated<Timestamp | null>;
   etapa: string | null;

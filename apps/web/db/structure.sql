@@ -6084,6 +6084,7 @@ CREATE TABLE public.referral_node_label (
     notas text,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    alias character varying(100),
     CONSTRAINT referral_node_label_categoria_check CHECK (((categoria)::text = ANY ((ARRAY['family'::character varying, 'friends'::character varying, 'work'::character varying, 'school'::character varying, 'neighbors'::character varying])::text[]))),
     CONSTRAINT referral_node_label_etapa_check CHECK (((etapa)::text = ANY ((ARRAY['pray'::character varying, 'care'::character varying, 'share'::character varying, 'disciple'::character varying])::text[])))
 );

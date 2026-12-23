@@ -24,6 +24,8 @@ export interface ReferralGraphNode {
   parent_usuario_id?: number | null
   role?: 'self' | 'referrer' | 'referred' | 'contact' | 'other'
   depth?: number
+  alias?: string | null
+  username?: string | null
   profilescore?: number | null
   verified?: boolean
   nombre?: string | null
@@ -35,6 +37,7 @@ export interface ReferralGraphNode {
   notas?: string | null
   labels?: Array<{
     owner_usuario_id?: number
+    alias?: string | null
     categoria: ReferralCategory | null
     etapa: ReferralStage | null
     notas: string | null
@@ -50,6 +53,7 @@ export interface ReferralGraphEdge {
 export interface ReferralGraphLabel {
   owner_usuario_id?: number
   target_usuario_id: number
+  alias: string | null
   categoria: ReferralCategory | null
   etapa: ReferralStage | null
   notas: string | null
@@ -216,12 +220,14 @@ export async function buildUserGraph(db: any, userId: number, maxDepth = 5): Pro
 
   const labelRows = await db
     .selectFrom('referral_node_label')
-    .select(['target_usuario_id', 'categoria', 'etapa', 'notas'])
+    .select(['target_usuario_id', 'alias', 'categoria', 'etapa', 'notas'])
     .where('owner_usuario_id', '=', userId)
     .execute()
   for (const row of labelRows) {
+    const alias = typeof row.alias === 'string' && row.alias.trim() !== '' ? row.alias.trim() : null
     const label: ReferralGraphLabel = {
       target_usuario_id: Number(row.target_usuario_id),
+      alias,
       categoria: row.categoria as ReferralCategory | null,
       etapa: row.etapa as ReferralStage | null,
       notas: row.notas,
@@ -230,7 +236,12 @@ export async function buildUserGraph(db: any, userId: number, maxDepth = 5): Pro
     const nodeId = userNodeId(label.target_usuario_id)
     const node = nodes.get(nodeId)
     if (node) {
+      if (alias) {
+        node.label = alias
+        node.alias = alias
+      }
       node.labels = [...(node.labels || []), {
+        alias: label.alias,
         categoria: label.categoria,
         etapa: label.etapa,
         notas: label.notas,
@@ -340,7 +351,8 @@ export async function buildAdminGraph(db: any, filters: AdminGraphFilters = {}):
     nodes.set(nodeId, {
       id: nodeId,
       kind: 'user',
-      label: u.nusuario || `#${id}`,
+      label: u.nombre || u.nusuario || `#${id}`,
+      username: u.nusuario ?? null,
       usuario_id: id,
       role: targetUserId != null && id === targetUserId ? 'self' : 'other',
       profilescore: u.profilescore == null ? null : Number(u.profilescore),

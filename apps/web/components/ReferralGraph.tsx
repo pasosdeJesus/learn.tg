@@ -11,6 +11,8 @@ export interface GraphNodeLike {
   owner_usuario_id?: number
   role?: string
   depth?: number
+  alias?: string | null
+  username?: string | null
   categoria?: string | null
   etapa?: string | null
   notas?: string | null
@@ -20,7 +22,7 @@ export interface GraphNodeLike {
   whatsapp?: string | null
   religion_nombre?: string | null
   religion_name_english?: string | null
-  labels?: Array<{ owner_usuario_id?: number; categoria?: string | null; etapa?: string | null; notas?: string | null }>
+  labels?: Array<{ owner_usuario_id?: number; alias?: string | null; categoria?: string | null; etapa?: string | null; notas?: string | null }>
 }
 
 export interface GraphEdgeLike {

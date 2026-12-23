@@ -29,7 +29,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
       addContactSelfHint: 'This person will be added to your Oikos Map connected to you.',
       addContactBranchHint: 'This person will be added as a contact of the focused person.',
       cancel: 'Cancel',
-      name: 'Name', category: 'Relationship', stage: 'Stage',
+      name: 'Name', alias: 'Alias', category: 'Relationship', stage: 'Stage',
       notes: 'Notes', save: 'Save', delete: 'Delete', close: 'Close',
       add: 'Add', saved: 'Saved', noSelection: 'Select a person in the graph to add their stage and relationship.',
       self: 'Me', referrer: 'Who referred me', referred: 'Referred by me', contact: 'Added person',
@@ -47,7 +47,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
       addContactSelfHint: 'Esta persona se agregará a tu Mapa Oikos conectada contigo.',
       addContactBranchHint: 'Esta persona se agregará como contacto de la persona enfocada.',
       cancel: 'Cancelar',
-      name: 'Nombre', category: 'Relación', stage: 'Etapa',
+      name: 'Nombre', alias: 'Alias', category: 'Relación', stage: 'Etapa',
       notes: 'Notas', save: 'Guardar', delete: 'Eliminar', close: 'Cerrar',
       add: 'Agregar', saved: 'Guardado', noSelection: 'Pulsa una persona del grafo para asignar su etapa y relación.',
       self: 'Yo', referrer: 'Quien me refirió', referred: 'Mis referidos', contact: 'Persona agregada',
@@ -66,6 +66,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
   const [category, setCategory] = useState('')
   const [stage, setStage] = useState('')
   const [notas, setNotas] = useState('')
+  const [alias, setAlias] = useState('')
   const [newName, setNewName] = useState('')
   const [newCategory, setNewCategory] = useState<string>('friends')
   const [newStage, setNewStage] = useState<string>('pray')
@@ -109,11 +110,13 @@ export default function ReferralGraphPage({ params }: PageProps) {
       setCategory(selected.categoria || '')
       setStage(selected.etapa || '')
       setNotas(selected.notas || '')
+      setAlias('')
     } else {
       const label = selected.labels?.[0]
       setCategory(label?.categoria || '')
       setStage(label?.etapa || '')
       setNotas(label?.notas || '')
+      setAlias(label?.alias || selected.alias || '')
     }
   }, [selected])
 
@@ -147,6 +150,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             target_usuario_id: selected.usuario_id,
+            alias: alias.trim() || null,
             categoria: category || null,
             etapa: stage || null,
             notas: notas || null,
@@ -299,6 +303,19 @@ export default function ReferralGraphPage({ params }: PageProps) {
                           ))}
                         </select>
                       </label>
+                      {selected.kind === 'user' && (
+                        <label className="block text-xs text-gray-600">
+                          <span>{t('alias')}</span>
+                          <input
+                            type="text"
+                            data-testid="referral-alias-input"
+                            value={alias}
+                            onChange={e => setAlias(e.target.value)}
+                            maxLength={100}
+                            className="mt-1 w-full border rounded px-2 py-1 text-sm"
+                          />
+                        </label>
+                      )}
                       <label className="block text-xs text-gray-600">
                         <span>{t('notes')}</span>
                         <textarea

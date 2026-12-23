@@ -42,7 +42,7 @@ describe('buildAdminGraph', () => {
     const graph = await buildAdminGraph(db)
     const byId = new Map(graph.nodes.map(n => [n.usuario_id, n]))
     expect(byId.get(1)).toMatchObject({
-      verified: true, profilescore: 80, nombre: 'Ana',
+      verified: true, profilescore: 80, nombre: 'Ana', label: 'Ana', username: 'ana',
       whatsapp: '+232 76 111111', religion_nombre: 'Cristianismo', religion_name_english: 'Christianity',
     })
     expect(byId.get(2)).toMatchObject({ verified: true, profilescore: 50, whatsapp: null, religion_nombre: null })
