@@ -4,6 +4,13 @@ import { use, useEffect, useState, useCallback } from 'react'
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { adminFetch } from '@/lib/admin-fetch'
+import {
+  countryDisplayName,
+  religionDisplayName,
+  sortByDisplayName,
+  type CountryOption,
+  type ReligionOption,
+} from '@/lib/geo-labels'
 import { UserEditModal, type UserItem } from '@/components/admin/AdminWidgets'
 import type { PaginationMeta } from '@pasosdejesus/m/pagination'
 import Link from 'next/link'
@@ -24,18 +31,6 @@ interface CourseOption {
   idioma?: string | null
   porPagar?: number | null
   students?: number
-}
-
-interface CountryOption {
-  id: number
-  nombre?: string
-  nombreiso_ingles?: string
-}
-
-interface ReligionOption {
-  id: number
-  nombre?: string
-  name_english?: string
 }
 
 type AdminUserRow = UserItem & {
@@ -98,14 +93,24 @@ export default function AdminUsersPage({ params }: PageProps) {
       .catch(() => {})
     fetch('/api/countries')
       .then(r => r.json())
-      .then(d => { if (!cancelled) setCountries(Array.isArray(d) ? d : []) })
+      .then(d => {
+        if (!cancelled) {
+          const rows = Array.isArray(d) ? d as CountryOption[] : []
+          setCountries(sortByDisplayName(rows, c => countryDisplayName(c, lang), lang))
+        }
+      })
       .catch(() => {})
     fetch('/api/religions')
       .then(r => r.json())
-      .then(d => { if (!cancelled) setReligions(Array.isArray(d) ? d : []) })
+      .then(d => {
+        if (!cancelled) {
+          const rows = Array.isArray(d) ? d as ReligionOption[] : []
+          setReligions(sortByDisplayName(rows, r => religionDisplayName(r, lang), lang))
+        }
+      })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [])
+  }, [lang])
 
   const t = createComponentT(lang, {
     en: {
@@ -287,7 +292,7 @@ export default function AdminUsersPage({ params }: PageProps) {
             <option value="">{t('allCountries')}</option>
             {countries.map(c => (
               <option key={c.id} value={String(c.id)}>
-                {lang === 'en' && c.nombreiso_ingles ? c.nombreiso_ingles : (c.nombre || `#${c.id}`)}
+                {countryDisplayName(c, lang)}
               </option>
             ))}
           </select>
@@ -303,7 +308,7 @@ export default function AdminUsersPage({ params }: PageProps) {
             <option value="">{t('allReligions')}</option>
             {religions.map(r => (
               <option key={r.id} value={String(r.id)}>
-                {lang === 'en' && r.name_english ? r.name_english : (r.nombre || `#${r.id}`)}
+                {religionDisplayName(r, lang)}
               </option>
             ))}
           </select>

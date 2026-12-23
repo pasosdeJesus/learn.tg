@@ -47,7 +47,13 @@ describe('Admin referrals page — add relationship', () => {
     global.fetch = vi.fn(async (url: any) => {
       const u = String(url)
       if (u.includes('/api/countries')) {
-        return { json: async () => [{ id: 694, nombre: 'Sierra Leona', nombreiso_ingles: 'Sierra Leone' }] } as any
+        return {
+          json: async () => [
+            { id: 840, nombre: 'Estados Unidos', nombreiso_ingles: 'United States of America (the)' },
+            { id: 694, nombre: 'Sierra Leona', nombreiso_ingles: 'Sierra Leone' },
+            { id: 170, nombre: 'Colombia', nombreiso_ingles: 'Colombia' },
+          ],
+        } as any
       }
       if (u.includes('/api/religions')) {
         return { json: async () => [{ id: 2, nombre: 'Cristianismo', name_english: 'Christianity' }] } as any
@@ -114,7 +120,10 @@ describe('Admin referrals page — add relationship', () => {
 
     const country = screen.getByTestId('admin-referral-filter-country')
     const religion = screen.getByTestId('admin-referral-filter-religion')
-    await waitFor(() => expect(country).toHaveTextContent('Sierra Leone'))
+    await waitFor(() => expect(country).toHaveTextContent('United States of America'))
+    const countryLabels = Array.from((country as HTMLSelectElement).options).map(o => o.textContent)
+    expect(countryLabels).toEqual(['All countries', 'Colombia', 'Sierra Leone', 'United States of America'])
+    expect(countryLabels).not.toContain('United States of America (the)')
     await waitFor(() => expect(religion).toHaveTextContent('Christianity'))
     fireEvent.change(country, { target: { value: '694' } })
     fireEvent.change(religion, { target: { value: '2' } })

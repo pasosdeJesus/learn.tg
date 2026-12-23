@@ -7,6 +7,13 @@ import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { adminFetch } from '@/lib/admin-fetch'
 import {
+  countryDisplayName,
+  religionDisplayName,
+  sortByDisplayName,
+  type CountryOption,
+  type ReligionOption,
+} from '@/lib/geo-labels'
+import {
   ReferralGraph,
   type GraphNodeLike,
   type ReferralGraphLike,
@@ -17,9 +24,6 @@ const VERIFIER_WALLETS = (process.env.NEXT_PUBLIC_VERIFIER_WALLET || '')
   .split(',')
   .map(w => w.trim().toLowerCase())
   .filter(Boolean)
-
-interface CountryOption { id: number; nombre?: string; nombreiso_ingles?: string }
-interface ReligionOption { id: number; nombre?: string; name_english?: string }
 
 export default function AdminReferralsPage({ params }: PageProps) {
   const { lang } = use(params)
@@ -92,14 +96,24 @@ export default function AdminReferralsPage({ params }: PageProps) {
     let cancelled = false
     fetch('/api/countries')
       .then(r => r.json())
-      .then(d => { if (!cancelled) setCountries(Array.isArray(d) ? d : []) })
+      .then(d => {
+        if (!cancelled) {
+          const rows = Array.isArray(d) ? d as CountryOption[] : []
+          setCountries(sortByDisplayName(rows, c => countryDisplayName(c, lang), lang))
+        }
+      })
       .catch(() => {})
     fetch('/api/religions')
       .then(r => r.json())
-      .then(d => { if (!cancelled) setReligions(Array.isArray(d) ? d : []) })
+      .then(d => {
+        if (!cancelled) {
+          const rows = Array.isArray(d) ? d as ReligionOption[] : []
+          setReligions(sortByDisplayName(rows, r => religionDisplayName(r, lang), lang))
+        }
+      })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [])
+  }, [lang])
 
   const load = useCallback(async () => {
     if (!filtersReady) return
@@ -218,7 +232,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
             <option value="">{t('allCountries')}</option>
             {countries.map(c => (
               <option key={c.id} value={String(c.id)}>
-                {lang === 'en' && c.nombreiso_ingles ? c.nombreiso_ingles : (c.nombre || `#${c.id}`)}
+                {countryDisplayName(c, lang)}
               </option>
             ))}
           </select>
@@ -234,7 +248,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
             <option value="">{t('allReligions')}</option>
             {religions.map(r => (
               <option key={r.id} value={String(r.id)}>
-                {lang === 'en' && r.name_english ? r.name_english : (r.nombre || `#${r.id}`)}
+                {religionDisplayName(r, lang)}
               </option>
             ))}
           </select>

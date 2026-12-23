@@ -107,6 +107,15 @@ async function main() {
   }, { timeout: 15000 }).then(() => true).catch(() => false)
   if (filtersLoaded) ok('admin page has populated country and religion filters')
   else fail('admin country/religion filters were not populated')
+  const countryOptions = await page.$$eval('[data-testid="admin-referral-filter-country"] option', els =>
+    els.map(el => (el.textContent || '').trim()))
+  const sortedCountries = countryOptions.slice(1).every((name, i, arr) =>
+    i === 0 || arr[i - 1].localeCompare(name, 'en', { sensitivity: 'base' }) <= 0)
+  if (sortedCountries && countryOptions.includes('United States of America')) {
+    ok('admin country filter is alphabetical and includes United States of America')
+  } else {
+    fail(`admin country filter order/USA failed: ${JSON.stringify(countryOptions.slice(0, 8))}`)
+  }
   await page.click('[data-testid="admin-referral-node"]').catch(() => {})
   const nodeDetail = await page.waitForSelector('[data-testid="admin-referral-node-name"]', { timeout: 10000 })
     .then(() => page.$eval('[data-testid="admin-referral-node-detail"]', el => el.textContent || ''))
