@@ -33,13 +33,13 @@ describe('computeActivityScores (R-#164 §4.1)', () => {
     expect(scores.get(2)).toBe(0)
   })
 
-  it('normalizes min-max over ln(1+x): the max guide sum earns the guide weight (35)', () => {
+  it('normalizes min-max over ln(1+x): the max guide sum earns the guide weight (25)', () => {
     const scores = computeActivityScores([
       church(1, { guide_score_sum: 0 }),
       church(2, { guide_score_sum: 10 }),
     ])
     expect(scores.get(1)).toBe(0)
-    expect(scores.get(2)).toBe(35)
+    expect(scores.get(2)).toBe(25)
   })
 
   it('a church that is the max in all six components earns 100', () => {
@@ -64,7 +64,7 @@ describe('computeActivityScores (R-#164 §4.1)', () => {
       church(1, { profilescore_sum: 9 }),
       church(2, { profilescore_sum: 9, guide_score_sum: 10 }),
     ])
-    expect(scores.get(2)).toBe(35)
+    expect(scores.get(2)).toBe(25)
   })
 
   it('accepts numeric strings (Postgres NUMERIC) and nulls', () => {

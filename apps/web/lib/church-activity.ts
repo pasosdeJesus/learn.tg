@@ -16,10 +16,10 @@ export interface ActivityComponents {
 
 // Weights from R-#278 §4 (must stay in sync with lib/leaderboard-queries.ts).
 const WEIGHTS = {
-  guide: 0.35,
-  referral: 0.15,
+  guide: 0.25,
+  referral: 0.30,
   donations: 0.15,
-  sbt: 0.15,
+  sbt: 0.10,
   slearn: 0.10,
   profile: 0.10,
 } as const

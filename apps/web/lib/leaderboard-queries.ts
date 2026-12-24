@@ -40,10 +40,10 @@ const TIPO_REGION_FIELD = sql<number>`COALESCE(p.tipo_region, 1)`.as('tipo_regio
 // Pesos de los seis componentes. Se interpolan como texto (`sql.raw`) para no
 // introducir parametros en la lista de seleccion: eso desplazaria los `$1..$N` de los
 // joins y romperia las aserciones sobre el SQL generado.
-const W_GUIDE = sql.raw('0.35')
-const W_REFERRAL = sql.raw('0.15')
+const W_GUIDE = sql.raw('0.25')
+const W_REFERRAL = sql.raw('0.30')
 const W_DONATIONS = sql.raw('0.15')
-const W_SBT = sql.raw('0.15')
+const W_SBT = sql.raw('0.10')
 const W_SLEARN = sql.raw('0.10')
 const W_PROFILE = sql.raw('0.10')
 

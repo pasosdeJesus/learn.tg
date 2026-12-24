@@ -87,10 +87,10 @@ describe('buildLeaderboardQuery — privacy and the guide counts (R-#278)', () =
     // La suma ponderada de los seis componentes (la misma para toda la poblacion: la
     // region tipo 2 no entra).
     for (const term of [
-      '0.35 * "lb"."n_guide"',
-      '0.15 * "lb"."n_referral"',
+      '0.25 * "lb"."n_guide"',
+      '0.30 * "lb"."n_referral"',
       '0.15 * "lb"."n_donations"',
-      '0.15 * "lb"."n_sbt"',
+      '0.10 * "lb"."n_sbt"',
       '0.10 * "lb"."n_slearn"',
       '0.10 * "lb"."n_profile"',
     ]) {
