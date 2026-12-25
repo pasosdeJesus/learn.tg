@@ -40,9 +40,13 @@ and **Referral Graph** (`/{lang}/admin/referrals`).
 Table with ID, name (and email), WhatsApp, wallet, country, religion, church,
 **Referred by** (`#id username`, from `referralrelationship`; dash when nobody
 referred them), **Platform Score**, **Profile Score**, **In-App wallet** and actions
-(`View Profile`, `Edit`). Platform Score is the same value as in the leaderboard
+(`View Profile`, `Edit`, `Send USDT`). Platform Score is the same value as in the leaderboard
 population (dash for users outside it); In-App wallet says **Yes** when the account
 has signed in with the in-app wallet (from `userevent.event_data.wallet_source = 'in-app'`).
+**Send USDT** opens the wallet panel on its **Send** tab with the user's oldest wallet as the
+destination and **10% of the Platform Score rounded to whole USDT** as the amount (73.5 → 7,
+37.51 → 4); it only pre-fills the form, the verifier still has to press Send and confirm in
+the in-app wallet (and unlock it first if needed).
 Every data column is **sortable server-side**: click a header to sort ascending and
 click again to reverse (`sort=<column>&dir=asc|desc`; unknown columns are rejected);
 the order is kept in the URL like the filters. Search looks in username, name, email, WhatsApp and wallet with a

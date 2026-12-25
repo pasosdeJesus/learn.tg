@@ -5,7 +5,7 @@
 // este motor (sus migraciones, `db/migrations/`). El motor `provides: ["auth","wallet"]`
 // y compone `msip` sólo por `usuario`.
 //
-// **Contrato** (`doc/identidad-multibilletera.md` §4.1/§4.2, endurecido tras la auditoría
+// **Contrato** (`doc/multiwallet-identity.md` §4.1/§4.2, endurecido tras la auditoría
 // de learn.tg 2026-10-13): una billetera pertenece a **un solo** usuario; `linkWallet`
 // **rechaza** si ya es de otro; `unlinkWallet` rechaza quitar la última; `acceptInvitation`
 // es **transaccional** y rechaza si la dirección ya es de otra cuenta.

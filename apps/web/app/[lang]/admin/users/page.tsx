@@ -12,6 +12,9 @@ import {
   type ReligionOption,
 } from '@/lib/geo-labels'
 import { UserEditModal, type UserItem } from '@/components/admin/AdminWidgets'
+import { WalletPanel } from '@/components/WalletPanel'
+import { openInAppWalletDialog } from '@/lib/in-app-wallet-dialog'
+import { usdtSendAmountForPlatformScore } from '@/lib/admin-wallet-send'
 import type { PaginationMeta } from '@pasosdejesus/m/pagination'
 import Link from 'next/link'
 
@@ -66,6 +69,8 @@ export default function AdminUsersPage({ params }: PageProps) {
   const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState('id')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  const [sendDraft, setSendDraft] = useState<{ userId: number; to: string; amount: string } | null>(null)
+  const [sendOpen, setSendOpen] = useState(false)
 
   // Debounce search input
   useEffect(() => {
@@ -122,7 +127,8 @@ export default function AdminUsersPage({ params }: PageProps) {
       referredBy: 'Referred by',
       courseFilter: 'Course', countryFilter: 'Country', religionFilter: 'Religion',
       allCourses: 'All courses', allCountries: 'All countries', allReligions: 'All religions',
-      viewProfile: 'View Profile', edit: 'Edit', noUsers: 'No users found.',
+      viewProfile: 'View Profile', edit: 'Edit', sendUsdt: 'Send USDT',
+      noWallet: 'User has no wallet', noUsers: 'No users found.',
       previous: 'Previous', next: 'Next', pageInfo: 'Page {page}',
     },
     es: {
@@ -134,7 +140,8 @@ export default function AdminUsersPage({ params }: PageProps) {
       referredBy: 'Referido por',
       courseFilter: 'Curso', countryFilter: 'País', religionFilter: 'Religión',
       allCourses: 'Todos los cursos', allCountries: 'Todos los países', allReligions: 'Todas las religiones',
-      viewProfile: 'Ver Perfil', edit: 'Editar', noUsers: 'No se encontraron usuarios.',
+      viewProfile: 'Ver Perfil', edit: 'Editar', sendUsdt: 'Enviar USDT',
+      noWallet: 'El usuario no tiene billetera', noUsers: 'No se encontraron usuarios.',
       previous: 'Anterior', next: 'Siguiente', pageInfo: 'Página {page}',
     },
   })
@@ -207,6 +214,16 @@ export default function AdminUsersPage({ params }: PageProps) {
     if (!raw) return null
     const digits = raw.replace(/\D/g, '')
     return digits.length >= 7 ? `https://wa.me/${digits}` : null
+  }
+
+  const openSendUsdt = (u: AdminUserRow) => {
+    if (!u.billetera) return
+    setSendDraft({
+      userId: u.id,
+      to: u.billetera,
+      amount: String(usdtSendAmountForPlatformScore(u.platform_score)),
+    })
+    setSendOpen(true)
   }
 
   const toggleSort = (key: string) => {
@@ -405,6 +422,15 @@ export default function AdminUsersPage({ params }: PageProps) {
                             className="text-xs text-gray-600 hover:text-blue-600 px-2 py-1 rounded hover:bg-gray-100">
                             {t('edit')}
                           </button>
+                          <button
+                            type="button"
+                            data-testid={`send-usdt-${u.id}`}
+                            disabled={!u.billetera}
+                            title={!u.billetera ? t('noWallet') : undefined}
+                            onClick={() => openSendUsdt(u)}
+                            className="text-xs text-green-700 hover:text-green-800 px-2 py-1 rounded hover:bg-green-100 disabled:opacity-40 disabled:cursor-not-allowed">
+                            {t('sendUsdt')}
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -431,6 +457,19 @@ export default function AdminUsersPage({ params }: PageProps) {
         <UserEditModal lang={lang} t={t as any} user={selected}
           onClose={() => setSelected(null)}
           onSaved={() => { setSelected(null); fetchUsers() }} />
+      )}
+
+      {sendDraft && address && (
+        <WalletPanel
+          key={sendDraft.userId}
+          lang={lang}
+          open={sendOpen}
+          onOpenChange={setSendOpen}
+          address={address}
+          initialTab="send"
+          initialSend={{ token: 'USDT', to: sendDraft.to, amount: sendDraft.amount }}
+          onRequestUnlock={openInAppWalletDialog}
+        />
       )}
     </div>
   )

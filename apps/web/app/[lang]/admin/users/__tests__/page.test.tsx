@@ -15,6 +15,18 @@ vi.mock('react', async (importOriginal) => {
 vi.mock('@/lib/hooks/useAuthAddress', () => ({ useAuthAddress: vi.fn() }))
 vi.mock('@/lib/admin-fetch', () => ({ adminFetch: vi.fn() }))
 vi.mock('@/components/admin/AdminWidgets', () => ({ UserEditModal: () => null }))
+vi.mock('@/components/WalletPanel', () => ({
+  WalletPanel: (props: any) => props.open ? (
+    <div
+      data-testid="wallet-panel-mock"
+      data-tab={props.initialTab}
+      data-token={props.initialSend?.token}
+      data-to={props.initialSend?.to}
+      data-amount={props.initialSend?.amount}
+      data-address={props.address}
+    />
+  ) : null,
+}))
 
 const VERIFIER = '0x1111111111111111111111111111111111111111'
 
@@ -39,6 +51,7 @@ describe('Admin users page (R-#315)', () => {
             whatsapp: '+232 76 000000', religion_nombre: 'Cristianismo',
             religion_name_english: 'Christianity', pais_nombre: 'Sierra Leona',
             profilescore: 80, platform_score: 42.5, in_app_wallet: true,
+            billetera: '0x2222222222222222222222222222222222222222',
             referrer_id: 7, referrer_nusuario: 'juan', referrer_nombre: 'Juan Perez',
           }],
           total: 1,
@@ -115,5 +128,24 @@ describe('Admin users page (R-#315)', () => {
       expect(calls.some(url => url.includes('/api/admin/users') &&
         url.includes('sort=referred_by') && url.includes('dir=asc') && url.includes('lang=en'))).toBe(true)
     })
+  })
+
+  it('opens the wallet panel on the Send tab prefilled with 10% of Platform Score', async () => {
+    const { default: AdminUsersPage } = await import('../page')
+    render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminUsersPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    await screen.findByTestId('user-whatsapp')
+    expect(screen.queryByTestId('wallet-panel-mock')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('send-usdt-1'))
+    const panel = await screen.findByTestId('wallet-panel-mock')
+    expect(panel).toHaveAttribute('data-tab', 'send')
+    expect(panel).toHaveAttribute('data-token', 'USDT')
+    expect(panel).toHaveAttribute('data-to', '0x2222222222222222222222222222222222222222')
+    expect(panel).toHaveAttribute('data-amount', '4')
+    expect(panel).toHaveAttribute('data-address', VERIFIER)
   })
 })

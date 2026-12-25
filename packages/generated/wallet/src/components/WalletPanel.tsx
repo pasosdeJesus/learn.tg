@@ -160,6 +160,13 @@ export type WalletPanelTab = 'accounts' | 'balances' | 'receive' | 'send' | 'col
 
 const DEFAULT_TAB_ORDER: WalletPanelTab[] = ['accounts', 'balances', 'receive', 'send', 'collectibles']
 
+/** Valores iniciales del formulario de la pestaña Enviar. */
+export interface WalletPanelSendInit {
+  token?: string
+  to?: string
+  amount?: string
+}
+
 export interface WalletPanelProps {
   lang?: WalletLang
   messages?: Partial<WalletPanelMessages>
@@ -191,6 +198,10 @@ export interface WalletPanelProps {
   tabOrder?: WalletPanelTab[]
   /** Contenido extra al final de la pestaña "Cuentas" (vincular, invitar…). */
   accountsActions?: ReactNode
+  /** Pestaña activa al abrir (por defecto, la primera visible). */
+  initialTab?: WalletPanelTab
+  /** Destino, token y monto con los que abre la pestaña Enviar. */
+  initialSend?: WalletPanelSendInit
   /**
    * Desbloquear la billetera desde la pestaña Enviar. Sin esto, una billetera
    * bloqueada solo explica el motivo y el usuario tiene que buscarlo en Cuentas.
@@ -218,15 +229,20 @@ export function WalletPanel({
   renderWallet,
   tabOrder,
   accountsActions,
+  initialTab,
+  initialSend,
   onRequestUnlock,
 }: WalletPanelProps) {
   const text = { ...DEFAULT_MESSAGES[lang], ...messages }
   const [copied, setCopied] = useState(false)
   const [balances, setBalances] = useState<Record<string, bigint | null>>({})
   const [loadingBalances, setLoadingBalances] = useState(false)
-  const [token, setToken] = useState<string>(tokens[0]?.symbol ?? '')
-  const [to, setTo] = useState('')
-  const [amount, setAmount] = useState('')
+  const initialToken = initialSend?.token && tokens.some((item) => item.symbol === initialSend.token)
+    ? initialSend.token
+    : tokens[0]?.symbol ?? ''
+  const [token, setToken] = useState<string>(initialToken)
+  const [to, setTo] = useState(initialSend?.to ?? '')
+  const [amount, setAmount] = useState(initialSend?.amount ?? '')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const [txHash, setTxHash] = useState<string | null>(null)
@@ -250,7 +266,8 @@ export function WalletPanel({
   for (const item of DEFAULT_TAB_ORDER) {
     if (visibleTabs.includes(item) && !tabs.includes(item)) tabs.push(item)
   }
-  const [tab, setTab] = useState<string>(tabs[0] ?? '')
+  const initialVisibleTab = initialTab && tabs.includes(initialTab) ? initialTab : tabs[0] ?? ''
+  const [tab, setTab] = useState<string>(initialVisibleTab)
 
   const selected = tokens.find((item) => item.symbol === token) ?? tokens[0]
   const decimals = selected?.decimals ?? 18
@@ -323,8 +340,11 @@ export function WalletPanel({
     setSendError(null)
     setNfts(null)
     setNftsError(false)
-    setTab(tabs[0] ?? '')
-    logger.info(`open: address=${address ? shortAddress(address) : 'none'} tokens=${tokens.map((item) => item.symbol).join(',') || 'none'}`, TAG)
+    setTab(initialVisibleTab)
+    setToken(initialToken)
+    setTo(initialSend?.to ?? '')
+    setAmount(initialSend?.amount ?? '')
+    logger.info(`open: address=${address ? shortAddress(address) : 'none'} tokens=${tokens.map((item) => item.symbol).join(',') || 'none'} tab=${initialVisibleTab}`, TAG)
     void loadBalances()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])

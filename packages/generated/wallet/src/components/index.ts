@@ -22,6 +22,8 @@ export {
   type WalletPanelProps,
   type WalletPanelWallet,
   type WalletPanelMessages,
+  type WalletPanelSendInit,
+  type WalletPanelTab,
   type WalletToken,
   type WalletNft,
   type WalletPanelFeatures,

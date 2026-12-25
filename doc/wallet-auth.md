@@ -397,6 +397,10 @@ from Blockscout.
   reserves 0.01 CELO for the fee on native transfers.
 - Signing goes through the wallet provider, so it inherits the L1 gesture gate
   (`requireFundsConfirmation`) described above.
+- `WalletPanel` accepts `initialTab` and `initialSend` (`{ token, to, amount }`) so
+  another screen can open it directly on **Send** with the form pre-filled; it never
+  sends by itself. `/{lang}/admin/users` uses them in its **Send USDT** action
+  (`doc/admin-guide.md`).
 - The **Send** tab always states why it cannot send: `needWallet` when the wallet
   is locked (with an **Unlock wallet** button wired to the same wallet dialog),
   otherwise the `validateSend()` reason (invalid address/amount, insufficient

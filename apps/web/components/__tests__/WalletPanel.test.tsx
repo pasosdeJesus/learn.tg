@@ -128,6 +128,20 @@ describe('WalletPanel (R-#249)', () => {
     })
   })
 
+  it('opens Send with the initial token, destination and amount without sending', async () => {
+    renderPanel({
+      initialTab: 'send',
+      initialSend: { token: 'USDT', to: OTHER, amount: '7' },
+    })
+    await waitFor(() => {
+      expect(screen.getByTestId('wallet-panel-token')).toHaveValue('USDT')
+      expect(screen.getByTestId('wallet-panel-to')).toHaveValue(OTHER)
+      expect(screen.getByTestId('wallet-panel-amount')).toHaveValue('7')
+    })
+    expect(mocks.writeContract).not.toHaveBeenCalled()
+    expect(mocks.sendTransaction).not.toHaveBeenCalled()
+  })
+
   it('copies the checksummed address and confirms it', async () => {
     renderPanel()
     await act(async () => {

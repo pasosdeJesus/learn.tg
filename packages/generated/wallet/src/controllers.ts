@@ -1,7 +1,7 @@
 /**
  * Controllers del motor `wallet` ([REQ/50](https://gitlab.com/pasosdeJesus/m/-/work_items/50) D3) — la **faceta C**.
  *
- * Los flujos de `doc/identidad-multibilletera.md` §5 codificados: sign-in, vincular
+ * Los flujos de `doc/multiwallet-identity.md` §5 codificados: sign-in, vincular
  * una segunda billetera, invitar/aceptar/cancelar y desvincular. **No** gestionan la
  * sesión ni verifican firmas (eso es del consumidor, §4.2/§7.1): el consumidor
  * **afirma** (`siweVerified`/`inviterVerified`) que ya verificó la firma/SIWE y estos

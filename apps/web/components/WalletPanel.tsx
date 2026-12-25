@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   WalletPanel as EngineWalletPanel,
   type WalletPanelMessages,
+  type WalletPanelSendInit,
+  type WalletPanelTab,
   type WalletToken,
   type WalletPanelWallet,
 } from 'generated-wallet/next'
@@ -42,6 +44,10 @@ interface WalletPanelProps {
   onLock?: () => void
   /** Abrir el diálogo de la billetera (desbloquear) desde el panel. */
   onRequestUnlock?: () => void
+  /** Pestaña activa al abrir (por defecto, la primera visible). */
+  initialTab?: WalletPanelTab
+  /** Destino, token y monto con los que abre la pestaña Enviar. */
+  initialSend?: WalletPanelSendInit
 }
 
 /** Textos que learn.tg ya mostraba y difieren de los del motor. */
@@ -71,7 +77,16 @@ function learnTgTokens(): WalletToken[] {
   ]
 }
 
-export function WalletPanel({ lang = 'en', open, onOpenChange, address, onLock, onRequestUnlock }: WalletPanelProps) {
+export function WalletPanel({
+  lang = 'en',
+  open,
+  onOpenChange,
+  address,
+  onLock,
+  onRequestUnlock,
+  initialTab,
+  initialSend,
+}: WalletPanelProps) {
   const language = lang === 'es' ? 'es' : 'en'
   const publicClient = usePublicClient()
   const { data: walletClient } = useWalletClient()
@@ -138,6 +153,8 @@ export function WalletPanel({ lang = 'en', open, onOpenChange, address, onLock, 
       // producción): la cuenta con sus acciones (vincular/invitar) es la **última**
       // pestaña, después de saldos, recibir, enviar y coleccionables.
       tabOrder={['balances', 'receive', 'send', 'collectibles', 'accounts']}
+      initialTab={initialTab}
+      initialSend={initialSend}
       onRequestUnlock={onRequestUnlock}
       accountsActions={
         address

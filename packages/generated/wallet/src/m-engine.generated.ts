@@ -1,7 +1,7 @@
 // m-engine.generated.ts — generado por `eng:sync`; no editar a mano.
 export const engine = {
   "name": "generated-wallet",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "model": {
     "tables": [
       "billetera_invitada",
