@@ -31,7 +31,7 @@ const OIKOS_GRAPH = {
     },
   ],
   edges: [
-    { from: 'user:1', to: 'user:2', kind: 'oikos' },
+    { id: 11, from: 'user:1', to: 'user:2', kind: 'oikos' },
     { from: 'user:1', to: 'contact:9', kind: 'contact' },
   ],
   labels: [{ target_usuario_id: 2, etapa: 'care', categoria: 'friends', notas: 'Orar', alias: 'Vecino' }],
@@ -50,7 +50,7 @@ const GRAPH = {
       whatsapp: null, religion_nombre: null, religion_name_english: null,
     },
   ],
-  edges: [],
+  edges: [{ from: 'user:1', to: 'user:2', kind: 'referral' }],
 }
 
 describe('Admin referrals page — add relationship', () => {
@@ -119,6 +119,50 @@ describe('Admin referrals page — add relationship', () => {
       })
     })
     expect(await screen.findByTestId('admin-referral-notice')).toHaveTextContent('Referral relationship saved.')
+  })
+
+  it('titles the card Add relationship and lets the verifier choose Referral or Oikos map', async () => {
+    const { default: AdminReferralsPage } = await import('../page')
+    render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminReferralsPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    await screen.findByTestId('admin-referral-add-referrer')
+    expect(screen.getByTestId('admin-referral-add')).toHaveTextContent('Add relationship')
+    const type = screen.getByTestId('admin-relationship-type') as HTMLSelectElement
+    expect(Array.from(type.options).map(o => o.textContent)).toEqual(['Referral', 'Oikos map'])
+    expect(screen.queryByTestId('admin-referral-add-stage')).not.toBeInTheDocument()
+
+    fireEvent.change(type, { target: { value: 'oikos' } })
+    expect(screen.getByTestId('admin-referral-add-stage')).toBeInTheDocument()
+    expect(screen.getByTestId('admin-referral-add-category')).toBeInTheDocument()
+    expect(screen.getByTestId('admin-referral-add-alias')).toBeInTheDocument()
+    expect(screen.getByTestId('admin-referral-add-notes')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByTestId('admin-referral-add-referrer'), { target: { value: '1' } })
+    fireEvent.change(screen.getByTestId('admin-referral-add-referred'), { target: { value: '2' } })
+    fireEvent.change(screen.getByTestId('admin-referral-add-stage'), { target: { value: 'care' } })
+    fireEvent.change(screen.getByTestId('admin-referral-add-category'), { target: { value: 'friends' } })
+    fireEvent.change(screen.getByTestId('admin-referral-add-alias'), { target: { value: 'Vecino' } })
+    fireEvent.change(screen.getByTestId('admin-referral-add-notes'), { target: { value: ' Orar ' } })
+    fireEvent.click(screen.getByTestId('admin-referral-add-submit'))
+
+    await waitFor(() => {
+      const call = vi.mocked(adminFetch).mock.calls.find(
+        c => String(c[0]).startsWith('/api/admin/referrals/oikos-relationship'),
+      )
+      expect(call).toBeTruthy()
+      expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+        from_usuario_id: 1,
+        to_usuario_id: 2,
+        etapa: 'care',
+        categoria: 'friends',
+        alias: 'Vecino',
+        notas: 'Orar',
+      })
+    })
   })
 
   it('shows name, WhatsApp and religion in the node detail and filters by country/religion', async () => {
@@ -257,6 +301,62 @@ describe('Admin referrals page — add relationship', () => {
       })
     })
     expect(await screen.findByTestId('admin-referral-notice')).toHaveTextContent('Oikos relationship saved.')
+  })
+
+  it('removes a wrong referral relationship from the selected node', async () => {
+    const { default: AdminReferralsPage } = await import('../page')
+    const { container } = render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminReferralsPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    const node = await waitFor(() => {
+      const el = container.querySelector('[data-node-id="user:2"]')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    fireEvent.click(node)
+    const removeBtn = await screen.findByTestId('admin-referral-remove-relationship')
+    expect(removeBtn).toHaveAttribute('data-from', 'user:1')
+    expect(removeBtn).toHaveAttribute('data-to', 'user:2')
+    fireEvent.click(removeBtn)
+
+    await waitFor(() => {
+      const call = vi.mocked(adminFetch).mock.calls.find(
+        c => String(c[0]).startsWith('/api/admin/referrals/relationship') && c[1]?.method === 'DELETE',
+      )
+      expect(call).toBeTruthy()
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ referrer_id: 1, referred_id: 2 })
+    })
+    expect(await screen.findByTestId('admin-referral-notice')).toHaveTextContent('Referral relationship removed.')
+  })
+
+  it('removes a wrong Oikos relationship from the selected node', async () => {
+    const { default: AdminReferralsPage } = await import('../page')
+    const { container } = render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminReferralsPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    await waitFor(() => expect(screen.getByTestId('admin-referral-view-oikos')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('admin-referral-view-oikos'))
+    await screen.findByTestId('admin-oikos-graph')
+    const node = container.querySelector('[data-node-id="user:2"]')
+    expect(node).not.toBeNull()
+    fireEvent.click(node!)
+    const removeBtn = await screen.findByTestId('admin-oikos-remove-relationship')
+    expect(removeBtn).toHaveAttribute('data-edge-id', '11')
+    fireEvent.click(removeBtn)
+
+    await waitFor(() => {
+      const call = vi.mocked(adminFetch).mock.calls.find(
+        c => String(c[0]) === '/api/admin/referrals/oikos-relationship/11' && c[1]?.method === 'DELETE',
+      )
+      expect(call).toBeTruthy()
+    })
+    expect(await screen.findByTestId('admin-referral-notice')).toHaveTextContent('Oikos relationship removed.')
   })
 
   it('edits the stage and alias of a user node in the admin Oikos map', async () => {

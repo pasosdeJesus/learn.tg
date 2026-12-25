@@ -83,25 +83,34 @@ relationship-category colors and legend, and the
 admin detail panel shows the node's profile score and verification status, plus
 its name, WhatsApp and religion. Edges are drawn as **arrows** from the referrer
 to the referred user (reciprocal pairs are offset so both arrows are visible). The
-panel on the right has **Add referral relationship**: choose who refers
-(`Refers`) and the referred user, and the verifier saves it through
-`POST /api/admin/referrals/relationship` (same `setReferrer` rules as the user
-modal: no self-referral, the referrer must not be a newer account; the change is
-recorded in `verification_log` as `update_referrer`). You can also **drag from
+panel on the right has **Add relationship**: choose the relationship type
+(`Referral` or `Oikos map`). For `Referral`, pick who refers (`Refers`) and the
+referred user and save through `POST /api/admin/referrals/relationship` (same
+`setReferrer` rules as the user modal: no self-referral, the referrer must not be
+a newer account; the change is recorded in `verification_log` as
+`update_referrer`). For `Oikos map`, pick the source and destination accounts and
+its stage/relationship/alias/notes; it is saved as a non-referral edge owned by
+the admin and shown in the **My Oikos map** view. You can also **drag from
 the referrer node to the referred node**: a blue arrow follows the pointer, the
 target node highlights, and releasing over another user creates the
-`referrer → referred` relationship with the same rules. The node detail below shows
+`referrer → referred` relationship with the same rules. In the node detail, each
+referral relationship involving the selected node has a **Remove** button
+(`DELETE /api/admin/referrals/relationship`) to undo a relationship added by mistake
+without opening the user modal. The node detail below shows
 the node's id, links to its record in **All Users** and **Edit user** (`/{lang}/admin/user/{id}`). Filters: user id / root id,
 country, religion, or search by username/name; a very large graph is truncated and the page says so.
 The page also has a **My Oikos map / Mi Mapa Oikos** view: it loads the **viewing
 verifier's own** Oikos map (`GET /api/admin/referrals/oikos`) — their self node, referral
 neighborhood, private external contacts and labels/aliases — with the
-Pray/Care/Share/Disciple colors and legend. There the verifier can **Add Oikos
-relationship**: choose two existing accounts (`From` / `To`), a stage, and optional
-relationship category, alias and notes. It is stored as a non-referral edge owned by the
-admin (`referral_oikos_relationship`) and also saves the stage/category/alias/notes label of
-the destination account (`POST /api/admin/referrals/oikos-relationship`); the panel of a
-selected user node lets the admin update that label (`PUT /api/admin/referrals/oikos-label`).
+Pray/Care/Share/Disciple colors and legend. There the verifier can also add an Oikos relation
+from the **Add relationship** card choosing two existing accounts (`From` / `To`), a
+stage, and optional relationship category, alias and notes. It is stored as a
+non-referral edge owned by the admin (`referral_oikos_relationship`) and also saves the
+stage/category/alias/notes label of the destination account
+(`POST /api/admin/referrals/oikos-relationship`); the panel of a selected user node
+lets the admin update that label (`PUT /api/admin/referrals/oikos-label`), and each Oikos
+relationship touching the selected node has a **Remove** button
+(`DELETE /api/admin/referrals/oikos-relationship/[id]`).
 Contacts of that same admin map are shown with their stage, category and notes. This does
 not expose other users' private contacts or labels: the global graph endpoint still
 returns only accounts and referral edges.

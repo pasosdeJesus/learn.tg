@@ -26,6 +26,7 @@ export interface GraphNodeLike {
 }
 
 export interface GraphEdgeLike {
+  id?: number
   from: string
   to: string
   kind: string

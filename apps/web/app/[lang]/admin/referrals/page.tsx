@@ -40,8 +40,13 @@ export default function AdminReferralsPage({ params }: PageProps) {
       graphError: 'Could not load the graph.', labels: 'Labels', relationship: 'Relationship',
       stage: 'Stage', notes: 'Notes', viewUser: 'View in users', back: 'Back to dashboard',
       owner: 'Owner', noLabels: 'No labels', contact: 'Added person', user: 'User',
-      addRelation: 'Add referral relationship', referrerNode: 'Refers', referredNode: 'Referred user',
+      addRelation: 'Add referral relationship', addRelationship: 'Add relationship',
+      relationshipType: 'Relationship type', relationshipReferral: 'Referral',
+      relationshipOikos: 'Oikos map',
+      referrerNode: 'Refers', referredNode: 'Referred user',
       addRelationSubmit: 'Add relationship', relationAdded: 'Referral relationship saved.',
+      relationRemoved: 'Referral relationship removed.', oikosRelationRemoved: 'Oikos relationship removed.',
+      remove: 'Remove',
       relationUnchanged: 'That referral relationship already existed.',
       needBoth: 'Choose two different users.',
       profileScore: 'Profile score', verified: 'Verified', unverified: 'Unverified',
@@ -51,7 +56,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
       allCountries: 'All countries', allReligions: 'All religions',
       globalView: 'Global referral graph', oikosView: 'My Oikos map',
       addOikosRelation: 'Add Oikos relationship', oikosFrom: 'From user', oikosTo: 'To user',
-      oikosRelationSubmit: 'Add Oikos relationship', oikosRelationAdded: 'Oikos relationship saved.',
+      oikosRelationSubmit: 'Add Oikos relationship', oikosRelationAdded: 'Oikos relationship saved. See My Oikos map.',
       oikosLabelSaved: 'Oikos label saved.', noOikosData: 'Your Oikos map is empty.',
       oikosEmptyHint: 'Associate an existing user to start your Oikos map.',
       category: 'Relationship', alias: 'Alias', selectCategory: 'Select relationship',
@@ -65,8 +70,13 @@ export default function AdminReferralsPage({ params }: PageProps) {
       graphError: 'No se pudo cargar el grafo.', labels: 'Etiquetas', relationship: 'Relación',
       stage: 'Etapa', notes: 'Notas', viewUser: 'Ver en usuarios', back: 'Volver al panel',
       owner: 'Dueño', noLabels: 'Sin etiquetas', contact: 'Persona agregada', user: 'Usuario',
-      addRelation: 'Agregar relación de referido', referrerNode: 'Refiere a', referredNode: 'Referido',
+      addRelation: 'Agregar relación de referido', addRelationship: 'Agregar relación',
+      relationshipType: 'Tipo de relación', relationshipReferral: 'Referido',
+      relationshipOikos: 'Mapa Oikos',
+      referrerNode: 'Refiere a', referredNode: 'Referido',
       addRelationSubmit: 'Agregar relación', relationAdded: 'Relación de referido guardada.',
+      relationRemoved: 'Relación de referido eliminada.', oikosRelationRemoved: 'Relación Oikos eliminada.',
+      remove: 'Quitar',
       relationUnchanged: 'Esa relación de referido ya existía.',
       needBoth: 'Elige dos usuarios distintos.',
       profileScore: 'Puntaje de perfil', verified: 'Verificado', unverified: 'No verificado',
@@ -76,7 +86,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
       allCountries: 'Todos los países', allReligions: 'Todas las religiones',
       globalView: 'Grafo global de referidos', oikosView: 'Mi Mapa Oikos',
       addOikosRelation: 'Agregar relación Oikos', oikosFrom: 'Desde usuario', oikosTo: 'Hacia usuario',
-      oikosRelationSubmit: 'Agregar relación Oikos', oikosRelationAdded: 'Relación Oikos guardada.',
+      oikosRelationSubmit: 'Agregar relación Oikos', oikosRelationAdded: 'Relación Oikos guardada. Ver Mi Mapa Oikos.',
       oikosLabelSaved: 'Etiqueta Oikos guardada.', noOikosData: 'Tu Mapa Oikos está vacío.',
       oikosEmptyHint: 'Asocia un usuario existente para empezar tu Mapa Oikos.',
       category: 'Relación', alias: 'Alias', selectCategory: 'Selecciona relación',
@@ -115,6 +125,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
   const [oikosNewCategory, setOikosNewCategory] = useState('')
   const [oikosNewAlias, setOikosNewAlias] = useState('')
   const [oikosNewNotas, setOikosNewNotas] = useState('')
+  const [addRelationType, setAddRelationType] = useState<'referral' | 'oikos'>('referral')
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
@@ -250,7 +261,13 @@ export default function AdminReferralsPage({ params }: PageProps) {
 
   const addRelationship = async (e: FormEvent) => {
     e.preventDefault()
-    await saveRelationship(Number(addReferrerId), Number(addReferredId))
+    const fromId = Number(addReferrerId)
+    const toId = Number(addReferredId)
+    if (addRelationType === 'oikos') {
+      await saveOikosRelationship(fromId, toId)
+    } else {
+      await saveRelationship(fromId, toId)
+    }
   }
 
   const connectNodes = async (from: GraphNodeLike, to: GraphNodeLike) => {
@@ -284,12 +301,9 @@ export default function AdminReferralsPage({ params }: PageProps) {
     }
   }
 
-  const addOikosRelationship = async (e: FormEvent) => {
-    e.preventDefault()
+  const saveOikosRelationship = async (fromId: number, toId: number) => {
     setError('')
     setNotice('')
-    const fromId = Number(oikosFromId)
-    const toId = Number(oikosToId)
     if (!Number.isInteger(fromId) || !Number.isInteger(toId) || fromId <= 0 || toId <= 0 || fromId === toId) {
       setError(t('needBoth'))
       return
@@ -319,6 +333,49 @@ export default function AdminReferralsPage({ params }: PageProps) {
     }
   }
 
+  const addOikosRelationship = async (e: FormEvent) => {
+    e.preventDefault()
+    await saveOikosRelationship(Number(oikosFromId), Number(oikosToId))
+  }
+
+  const removeReferralRelationship = async (fromId: string, toId: string) => {
+    const referrerId = Number(String(fromId).replace(/^user:/, ''))
+    const referredId = Number(String(toId).replace(/^user:/, ''))
+    if (!Number.isInteger(referrerId) || !Number.isInteger(referredId) || referrerId <= 0 || referredId <= 0) return
+    setError('')
+    setNotice('')
+    setSavingRelation(true)
+    try {
+      await adminFetch('/api/admin/referrals/relationship', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ referrer_id: referrerId, referred_id: referredId }),
+      })
+      setNotice(t('relationRemoved'))
+      setSelected(null)
+      await load()
+    } catch (err: any) {
+      setError(err?.message || String(err))
+    } finally {
+      setSavingRelation(false)
+    }
+  }
+
+  const removeOikosRelationship = async (id: number) => {
+    setError('')
+    setNotice('')
+    setSavingRelation(true)
+    try {
+      await adminFetch(`/api/admin/referrals/oikos-relationship/${id}`, { method: 'DELETE' })
+      setNotice(t('oikosRelationRemoved'))
+      await loadOikos()
+    } catch (err: any) {
+      setError(err?.message || String(err))
+    } finally {
+      setSavingRelation(false)
+    }
+  }
+
   const isVerifier = address && VERIFIER_WALLETS.includes(address.toLowerCase())
   if (!isVerifier) {
     return <div className="max-w-4xl mx-auto p-6"><p className="text-red-600">{t('accessDenied')}</p></div>
@@ -335,6 +392,14 @@ export default function AdminReferralsPage({ params }: PageProps) {
   }
   const userOptions = Array.from(userOptionsMap.values())
     .sort((a, b) => a.label.localeCompare(b.label))
+  const labelOf = (nodes: Array<{ id: string; label: string }>, id: string) =>
+    nodes.find(n => n.id === id)?.label || id
+  const selectedReferralEdges = selected
+    ? graphData.edges.filter(e => e.kind === 'referral' && (e.from === selected.id || e.to === selected.id))
+    : []
+  const selectedOikosEdges = oikosSelected && oikosGraph
+    ? oikosGraph.edges.filter(e => e.kind === 'oikos' && (e.from === oikosSelected.id || e.to === oikosSelected.id))
+    : []
 
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6">
@@ -465,10 +530,24 @@ export default function AdminReferralsPage({ params }: PageProps) {
         </div>
         <aside className="border rounded-lg p-4 h-fit space-y-4">
           <section data-testid="admin-referral-add" className="space-y-2">
-            <h2 className="text-sm font-semibold">{t('addRelation')}</h2>
+            <h2 className="text-sm font-semibold">{t('addRelationship')}</h2>
             <form onSubmit={addRelationship} className="space-y-2 text-sm">
               <label className="block text-xs text-gray-600">
-                <span className="block mb-1">{t('referrerNode')}</span>
+                <span className="block mb-1">{t('relationshipType')}</span>
+                <select
+                  data-testid="admin-relationship-type"
+                  value={addRelationType}
+                  onChange={e => setAddRelationType(e.target.value === 'oikos' ? 'oikos' : 'referral')}
+                  className="border rounded px-2 py-1 w-full bg-white"
+                >
+                  <option value="referral">{t('relationshipReferral')}</option>
+                  <option value="oikos">{t('relationshipOikos')}</option>
+                </select>
+              </label>
+              <label className="block text-xs text-gray-600">
+                <span className="block mb-1">
+                  {addRelationType === 'oikos' ? t('oikosFrom') : t('referrerNode')}
+                </span>
                 <select
                   data-testid="admin-referral-add-referrer"
                   value={addReferrerId}
@@ -484,7 +563,9 @@ export default function AdminReferralsPage({ params }: PageProps) {
                 </select>
               </label>
               <label className="block text-xs text-gray-600">
-                <span className="block mb-1">{t('referredNode')}</span>
+                <span className="block mb-1">
+                  {addRelationType === 'oikos' ? t('oikosTo') : t('referredNode')}
+                </span>
                 <select
                   data-testid="admin-referral-add-referred"
                   value={addReferredId}
@@ -499,13 +580,69 @@ export default function AdminReferralsPage({ params }: PageProps) {
                   ))}
                 </select>
               </label>
+              {addRelationType === 'oikos' && (
+                <>
+                  <label className="block text-xs text-gray-600">
+                    <span className="block mb-1">{t('stage')}</span>
+                    <select
+                      data-testid="admin-referral-add-stage"
+                      value={oikosNewStage}
+                      onChange={e => setOikosNewStage(e.target.value)}
+                      className="border rounded px-2 py-1 w-full bg-white"
+                    >
+                      {STAGES.map(s => (
+                        <option key={s} value={s}>
+                          {STAGE_LABELS[s][lang === 'es' ? 'es' : 'en']}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-xs text-gray-600">
+                    <span className="block mb-1">{t('category')}</span>
+                    <select
+                      data-testid="admin-referral-add-category"
+                      value={oikosNewCategory}
+                      onChange={e => setOikosNewCategory(e.target.value)}
+                      className="border rounded px-2 py-1 w-full bg-white"
+                    >
+                      <option value="">{t('selectCategory')}</option>
+                      {CATEGORIES.map(c => (
+                        <option key={c} value={c}>
+                          {CATEGORY_LABELS[c][lang === 'es' ? 'es' : 'en']}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-xs text-gray-600">
+                    <span className="block mb-1">{t('alias')}</span>
+                    <input
+                      type="text"
+                      data-testid="admin-referral-add-alias"
+                      value={oikosNewAlias}
+                      onChange={e => setOikosNewAlias(e.target.value)}
+                      maxLength={100}
+                      className="border rounded px-2 py-1 w-full"
+                    />
+                  </label>
+                  <label className="block text-xs text-gray-600">
+                    <span className="block mb-1">{t('notes')}</span>
+                    <textarea
+                      data-testid="admin-referral-add-notes"
+                      value={oikosNewNotas}
+                      onChange={e => setOikosNewNotas(e.target.value)}
+                      rows={2}
+                      className="border rounded px-2 py-1 w-full"
+                    />
+                  </label>
+                </>
+              )}
               <button
                 type="submit"
                 data-testid="admin-referral-add-submit"
                 disabled={savingRelation}
                 className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded disabled:opacity-40"
               >
-                {t('addRelationSubmit')}
+                {addRelationType === 'oikos' ? t('oikosRelationSubmit') : t('addRelationSubmit')}
               </button>
             </form>
           </section>
@@ -566,6 +703,26 @@ export default function AdminReferralsPage({ params }: PageProps) {
                   >
                     {t('editUser')} →
                   </Link>
+                </div>
+              )}
+              {selectedReferralEdges.length > 0 && (
+                <div className="border-t pt-2 space-y-1" data-testid="admin-referral-relationships">
+                  {selectedReferralEdges.map((e, i) => (
+                    <div key={`${e.from}-${e.to}-${i}`} className="flex items-center justify-between gap-2 text-xs">
+                      <span>{labelOf(graphData.nodes, e.from)} → {labelOf(graphData.nodes, e.to)}</span>
+                      <button
+                        type="button"
+                        data-testid="admin-referral-remove-relationship"
+                        data-from={e.from}
+                        data-to={e.to}
+                        disabled={savingRelation}
+                        onClick={() => { void removeReferralRelationship(e.from, e.to) }}
+                        className="text-red-600 hover:underline disabled:opacity-40"
+                      >
+                        {t('remove')}
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -808,6 +965,27 @@ export default function AdminReferralsPage({ params }: PageProps) {
                         : '—'}
                     </div>
                     {oikosSelected.notas && <div>{t('notes')}: {oikosSelected.notas}</div>}
+                  </div>
+                )}
+                {selectedOikosEdges.length > 0 && (
+                  <div className="border-t pt-2 space-y-1" data-testid="admin-oikos-relationships">
+                    {selectedOikosEdges.map((e, i) => (
+                      <div key={`${e.from}-${e.to}-${i}`} className="flex items-center justify-between gap-2 text-xs">
+                        <span>{labelOf(oikosGraph?.nodes || [], e.from)} → {labelOf(oikosGraph?.nodes || [], e.to)}</span>
+                        {e.id != null && (
+                          <button
+                            type="button"
+                            data-testid="admin-oikos-remove-relationship"
+                            data-edge-id={e.id}
+                            disabled={savingRelation}
+                            onClick={() => { void removeOikosRelationship(e.id!) }}
+                            className="text-red-600 hover:underline disabled:opacity-40"
+                          >
+                            {t('remove')}
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
                 {oikosSelected.usuario_id && (

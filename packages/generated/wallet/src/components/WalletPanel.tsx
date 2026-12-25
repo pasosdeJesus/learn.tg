@@ -373,6 +373,7 @@ export function WalletPanel({
   }, [address])
 
   const locked = !walletClient
+  const hasSendDraft = to.trim() !== '' || amount.trim() !== ''
   const parsedAmount = parseTokenAmount(amount, decimals)
   const validationError = validateSend({
     to, amount: parsedAmount, balance: balances[token] ?? null, isNative, selfAddress: address,
@@ -380,7 +381,9 @@ export function WalletPanel({
   })
   const errorText = useMemo(() => {
     // Bloqueada: el motivo real es `needWallet`, no un campo a medio llenar.
-    if (locked || !validationError) return null
+    // Tras un envío exitoso se limpian los campos: no hay que mostrar
+    // "dirección inválida" por un formulario todavía vacío.
+    if (locked || !validationError || !hasSendDraft) return null
     if (validationError === 'invalid-address') return text.errAddress
     if (validationError === 'invalid-amount') return text.errAmount
     if (validationError === 'insufficient') return text.errInsufficient
@@ -388,7 +391,7 @@ export function WalletPanel({
     if (validationError === 'self') return text.errSelf
     if (validationError === 'no-gas') return text.errNoGas
     return text.errGeneric
-  }, [locked, text, validationError])
+  }, [locked, text, validationError, hasSendDraft])
 
   const handleMax = useCallback(() => {
     const balance = balances[token]
@@ -584,10 +587,15 @@ export function WalletPanel({
                 )}
                 {sendError && <p className="text-sm text-red-700" data-testid="wallet-panel-send-error">{sendError}</p>}
                 {txHash && (
-                  <p className="text-sm text-green-700" data-testid="wallet-panel-sent">
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="rounded border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800"
+                    data-testid="wallet-panel-sent"
+                  >
                     {text.done}:{' '}
                     <a className="underline" href={explorerTxUrl(txHash, network, explorerBase)} target="_blank" rel="noopener noreferrer">{text.viewTx}</a>
-                  </p>
+                  </div>
                 )}
                 <Button data-testid="wallet-panel-send" onClick={() => { void handleSend() }} disabled={!canSend}>
                   {sending ? text.sending : text.sendNow}

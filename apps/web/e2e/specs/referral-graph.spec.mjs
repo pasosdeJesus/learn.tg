@@ -109,8 +109,14 @@ async function main() {
     else fail(`admin graph did not render the person name (${prefix}…)`)
   }
   const addRelationForm = await page.$('[data-testid="admin-referral-add"]')
-  if (addRelationForm) ok('admin page has the add referral relationship form')
-  else fail('admin page has no add referral relationship form')
+  if (addRelationForm) ok('admin page has the add relationship form')
+  else fail('admin page has no add relationship form')
+  const relationTypeOptions = await page.$$eval('[data-testid="admin-relationship-type"] option', els => els.map(el => el.getAttribute('value'))).catch(() => [])
+  if (relationTypeOptions.includes('referral') && relationTypeOptions.includes('oikos')) {
+    ok('add relationship form lets the verifier choose Referral or Oikos map')
+  } else {
+    fail(`add relationship form lacks the relationship type selector: ${JSON.stringify(relationTypeOptions)}`)
+  }
   const filtersLoaded = await page.waitForFunction(() => {
     const country = document.querySelector('[data-testid="admin-referral-filter-country"]')
     const religion = document.querySelector('[data-testid="admin-referral-filter-religion"]')
@@ -269,6 +275,55 @@ async function main() {
     } else {
       fail(`wallet search failed for ${term}: ${walletSearch.status} users=${(walletSearch.body?.users || []).length}`)
     }
+  }
+
+  // Admin users: "Send USDT" opens the wallet panel on the Send tab prefilled
+  // with the user's wallet and 10% of Platform Score rounded to whole USDT.
+  const sendCandidates = await api(`${base}/api/admin/users?${q}&sort=platform_score&dir=desc&limite=50`)
+  const sendUser = (sendCandidates.body?.users || []).find(u =>
+    u.billetera && Number(u.platform_score) >= 5 &&
+    String(u.billetera).toLowerCase() !== wallet.toLowerCase())
+  if (sendUser) {
+    const expectedAmount = String(Math.round(Number(sendUser.platform_score) * 0.1))
+    const searchTerm = sendUser.nusuario || sendUser.nombre || String(sendUser.id)
+    await page.goto(`${base}/en/admin/users?search=${encodeURIComponent(searchTerm)}`, { waitUntil: 'domcontentloaded' })
+    const sendBtn = await page.waitForSelector(`[data-testid="send-usdt-${sendUser.id}"]`, { timeout: 60000 }).catch(() => null)
+    if (sendBtn) {
+      await sendBtn.click()
+      const panel = await page.waitForSelector('[data-testid="wallet-panel"]', { timeout: 20000 }).catch(() => null)
+      if (panel) {
+        const fields = await page.evaluate(() => {
+          const tab = document.querySelector('[data-testid="wallet-panel-tab-send"]')
+          const token = document.querySelector('[data-testid="wallet-panel-token"]')
+          const to = document.querySelector('[data-testid="wallet-panel-to"]')
+          const amount = document.querySelector('[data-testid="wallet-panel-amount"]')
+          return {
+            tab: tab?.getAttribute('data-state'),
+            token: token?.value,
+            to: to?.value,
+            amount: amount?.value,
+            sent: !!document.querySelector('[data-testid="wallet-panel-sent"]'),
+          }
+        })
+        if (fields.tab === 'active' && fields.token === 'USDT' &&
+            String(fields.to || '').toLowerCase() === String(sendUser.billetera).toLowerCase() &&
+            fields.amount === expectedAmount && !fields.sent) {
+          ok(`admin users Send USDT opens Send tab prefilled (USDT ${expectedAmount}, to ${short(sendUser.billetera)})`)
+        } else {
+          fail(`admin users Send USDT prefill failed: ${JSON.stringify(fields)} expected amount=${expectedAmount} to=${sendUser.billetera}`)
+        }
+        await page.$eval('[data-testid="wallet-panel"]', (el) => {
+          const btn = Array.from(el.querySelectorAll('button')).find(b => /^(Close|Cerrar)$/i.test((b.textContent || '').trim()))
+          if (btn) btn.click()
+        }).catch(() => {})
+      } else {
+        fail('Send USDT action did not open the wallet panel')
+      }
+    } else {
+      fail(`Send USDT action button not found for user ${sendUser.id}`)
+    }
+  } else {
+    fail('no user with wallet and platform_score >= 5 found to test Send USDT')
   }
 
   // ── Test 3: external contact CRUD ──

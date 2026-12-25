@@ -46,6 +46,7 @@ export interface ReferralGraphNode {
 }
 
 export interface ReferralGraphEdge {
+  id?: number
   from: string
   to: string
   kind: 'referral' | 'contact' | 'oikos'
@@ -224,7 +225,7 @@ export async function buildUserGraph(db: any, userId: number, maxDepth = 5): Pro
     .innerJoin('usuario as uf', 'uf.id', 'or.from_usuario_id')
     .innerJoin('usuario as ut', 'ut.id', 'or.to_usuario_id')
     .select([
-      'or.from_usuario_id', 'or.to_usuario_id',
+      'or.id', 'or.from_usuario_id', 'or.to_usuario_id',
       'uf.nusuario as from_nusuario', 'ut.nusuario as to_nusuario',
     ])
     .where('or.owner_usuario_id', '=', userId)
@@ -256,7 +257,10 @@ export async function buildUserGraph(db: any, userId: number, maxDepth = 5): Pro
     }
     const key = `${fromId}->${toId}`
     if (!existingEdges.has(key)) {
-      edges.push({ from: fromId, to: toId, kind: 'oikos' })
+      edges.push({
+        ...(row.id != null ? { id: Number(row.id) } : {}),
+        from: fromId, to: toId, kind: 'oikos',
+      })
       existingEdges.add(key)
     }
   }

@@ -73,7 +73,7 @@ describe('buildUserGraph private aliases', () => {
       self: { id: 1, nusuario: 'ana', nombre: 'Ana' },
       referrer: { id: 10, nusuario: 'juan' },
       oikosRows: [{
-        from_usuario_id: 1, to_usuario_id: 20,
+        id: 7, from_usuario_id: 1, to_usuario_id: 20,
         from_nusuario: 'ana', to_nusuario: 'pedro',
       }],
       labelRows: [{
@@ -87,7 +87,7 @@ describe('buildUserGraph private aliases', () => {
       kind: 'user', role: 'oikos', label: 'Vecino', alias: 'Vecino',
       labels: [expect.objectContaining({ etapa: 'care', categoria: 'friends' })],
     })
-    expect(graph?.edges).toContainEqual({ from: 'user:1', to: 'user:20', kind: 'oikos' })
+    expect(graph?.edges).toContainEqual({ id: 7, from: 'user:1', to: 'user:20', kind: 'oikos' })
   })
 
   it('keeps the account label when the owner has no alias', async () => {
