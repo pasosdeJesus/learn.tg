@@ -175,6 +175,30 @@ async function main() {
   } else {
     fail(`admin graph legend should show the profile-score gradient only: ${adminLegend.slice(0, 120)}`)
   }
+  const ownOikosApi = await api(`${base}/api/admin/referrals/oikos?${q}`)
+  if (ownOikosApi.status === 200 && Array.isArray(ownOikosApi.body?.nodes)) {
+    ok(`GET /api/admin/referrals/oikos → 200 (${ownOikosApi.body.nodes.length} nodes)`)
+  } else {
+    fail(`GET /api/admin/referrals/oikos → ${ownOikosApi.status}`)
+  }
+  const selfOikos = await api(`${base}/api/admin/referrals/oikos-relationship?${q}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from_usuario_id: 1, to_usuario_id: 1, etapa: 'care' }),
+  })
+  if (selfOikos.status === 400) ok('POST /api/admin/referrals/oikos-relationship rejects a self relation (400)')
+  else fail(`POST /api/admin/referrals/oikos-relationship self check failed: ${selfOikos.status}`)
+  const oikosViewBtn = await page.$('[data-testid="admin-referral-view-oikos"]')
+  if (oikosViewBtn) {
+    await page.click('[data-testid="admin-referral-view-oikos"]').catch(() => {})
+    const oikosGraph = await page.waitForSelector('[data-testid="admin-oikos-graph"]', { timeout: 30000 }).catch(() => null)
+    const oikosForm = await page.$('[data-testid="admin-oikos-add"]')
+    if (oikosGraph && oikosForm) ok('admin page has My Oikos map view with the Oikos relationship form')
+    else fail('admin Oikos map view did not render the graph and form')
+    await page.click('[data-testid="admin-referral-view-global"]').catch(() => {})
+  } else {
+    fail('admin page has no My Oikos map view switch')
+  }
 
   // ── Test 2: user graph API ──
   console.log('\n── Test 2: user referral graph API ──')

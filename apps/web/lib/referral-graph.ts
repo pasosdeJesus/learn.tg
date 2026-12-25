@@ -23,7 +23,7 @@ export interface ReferralGraphNode {
   owner_usuario_id?: number
   parent_contact_id?: number | null
   parent_usuario_id?: number | null
-  role?: 'self' | 'referrer' | 'referred' | 'contact' | 'other'
+  role?: 'self' | 'referrer' | 'referred' | 'contact' | 'other' | 'oikos'
   depth?: number
   alias?: string | null
   username?: string | null
@@ -48,7 +48,7 @@ export interface ReferralGraphNode {
 export interface ReferralGraphEdge {
   from: string
   to: string
-  kind: 'referral' | 'contact'
+  kind: 'referral' | 'contact' | 'oikos'
 }
 
 export interface ReferralGraphLabel {
@@ -219,6 +219,48 @@ export async function buildUserGraph(db: any, userId: number, maxDepth = 5): Pro
     edges.push({ from: parentId, to: cid, kind: 'contact' })
   }
 
+  const oikosRows = await db
+    .selectFrom('referral_oikos_relationship as or')
+    .innerJoin('usuario as uf', 'uf.id', 'or.from_usuario_id')
+    .innerJoin('usuario as ut', 'ut.id', 'or.to_usuario_id')
+    .select([
+      'or.from_usuario_id', 'or.to_usuario_id',
+      'uf.nusuario as from_nusuario', 'ut.nusuario as to_nusuario',
+    ])
+    .where('or.owner_usuario_id', '=', userId)
+    .orderBy('or.id', 'asc')
+    .execute()
+  const existingEdges = new Set(edges.map(e => `${e.from}->${e.to}`))
+  for (const row of oikosRows) {
+    const from = Number(row.from_usuario_id)
+    const to = Number(row.to_usuario_id)
+    const fromId = userNodeId(from)
+    const toId = userNodeId(to)
+    if (!nodes.has(fromId)) {
+      nodes.set(fromId, {
+        id: fromId,
+        kind: 'user',
+        label: row.from_nusuario || `#${from}`,
+        usuario_id: from,
+        role: from === userId ? 'self' : 'oikos',
+      })
+    }
+    if (!nodes.has(toId)) {
+      nodes.set(toId, {
+        id: toId,
+        kind: 'user',
+        label: row.to_nusuario || `#${to}`,
+        usuario_id: to,
+        role: to === userId ? 'self' : 'oikos',
+      })
+    }
+    const key = `${fromId}->${toId}`
+    if (!existingEdges.has(key)) {
+      edges.push({ from: fromId, to: toId, kind: 'oikos' })
+      existingEdges.add(key)
+    }
+  }
+
   const labelRows = await db
     .selectFrom('referral_node_label')
     .select(['target_usuario_id', 'alias', 'categoria', 'etapa', 'notas'])
@@ -256,6 +298,44 @@ export async function buildUserGraph(db: any, userId: number, maxDepth = 5): Pro
     edges,
     labels,
   }
+}
+
+/**
+ * Mapa Oikos propio del admin: reutiliza `buildUserGraph` (self, referidor,
+ * referidos, contactos, etiquetas y relaciones Oikos propias) y completa los
+ * nodos de usuario con los datos que el admin ya puede ver en su panel.
+ */
+export async function buildAdminOikosGraph(db: any, userId: number): Promise<ReferralGraph | null> {
+  const graph = await buildUserGraph(db, userId)
+  if (!graph) return null
+  const ids = graph.nodes
+    .map(node => node.usuario_id)
+    .filter((id): id is number => typeof id === 'number' && id > 0)
+  if (ids.length > 0) {
+    const rows = await db
+      .selectFrom('usuario as u')
+      .leftJoin('religion as r', 'r.id', 'u.religion_id')
+      .select([
+        'u.id', 'u.nombre', 'u.profilescore', 'u.whatsapp',
+        'r.nombre as religion_nombre', 'r.name_english as religion_name_english',
+      ])
+      .where('u.id', 'in', ids)
+      .execute()
+    const byId = new Map<number, any>()
+    for (const row of rows) byId.set(Number(row.id), row)
+    for (const node of graph.nodes) {
+      if (!node.usuario_id) continue
+      const row = byId.get(node.usuario_id)
+      if (!row) continue
+      node.nombre = row.nombre ?? null
+      node.profilescore = row.profilescore == null ? null : Number(row.profilescore)
+      node.verified = Number(row.profilescore ?? 0) >= 50
+      node.whatsapp = row.whatsapp ?? null
+      node.religion_nombre = row.religion_nombre ?? null
+      node.religion_name_english = row.religion_name_english ?? null
+    }
+  }
+  return graph
 }
 
 export interface AdminGraphFilters {

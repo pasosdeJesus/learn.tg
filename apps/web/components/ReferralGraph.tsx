@@ -403,6 +403,7 @@ export function ReferralGraph({
   const markerBase = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const referralMarkerId = `${markerBase}-referral-arrow`
   const contactMarkerId = `${markerBase}-contact-arrow`
+  const oikosMarkerId = `${markerBase}-oikos-arrow`
   const dragMarkerId = `${markerBase}-drag-arrow`
   const isEs = lang === 'es'
   const changeZoom = (delta: number) => {
@@ -533,6 +534,18 @@ export function ReferralGraph({
               <path d="M 0 0 L 10 5 L 0 10 z" fill="#cbd5e1" />
             </marker>
             <marker
+              id={oikosMarkerId}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="10"
+              markerHeight="10"
+              markerUnits="userSpaceOnUse"
+              orient="auto"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed" />
+            </marker>
+            <marker
               id={dragMarkerId}
               viewBox="0 0 10 10"
               refX="9"
@@ -565,14 +578,15 @@ export function ReferralGraph({
             const x2 = b.x + px - ux * (NODE_R + 4)
             const y2 = b.y + py - uy * (NODE_R + 4)
             const isContact = e.kind === 'contact'
+            const isOikos = e.kind === 'oikos'
             return (
               <line
                 key={`${e.from}-${e.to}-${i}`}
                 x1={x1} y1={y1} x2={x2} y2={y2}
-                stroke={isContact ? '#cbd5e1' : '#94a3b8'}
-                strokeWidth={isContact ? 1.5 : 2}
-                strokeDasharray={isContact ? '4 4' : undefined}
-                markerEnd={`url(#${isContact ? contactMarkerId : referralMarkerId})`}
+                stroke={isContact ? '#cbd5e1' : isOikos ? '#7c3aed' : '#94a3b8'}
+                strokeWidth={isContact ? 1.5 : isOikos ? 1.75 : 2}
+                strokeDasharray={isContact ? '4 4' : isOikos ? '6 3' : undefined}
+                markerEnd={`url(#${isOikos ? oikosMarkerId : isContact ? contactMarkerId : referralMarkerId})`}
                 data-testid="referral-graph-edge"
                 data-from={e.from}
                 data-to={e.to}

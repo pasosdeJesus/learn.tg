@@ -93,6 +93,18 @@ target node highlights, and releasing over another user creates the
 `referrer → referred` relationship with the same rules. The node detail below shows
 the node's id, links to its record in **All Users** and **Edit user** (`/{lang}/admin/user/{id}`). Filters: user id / root id,
 country, religion, or search by username/name; a very large graph is truncated and the page says so.
+The page also has a **My Oikos map / Mi Mapa Oikos** view: it loads the **viewing
+verifier's own** Oikos map (`GET /api/admin/referrals/oikos`) — their self node, referral
+neighborhood, private external contacts and labels/aliases — with the
+Pray/Care/Share/Disciple colors and legend. There the verifier can **Add Oikos
+relationship**: choose two existing accounts (`From` / `To`), a stage, and optional
+relationship category, alias and notes. It is stored as a non-referral edge owned by the
+admin (`referral_oikos_relationship`) and also saves the stage/category/alias/notes label of
+the destination account (`POST /api/admin/referrals/oikos-relationship`); the panel of a
+selected user node lets the admin update that label (`PUT /api/admin/referrals/oikos-label`).
+Contacts of that same admin map are shown with their stage, category and notes. This does
+not expose other users' private contacts or labels: the global graph endpoint still
+returns only accounts and referral edges.
 
 The same component is the **personal Oikos Map** at `/{lang}/referrals/graph`
 (linked from `/{lang}/referrals` with «Ver mi Mapa Oikos»). It shows the user's

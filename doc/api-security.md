@@ -248,6 +248,16 @@ session on purpose and expose only public data:
 - `POST /api/admin/referrals/relationship` is **admin-only** (`authenticateAdmin`)
   and creates or changes one `referralrelationship` (`referrer_id` → `referred_id`)
   through `setReferrer`; it logs `update_referrer` in `verification_log`.
+- `/api/admin/referrals/oikos` (GET) is **admin-only** and returns the viewing
+  admin's own Oikos map (their contacts, labels and own `referral_oikos_relationship`
+  edges; not other users' private data).
+- `POST /api/admin/referrals/oikos-relationship` and `PUT /api/admin/referrals/oikos-label`
+  are **admin-only**; the owner is always the authenticated admin (`admin.usuario_id`),
+  never a client field. They validate existing user ids and stage/category/notes/alias
+  fields before writing `referral_oikos_relationship` and `referral_node_label`.
+- `/api/referral/graph` also includes the authenticated owner's own
+  `referral_oikos_relationship` edges, so the new admin associations appear in the
+  personal Oikos map too.
 
 ### When to run it
 

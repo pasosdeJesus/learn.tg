@@ -14,12 +14,16 @@ import {
   type ReligionOption,
 } from '@/lib/geo-labels'
 import {
+  CATEGORY_LABELS,
   ReferralGraph,
+  STAGE_LABELS,
   type GraphNodeLike,
   type ReferralGraphLike,
 } from '@/components/ReferralGraph'
 
 type PageProps = { params: Promise<{ lang: string }> }
+const STAGES = ['pray', 'care', 'share', 'disciple'] as const
+const CATEGORIES = ['family', 'friends', 'work', 'school', 'neighbors'] as const
 const VERIFIER_WALLETS = (process.env.NEXT_PUBLIC_VERIFIER_WALLET || '')
   .split(',')
   .map(w => w.trim().toLowerCase())
@@ -45,6 +49,14 @@ export default function AdminReferralsPage({ params }: PageProps) {
       name: 'Name', whatsapp: 'WhatsApp', religion: 'Religion',
       countryFilter: 'Country', religionFilter: 'Religion',
       allCountries: 'All countries', allReligions: 'All religions',
+      globalView: 'Global referral graph', oikosView: 'My Oikos map',
+      addOikosRelation: 'Add Oikos relationship', oikosFrom: 'From user', oikosTo: 'To user',
+      oikosRelationSubmit: 'Add Oikos relationship', oikosRelationAdded: 'Oikos relationship saved.',
+      oikosLabelSaved: 'Oikos label saved.', noOikosData: 'Your Oikos map is empty.',
+      oikosEmptyHint: 'Associate an existing user to start your Oikos map.',
+      category: 'Relationship', alias: 'Alias', selectCategory: 'Select relationship',
+      selectStage: 'Select stage', save: 'Save', self: 'Me', referred: 'Referred by me',
+      oikos: 'Oikos connection',
     },
     es: {
       title: 'Grafo de referidos', accessDenied: 'Acceso denegado. Se requiere billetera verificadora.',
@@ -62,6 +74,14 @@ export default function AdminReferralsPage({ params }: PageProps) {
       name: 'Nombre', whatsapp: 'WhatsApp', religion: 'Religión',
       countryFilter: 'País', religionFilter: 'Religión',
       allCountries: 'Todos los países', allReligions: 'Todas las religiones',
+      globalView: 'Grafo global de referidos', oikosView: 'Mi Mapa Oikos',
+      addOikosRelation: 'Agregar relación Oikos', oikosFrom: 'Desde usuario', oikosTo: 'Hacia usuario',
+      oikosRelationSubmit: 'Agregar relación Oikos', oikosRelationAdded: 'Relación Oikos guardada.',
+      oikosLabelSaved: 'Etiqueta Oikos guardada.', noOikosData: 'Tu Mapa Oikos está vacío.',
+      oikosEmptyHint: 'Asocia un usuario existente para empezar tu Mapa Oikos.',
+      category: 'Relación', alias: 'Alias', selectCategory: 'Selecciona relación',
+      selectStage: 'Selecciona etapa', save: 'Guardar', self: 'Yo', referred: 'Mis referidos',
+      oikos: 'Conexión Oikos',
     },
   })
 
@@ -81,6 +101,20 @@ export default function AdminReferralsPage({ params }: PageProps) {
   const [addReferredId, setAddReferredId] = useState('')
   const [savingRelation, setSavingRelation] = useState(false)
   const [notice, setNotice] = useState('')
+  const [view, setView] = useState<'global' | 'oikos'>('global')
+  const [oikosGraph, setOikosGraph] = useState<ReferralGraphLike | null>(null)
+  const [oikosLoading, setOikosLoading] = useState(false)
+  const [oikosSelected, setOikosSelected] = useState<GraphNodeLike | null>(null)
+  const [oikosStage, setOikosStage] = useState('')
+  const [oikosCategory, setOikosCategory] = useState('')
+  const [oikosAlias, setOikosAlias] = useState('')
+  const [oikosNotas, setOikosNotas] = useState('')
+  const [oikosFromId, setOikosFromId] = useState('')
+  const [oikosToId, setOikosToId] = useState('')
+  const [oikosNewStage, setOikosNewStage] = useState('pray')
+  const [oikosNewCategory, setOikosNewCategory] = useState('')
+  const [oikosNewAlias, setOikosNewAlias] = useState('')
+  const [oikosNewNotas, setOikosNewNotas] = useState('')
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
@@ -139,6 +173,56 @@ export default function AdminReferralsPage({ params }: PageProps) {
 
   useEffect(() => { load() }, [load])
 
+  const loadOikos = useCallback(async () => {
+    setOikosLoading(true)
+    try {
+      const data = await adminFetch<ReferralGraphLike>('/api/admin/referrals/oikos')
+      setOikosGraph(data)
+      setOikosSelected(prev => {
+        const keep = prev ? data.nodes.find(n => n.id === prev.id) : null
+        return keep || data.nodes.find(n => n.role === 'self') || data.nodes[0] || null
+      })
+    } catch (e: any) {
+      setError(e?.message || t('graphError'))
+    } finally {
+      setOikosLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (view === 'oikos') void loadOikos()
+  }, [view, loadOikos])
+
+  useEffect(() => {
+    if (!oikosSelected) {
+      setOikosStage('')
+      setOikosCategory('')
+      setOikosAlias('')
+      setOikosNotas('')
+      return
+    }
+    if (oikosSelected.kind === 'contact') {
+      setOikosStage(oikosSelected.etapa || '')
+      setOikosCategory(oikosSelected.categoria || '')
+      setOikosAlias('')
+      setOikosNotas(oikosSelected.notas || '')
+    } else {
+      const label = oikosSelected.labels?.[0]
+      setOikosStage(label?.etapa || oikosSelected.etapa || '')
+      setOikosCategory(label?.categoria || oikosSelected.categoria || '')
+      setOikosAlias(label?.alias || oikosSelected.alias || '')
+      setOikosNotas(label?.notas || oikosSelected.notas || '')
+    }
+  }, [oikosSelected])
+
+  useEffect(() => {
+    if (view === 'oikos' && oikosGraph && !oikosFromId) {
+      const self = oikosGraph.nodes.find(n => n.role === 'self')
+        || oikosGraph.nodes.find(n => n.usuario_id === oikosGraph.self?.id)
+      if (self?.usuario_id) setOikosFromId(String(self.usuario_id))
+    }
+  }, [view, oikosGraph, oikosFromId])
+
   const saveRelationship = async (referrerId: number, referredId: number) => {
     setError('')
     setNotice('')
@@ -174,6 +258,67 @@ export default function AdminReferralsPage({ params }: PageProps) {
     await saveRelationship(Number(from.usuario_id), Number(to.usuario_id))
   }
 
+  const saveOikosLabel = async () => {
+    if (!oikosSelected?.usuario_id || oikosSelected.role === 'self') return
+    setError('')
+    setNotice('')
+    setSavingRelation(true)
+    try {
+      await adminFetch('/api/admin/referrals/oikos-label', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          target_usuario_id: oikosSelected.usuario_id,
+          etapa: oikosStage || null,
+          categoria: oikosCategory || null,
+          alias: oikosAlias.trim() || null,
+          notas: oikosNotas.trim() || null,
+        }),
+      })
+      setNotice(t('oikosLabelSaved'))
+      await loadOikos()
+    } catch (err: any) {
+      setError(err?.message || String(err))
+    } finally {
+      setSavingRelation(false)
+    }
+  }
+
+  const addOikosRelationship = async (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    const fromId = Number(oikosFromId)
+    const toId = Number(oikosToId)
+    if (!Number.isInteger(fromId) || !Number.isInteger(toId) || fromId <= 0 || toId <= 0 || fromId === toId) {
+      setError(t('needBoth'))
+      return
+    }
+    setSavingRelation(true)
+    try {
+      await adminFetch('/api/admin/referrals/oikos-relationship', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from_usuario_id: fromId,
+          to_usuario_id: toId,
+          etapa: oikosNewStage,
+          categoria: oikosNewCategory || null,
+          alias: oikosNewAlias.trim() || null,
+          notas: oikosNewNotas.trim() || null,
+        }),
+      })
+      setNotice(t('oikosRelationAdded'))
+      setOikosNewAlias('')
+      setOikosNewNotas('')
+      await loadOikos()
+    } catch (err: any) {
+      setError(err?.message || String(err))
+    } finally {
+      setSavingRelation(false)
+    }
+  }
+
   const isVerifier = address && VERIFIER_WALLETS.includes(address.toLowerCase())
   if (!isVerifier) {
     return <div className="max-w-4xl mx-auto p-6"><p className="text-red-600">{t('accessDenied')}</p></div>
@@ -184,6 +329,12 @@ export default function AdminReferralsPage({ params }: PageProps) {
     .filter(n => n.kind === 'user' && n.usuario_id)
     .slice()
     .sort((a, b) => a.label.localeCompare(b.label))
+  const userOptionsMap = new Map<number, GraphNodeLike>()
+  for (const n of [...graphData.nodes, ...(oikosGraph?.nodes || [])]) {
+    if (n.kind === 'user' && n.usuario_id) userOptionsMap.set(n.usuario_id, n)
+  }
+  const userOptions = Array.from(userOptionsMap.values())
+    .sort((a, b) => a.label.localeCompare(b.label))
 
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6">
@@ -192,6 +343,26 @@ export default function AdminReferralsPage({ params }: PageProps) {
         <Link href={`/${lang}/admin`} className="text-sm text-blue-600 hover:underline">← {t('back')}</Link>
       </div>
 
+      <div className="mb-4 flex flex-wrap gap-2" data-testid="admin-referral-view-switch">
+        <button
+          type="button"
+          data-testid="admin-referral-view-global"
+          onClick={() => setView('global')}
+          className={`text-xs px-3 py-1.5 rounded border ${view === 'global' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700'}`}
+        >
+          {t('globalView')}
+        </button>
+        <button
+          type="button"
+          data-testid="admin-referral-view-oikos"
+          onClick={() => setView('oikos')}
+          className={`text-xs px-3 py-1.5 rounded border ${view === 'oikos' ? 'bg-purple-700 text-white border-purple-700' : 'bg-white text-gray-700'}`}
+        >
+          {t('oikosView')}
+        </button>
+      </div>
+
+      {view === 'global' && (
       <div className="mb-4 flex flex-wrap gap-3 items-end">
         <label className="text-xs text-gray-600">
           <span className="block mb-1">{t('userId')}</span>
@@ -268,10 +439,12 @@ export default function AdminReferralsPage({ params }: PageProps) {
           {t('clear')}
         </button>
       </div>
+      )}
 
       {error && <p className="mb-3 text-sm text-red-600" role="alert">{error}</p>}
       {notice && <p className="mb-3 text-sm text-green-700" data-testid="admin-referral-notice">{notice}</p>}
 
+      {view === 'global' ? (
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-3">
           {loading ? <p className="text-sm text-gray-500">{t('loading')}</p> : (
@@ -404,6 +577,257 @@ export default function AdminReferralsPage({ params }: PageProps) {
           </div>
         </aside>
       </div>
+      ) : (
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <div className="lg:col-span-3">
+          {oikosLoading && !oikosGraph ? <p className="text-sm text-gray-500">{t('loading')}</p> : (
+            !oikosGraph || oikosGraph.nodes.length === 0 ? (
+              <div className="text-sm text-gray-500" data-testid="admin-oikos-empty">
+                <p>{t('noOikosData')}</p>
+                <p className="text-xs mt-1">{t('oikosEmptyHint')}</p>
+              </div>
+            ) : (
+              <ReferralGraph
+                data={oikosGraph}
+                lang={lang}
+                selectedId={oikosSelected?.id || null}
+                onNodeClick={setOikosSelected}
+                colorBy="oikos"
+                testId="admin-oikos-graph"
+                nodeTestId="admin-oikos-node"
+              />
+            )
+          )}
+        </div>
+        <aside className="border rounded-lg p-4 h-fit space-y-4">
+          <section data-testid="admin-oikos-add" className="space-y-2">
+            <h2 className="text-sm font-semibold">{t('addOikosRelation')}</h2>
+            <form onSubmit={addOikosRelationship} className="space-y-2 text-sm">
+              <label className="block text-xs text-gray-600">
+                <span className="block mb-1">{t('oikosFrom')}</span>
+                <select
+                  data-testid="admin-oikos-from"
+                  value={oikosFromId}
+                  onChange={e => setOikosFromId(e.target.value)}
+                  className="border rounded px-2 py-1 w-full bg-white"
+                >
+                  <option value="">—</option>
+                  {userOptions.map(n => (
+                    <option key={n.id} value={String(n.usuario_id)}>
+                      {n.label} (#{n.usuario_id})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs text-gray-600">
+                <span className="block mb-1">{t('oikosTo')}</span>
+                <select
+                  data-testid="admin-oikos-to"
+                  value={oikosToId}
+                  onChange={e => setOikosToId(e.target.value)}
+                  className="border rounded px-2 py-1 w-full bg-white"
+                >
+                  <option value="">—</option>
+                  {userOptions.map(n => (
+                    <option key={n.id} value={String(n.usuario_id)}>
+                      {n.label} (#{n.usuario_id})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs text-gray-600">
+                <span className="block mb-1">{t('stage')}</span>
+                <select
+                  data-testid="admin-oikos-new-stage"
+                  value={oikosNewStage}
+                  onChange={e => setOikosNewStage(e.target.value)}
+                  className="border rounded px-2 py-1 w-full bg-white"
+                >
+                  {STAGES.map(s => (
+                    <option key={s} value={s}>
+                      {STAGE_LABELS[s][lang === 'es' ? 'es' : 'en']}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs text-gray-600">
+                <span className="block mb-1">{t('category')}</span>
+                <select
+                  data-testid="admin-oikos-new-category"
+                  value={oikosNewCategory}
+                  onChange={e => setOikosNewCategory(e.target.value)}
+                  className="border rounded px-2 py-1 w-full bg-white"
+                >
+                  <option value="">{t('selectCategory')}</option>
+                  {CATEGORIES.map(c => (
+                    <option key={c} value={c}>
+                      {CATEGORY_LABELS[c][lang === 'es' ? 'es' : 'en']}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs text-gray-600">
+                <span className="block mb-1">{t('alias')}</span>
+                <input
+                  type="text"
+                  data-testid="admin-oikos-new-alias"
+                  value={oikosNewAlias}
+                  onChange={e => setOikosNewAlias(e.target.value)}
+                  maxLength={100}
+                  className="border rounded px-2 py-1 w-full"
+                />
+              </label>
+              <label className="block text-xs text-gray-600">
+                <span className="block mb-1">{t('notes')}</span>
+                <textarea
+                  data-testid="admin-oikos-new-notes"
+                  value={oikosNewNotas}
+                  onChange={e => setOikosNewNotas(e.target.value)}
+                  rows={2}
+                  className="border rounded px-2 py-1 w-full"
+                />
+              </label>
+              <button
+                type="submit"
+                data-testid="admin-oikos-add-submit"
+                disabled={savingRelation}
+                className="text-xs bg-purple-700 text-white px-3 py-1.5 rounded disabled:opacity-40"
+              >
+                {t('oikosRelationSubmit')}
+              </button>
+            </form>
+          </section>
+          <div className="border-t pt-3" data-testid="admin-oikos-node-detail">
+            {oikosSelected ? (
+              <div className="space-y-2 text-sm">
+                <div className="font-semibold">{oikosSelected.label}</div>
+                <div className="text-xs text-gray-500">
+                  {oikosSelected.role === 'self' ? t('self')
+                    : oikosSelected.kind === 'contact' ? t('contact')
+                    : oikosSelected.role === 'referrer' ? t('referrer')
+                    : oikosSelected.role === 'referred' ? t('referred')
+                    : t('oikos')}
+                  {oikosSelected.usuario_id ? ` #${oikosSelected.usuario_id}` : ''}
+                </div>
+                {oikosSelected.kind === 'user' && oikosSelected.nombre && (
+                  <div className="text-xs text-gray-700" data-testid="admin-oikos-node-name">
+                    {t('name')}: {oikosSelected.nombre}
+                  </div>
+                )}
+                {oikosSelected.kind === 'user' && oikosSelected.whatsapp && (
+                  <div className="text-xs text-gray-700" data-testid="admin-oikos-node-whatsapp">
+                    {t('whatsapp')}:{' '}
+                    <a
+                      href={`https://wa.me/${oikosSelected.whatsapp.replace(/\D/g, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-green-700 hover:underline"
+                    >
+                      {oikosSelected.whatsapp}
+                    </a>
+                  </div>
+                )}
+                {oikosSelected.role !== 'self' && oikosSelected.kind === 'user' && (
+                  <>
+                    <label className="block text-xs text-gray-600">
+                      <span>{t('category')}</span>
+                      <select
+                        data-testid="admin-oikos-category"
+                        value={oikosCategory}
+                        onChange={e => setOikosCategory(e.target.value)}
+                        className="mt-1 w-full border rounded px-2 py-1 text-sm bg-white"
+                      >
+                        <option value="">{t('selectCategory')}</option>
+                        {CATEGORIES.map(c => (
+                          <option key={c} value={c}>
+                            {CATEGORY_LABELS[c][lang === 'es' ? 'es' : 'en']}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-xs text-gray-600">
+                      <span>{t('stage')}</span>
+                      <select
+                        data-testid="admin-oikos-stage"
+                        value={oikosStage}
+                        onChange={e => setOikosStage(e.target.value)}
+                        className="mt-1 w-full border rounded px-2 py-1 text-sm bg-white"
+                      >
+                        <option value="">{t('selectStage')}</option>
+                        {STAGES.map(s => (
+                          <option key={s} value={s}>
+                            {STAGE_LABELS[s][lang === 'es' ? 'es' : 'en']}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-xs text-gray-600">
+                      <span>{t('alias')}</span>
+                      <input
+                        type="text"
+                        data-testid="admin-oikos-alias"
+                        value={oikosAlias}
+                        onChange={e => setOikosAlias(e.target.value)}
+                        maxLength={100}
+                        className="mt-1 w-full border rounded px-2 py-1 text-sm"
+                      />
+                    </label>
+                    <label className="block text-xs text-gray-600">
+                      <span>{t('notes')}</span>
+                      <textarea
+                        data-testid="admin-oikos-notas"
+                        value={oikosNotas}
+                        onChange={e => setOikosNotas(e.target.value)}
+                        rows={2}
+                        className="mt-1 w-full border rounded px-2 py-1 text-sm"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      data-testid="admin-oikos-label-save"
+                      disabled={savingRelation}
+                      onClick={() => { void saveOikosLabel() }}
+                      className="text-xs bg-blue-600 text-white px-3 py-1 rounded disabled:opacity-40"
+                    >
+                      {t('save')}
+                    </button>
+                  </>
+                )}
+                {oikosSelected.kind === 'contact' && (
+                  <div className="text-xs text-gray-700 space-y-1" data-testid="admin-oikos-contact-fields">
+                    <div>
+                      {t('stage')}:{' '}
+                      {oikosSelected.etapa
+                        ? (STAGE_LABELS[oikosSelected.etapa]?.[lang === 'es' ? 'es' : 'en'] || oikosSelected.etapa)
+                        : '—'}
+                    </div>
+                    <div>
+                      {t('category')}:{' '}
+                      {oikosSelected.categoria
+                        ? (CATEGORY_LABELS[oikosSelected.categoria]?.[lang === 'es' ? 'es' : 'en'] || oikosSelected.categoria)
+                        : '—'}
+                    </div>
+                    {oikosSelected.notas && <div>{t('notes')}: {oikosSelected.notas}</div>}
+                  </div>
+                )}
+                {oikosSelected.usuario_id && (
+                  <Link
+                    href={`/${lang}/admin/user/${oikosSelected.usuario_id}`}
+                    className="inline-block text-xs text-blue-600 hover:underline"
+                  >
+                    {t('editUser')} →
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-gray-500">
+                {lang === 'es' ? 'Pulsa un nodo para ver sus datos.' : 'Click a node to see its details.'}
+              </p>
+            )}
+          </div>
+        </aside>
+      </div>
+      )}
     </div>
   )
 }

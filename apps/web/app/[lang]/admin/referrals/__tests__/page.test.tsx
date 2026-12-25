@@ -17,6 +17,26 @@ vi.mock('@/lib/admin-fetch', () => ({ adminFetch: vi.fn() }))
 
 const VERIFIER = '0x1111111111111111111111111111111111111111'
 
+const OIKOS_GRAPH = {
+  self: { id: 1, nusuario: 'ana' },
+  nodes: [
+    { id: 'user:1', kind: 'user', label: 'ana', usuario_id: 1, role: 'self', nombre: 'Ana Perez' },
+    {
+      id: 'user:2', kind: 'user', label: 'juan', usuario_id: 2, role: 'oikos', nombre: 'Juan',
+      labels: [{ etapa: 'care', categoria: 'friends', notas: 'Orar', alias: 'Vecino' }],
+    },
+    {
+      id: 'contact:9', kind: 'contact', label: 'Rosa', contact_id: 9, role: 'contact',
+      etapa: 'pray', categoria: 'neighbors', notas: 'Familia',
+    },
+  ],
+  edges: [
+    { from: 'user:1', to: 'user:2', kind: 'oikos' },
+    { from: 'user:1', to: 'contact:9', kind: 'contact' },
+  ],
+  labels: [{ target_usuario_id: 2, etapa: 'care', categoria: 'friends', notas: 'Orar', alias: 'Vecino' }],
+}
+
 const GRAPH = {
   nodes: [
     {
@@ -42,6 +62,9 @@ describe('Admin referrals page — add relationship', () => {
     vi.mocked(adminFetch).mockImplementation(async (url: string) => {
       if (url.startsWith('/api/admin/referrals/graph')) return GRAPH as any
       if (url.startsWith('/api/admin/referrals/relationship')) return { ok: true, changed: true } as any
+      if (url.startsWith('/api/admin/referrals/oikos-relationship')) return { ok: true } as any
+      if (url.startsWith('/api/admin/referrals/oikos-label')) return { label: {} } as any
+      if (url === '/api/admin/referrals/oikos' || url.startsWith('/api/admin/referrals/oikos?')) return OIKOS_GRAPH as any
       return {} as any
     })
     global.fetch = vi.fn(async (url: any) => {
@@ -188,5 +211,83 @@ describe('Admin referrals page — add relationship', () => {
       })
     })
     expect(await screen.findByTestId('admin-referral-notice')).toHaveTextContent('Referral relationship saved.')
+  })
+
+  it('shows the admin own Oikos map and adds Oikos relations between existing users', async () => {
+    const { default: AdminReferralsPage } = await import('../page')
+    const { container } = render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminReferralsPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    await waitFor(() => expect(screen.getByTestId('admin-referral-view-oikos')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('admin-referral-view-oikos'))
+
+    expect(await screen.findByTestId('admin-oikos-graph')).toBeInTheDocument()
+    await waitFor(() => {
+      const calls = vi.mocked(adminFetch).mock.calls.map(c => String(c[0]))
+      expect(calls).toContain('/api/admin/referrals/oikos')
+    })
+    const contact = container.querySelector('[data-node-id="contact:9"]')
+    expect(contact).not.toBeNull()
+    fireEvent.click(contact!)
+    expect(screen.getByTestId('admin-oikos-contact-fields')).toHaveTextContent('Pray')
+    expect(screen.getByTestId('admin-oikos-contact-fields')).toHaveTextContent('Neighbors')
+    expect(screen.getByTestId('admin-oikos-contact-fields')).toHaveTextContent('Familia')
+
+    await waitFor(() => expect((screen.getByTestId('admin-oikos-from') as HTMLSelectElement).value).toBe('1'))
+    fireEvent.change(screen.getByTestId('admin-oikos-to'), { target: { value: '2' } })
+    fireEvent.change(screen.getByTestId('admin-oikos-new-stage'), { target: { value: 'care' } })
+    fireEvent.change(screen.getByTestId('admin-oikos-new-category'), { target: { value: 'friends' } })
+    fireEvent.change(screen.getByTestId('admin-oikos-new-alias'), { target: { value: 'Vecino' } })
+    fireEvent.click(screen.getByTestId('admin-oikos-add-submit'))
+
+    await waitFor(() => {
+      const call = vi.mocked(adminFetch).mock.calls.find(
+        c => String(c[0]).startsWith('/api/admin/referrals/oikos-relationship'),
+      )
+      expect(call).toBeTruthy()
+      expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+        from_usuario_id: 1,
+        to_usuario_id: 2,
+        etapa: 'care',
+        categoria: 'friends',
+        alias: 'Vecino',
+      })
+    })
+    expect(await screen.findByTestId('admin-referral-notice')).toHaveTextContent('Oikos relationship saved.')
+  })
+
+  it('edits the stage and alias of a user node in the admin Oikos map', async () => {
+    const { default: AdminReferralsPage } = await import('../page')
+    const { container } = render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminReferralsPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    await waitFor(() => expect(screen.getByTestId('admin-referral-view-oikos')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('admin-referral-view-oikos'))
+    await screen.findByTestId('admin-oikos-graph')
+    const node = container.querySelector('[data-node-id="user:2"]')
+    expect(node).not.toBeNull()
+    fireEvent.click(node!)
+    await waitFor(() => expect((screen.getByTestId('admin-oikos-stage') as HTMLSelectElement).value).toBe('care'))
+    fireEvent.change(screen.getByTestId('admin-oikos-stage'), { target: { value: 'pray' } })
+    fireEvent.change(screen.getByTestId('admin-oikos-alias'), { target: { value: '  Nuevo alias  ' } })
+    fireEvent.click(screen.getByTestId('admin-oikos-label-save'))
+
+    await waitFor(() => {
+      const call = vi.mocked(adminFetch).mock.calls.find(
+        c => String(c[0]).startsWith('/api/admin/referrals/oikos-label'),
+      )
+      expect(call).toBeTruthy()
+      expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+        target_usuario_id: 2,
+        etapa: 'pray',
+        alias: 'Nuevo alias',
+      })
+    })
   })
 })

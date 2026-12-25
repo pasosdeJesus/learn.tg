@@ -6111,6 +6111,41 @@ ALTER SEQUENCE public.referral_node_label_id_seq OWNED BY public.referral_node_l
 
 
 --
+-- Name: referral_oikos_relationship; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.referral_oikos_relationship (
+    id integer NOT NULL,
+    owner_usuario_id integer NOT NULL,
+    from_usuario_id integer NOT NULL,
+    to_usuario_id integer NOT NULL,
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT referral_oikos_relationship_not_self CHECK ((from_usuario_id <> to_usuario_id))
+);
+
+
+--
+-- Name: referral_oikos_relationship_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.referral_oikos_relationship_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: referral_oikos_relationship_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.referral_oikos_relationship_id_seq OWNED BY public.referral_oikos_relationship.id;
+
+
+--
 -- Name: referralcode; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -7211,6 +7246,13 @@ ALTER TABLE ONLY public.referral_contact ALTER COLUMN id SET DEFAULT nextval('pu
 --
 
 ALTER TABLE ONLY public.referral_node_label ALTER COLUMN id SET DEFAULT nextval('public.referral_node_label_id_seq'::regclass);
+
+
+--
+-- Name: referral_oikos_relationship id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_oikos_relationship ALTER COLUMN id SET DEFAULT nextval('public.referral_oikos_relationship_id_seq'::regclass);
 
 
 --
@@ -8462,6 +8504,22 @@ ALTER TABLE ONLY public.referral_node_label
 
 
 --
+-- Name: referral_oikos_relationship referral_oikos_relationship_owner_usuario_id_from_usuario_i_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_oikos_relationship
+    ADD CONSTRAINT referral_oikos_relationship_owner_usuario_id_from_usuario_i_key UNIQUE (owner_usuario_id, from_usuario_id, to_usuario_id);
+
+
+--
+-- Name: referral_oikos_relationship referral_oikos_relationship_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_oikos_relationship
+    ADD CONSTRAINT referral_oikos_relationship_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: referralcode referralcode_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8879,6 +8937,27 @@ CREATE INDEX idx_referral_contact_parent_usuario ON public.referral_contact USIN
 --
 
 CREATE INDEX idx_referral_node_label_owner ON public.referral_node_label USING btree (owner_usuario_id);
+
+
+--
+-- Name: idx_referral_oikos_relationship_from; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_referral_oikos_relationship_from ON public.referral_oikos_relationship USING btree (from_usuario_id);
+
+
+--
+-- Name: idx_referral_oikos_relationship_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_referral_oikos_relationship_owner ON public.referral_oikos_relationship USING btree (owner_usuario_id);
+
+
+--
+-- Name: idx_referral_oikos_relationship_to; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_referral_oikos_relationship_to ON public.referral_oikos_relationship USING btree (to_usuario_id);
 
 
 --
@@ -11100,6 +11179,30 @@ ALTER TABLE ONLY public.referral_node_label
 
 ALTER TABLE ONLY public.referral_node_label
     ADD CONSTRAINT referral_node_label_target_usuario_id_fkey FOREIGN KEY (target_usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: referral_oikos_relationship referral_oikos_relationship_from_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_oikos_relationship
+    ADD CONSTRAINT referral_oikos_relationship_from_usuario_id_fkey FOREIGN KEY (from_usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: referral_oikos_relationship referral_oikos_relationship_owner_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_oikos_relationship
+    ADD CONSTRAINT referral_oikos_relationship_owner_usuario_id_fkey FOREIGN KEY (owner_usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: referral_oikos_relationship referral_oikos_relationship_to_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.referral_oikos_relationship
+    ADD CONSTRAINT referral_oikos_relationship_to_usuario_id_fkey FOREIGN KEY (to_usuario_id) REFERENCES public.usuario(id) ON DELETE CASCADE;
 
 
 --

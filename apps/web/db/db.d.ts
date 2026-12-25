@@ -1633,6 +1633,15 @@ export interface ReferralNodeLabel {
   updated_at: Generated<Timestamp | null>;
 }
 
+export interface ReferralOikosRelationship {
+  created_at: Generated<Timestamp | null>;
+  from_usuario_id: number;
+  id: Generated<number>;
+  owner_usuario_id: number;
+  to_usuario_id: number;
+  updated_at: Generated<Timestamp | null>;
+}
+
 export interface Referralrelationship {
   created_at: Generated<Timestamp | null>;
   id: Generated<number>;
@@ -1937,6 +1946,7 @@ export interface DB {
   premium_course_usuario: PremiumCourseUsuario;
   referral_contact: ReferralContact;
   referral_node_label: ReferralNodeLabel;
+  referral_oikos_relationship: ReferralOikosRelationship;
   referralcode: Referralcode;
   referralrelationship: Referralrelationship;
   religion: Religion;

@@ -21,7 +21,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
   const { lang } = use(params)
   const t = createComponentT(lang, {
     en: {
-      title: 'Oikos Map', back: 'Back to referrals', loading: 'Loading...',
+      title: 'Oikos Map', back: 'Back to referrals', loading: 'Loading...', oikos: 'Oikos connection',
       graphError: 'Could not load your graph.',
       addPerson: 'Add person',
       saveAdd: 'Add contact',
@@ -39,7 +39,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
       goProfile: 'Go to my profile →',
     },
     es: {
-      title: 'Mapa Oikos', back: 'Volver a referidos', loading: 'Cargando...',
+      title: 'Mapa Oikos', back: 'Volver a referidos', loading: 'Cargando...', oikos: 'Conexión Oikos',
       graphError: 'No se pudo cargar tu grafo.',
       addPerson: 'Agregar persona',
       saveAdd: 'Agregar contacto',
@@ -265,6 +265,7 @@ export default function ReferralGraphPage({ params }: PageProps) {
                     <div className="text-xs text-gray-500">
                       {selected.role === 'self' ? t('self')
                         : selected.role === 'referrer' ? t('referrer')
+                        : selected.role === 'oikos' ? t('oikos')
                         : selected.kind === 'contact' ? t('contact') : t('referred')}
                     </div>
                   </div>

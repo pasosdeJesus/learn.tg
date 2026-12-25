@@ -5,6 +5,7 @@ function fakeDb(opts: {
   self: any
   referrer?: any
   labelRows?: any[]
+  oikosRows?: any[]
 }) {
   const db: any = {
     selectFrom(table: string) {
@@ -28,6 +29,7 @@ function fakeDb(opts: {
           if (table === 'referralrelationship as rr') return []
           if (table === 'referral_contact') return []
           if (table === 'referral_node_label') return opts.labelRows || []
+          if (table === 'referral_oikos_relationship as or') return opts.oikosRows || []
           return []
         },
       }
@@ -64,6 +66,28 @@ describe('buildUserGraph private aliases', () => {
       etapa: 'care',
       notas: 'Orar por su familia',
     }])
+  })
+
+  it('includes the owner Oikos relationships between existing accounts', async () => {
+    const db = fakeDb({
+      self: { id: 1, nusuario: 'ana', nombre: 'Ana' },
+      referrer: { id: 10, nusuario: 'juan' },
+      oikosRows: [{
+        from_usuario_id: 1, to_usuario_id: 20,
+        from_nusuario: 'ana', to_nusuario: 'pedro',
+      }],
+      labelRows: [{
+        target_usuario_id: 20, alias: 'Vecino', categoria: 'friends',
+        etapa: 'care', notas: null,
+      }],
+    })
+    const graph = await buildUserGraph(db, 1)
+    const target = graph?.nodes.find(n => n.usuario_id === 20)
+    expect(target).toMatchObject({
+      kind: 'user', role: 'oikos', label: 'Vecino', alias: 'Vecino',
+      labels: [expect.objectContaining({ etapa: 'care', categoria: 'friends' })],
+    })
+    expect(graph?.edges).toContainEqual({ from: 'user:1', to: 'user:20', kind: 'oikos' })
   })
 
   it('keeps the account label when the owner has no alias', async () => {
