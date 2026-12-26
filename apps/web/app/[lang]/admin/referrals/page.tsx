@@ -62,6 +62,11 @@ export default function AdminReferralsPage({ params }: PageProps) {
       category: 'Relationship', alias: 'Alias', selectCategory: 'Select relationship',
       selectStage: 'Select stage', save: 'Save', self: 'Me', referred: 'Referred by me',
       oikos: 'Oikos connection',
+      addContact: 'Add contact', addContactSubmit: 'Add contact', cancel: 'Cancel', delete: 'Delete',
+      addContactTitle: 'Add person as a contact of',
+      addContactSelfHint: 'This person will be added to your Oikos map connected to you.',
+      addContactBranchHint: 'This person will be added as a contact of the focused person.',
+      contactSaved: 'Contact added.', contactUpdated: 'Contact updated.', contactDeleted: 'Contact removed.',
     },
     es: {
       title: 'Grafo de referidos', accessDenied: 'Acceso denegado. Se requiere billetera verificadora.',
@@ -92,6 +97,11 @@ export default function AdminReferralsPage({ params }: PageProps) {
       category: 'Relación', alias: 'Alias', selectCategory: 'Selecciona relación',
       selectStage: 'Selecciona etapa', save: 'Guardar', self: 'Yo', referred: 'Mis referidos',
       oikos: 'Conexión Oikos',
+      addContact: 'Agregar contacto', addContactSubmit: 'Agregar contacto', cancel: 'Cancelar', delete: 'Eliminar',
+      addContactTitle: 'Agregar persona como contacto de',
+      addContactSelfHint: 'Esta persona se agregará a tu Mapa Oikos conectada contigo.',
+      addContactBranchHint: 'Esta persona se agregará como contacto de la persona enfocada.',
+      contactSaved: 'Contacto agregado.', contactUpdated: 'Contacto actualizado.', contactDeleted: 'Contacto eliminado.',
     },
   })
 
@@ -126,6 +136,11 @@ export default function AdminReferralsPage({ params }: PageProps) {
   const [oikosNewAlias, setOikosNewAlias] = useState('')
   const [oikosNewNotas, setOikosNewNotas] = useState('')
   const [addRelationType, setAddRelationType] = useState<'referral' | 'oikos'>('referral')
+  const [oikosRelationType, setOikosRelationType] = useState<'referral' | 'oikos'>('oikos')
+  const [oikosContactModalOpen, setOikosContactModalOpen] = useState(false)
+  const [newOikosContactName, setNewOikosContactName] = useState('')
+  const [newOikosContactCategory, setNewOikosContactCategory] = useState('friends')
+  const [newOikosContactStage, setNewOikosContactStage] = useState('pray')
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
@@ -275,24 +290,89 @@ export default function AdminReferralsPage({ params }: PageProps) {
     await saveRelationship(Number(from.usuario_id), Number(to.usuario_id))
   }
 
-  const saveOikosLabel = async () => {
-    if (!oikosSelected?.usuario_id || oikosSelected.role === 'self') return
+  const saveOikosSelected = async () => {
+    if (!oikosSelected) return
     setError('')
     setNotice('')
     setSavingRelation(true)
     try {
-      await adminFetch('/api/admin/referrals/oikos-label', {
-        method: 'PUT',
+      if (oikosSelected.kind === 'contact' && oikosSelected.contact_id) {
+        await adminFetch(`/api/admin/referrals/oikos-contact/${oikosSelected.contact_id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            categoria: oikosCategory || null,
+            etapa: oikosStage || null,
+            notas: oikosNotas.trim() || null,
+          }),
+        })
+        setNotice(t('contactUpdated'))
+      } else if (oikosSelected.usuario_id && oikosSelected.role !== 'self') {
+        await adminFetch('/api/admin/referrals/oikos-label', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            target_usuario_id: oikosSelected.usuario_id,
+            etapa: oikosStage || null,
+            categoria: oikosCategory || null,
+            alias: oikosAlias.trim() || null,
+            notas: oikosNotas.trim() || null,
+          }),
+        })
+        setNotice(t('oikosLabelSaved'))
+      } else {
+        return
+      }
+      await loadOikos()
+    } catch (err: any) {
+      setError(err?.message || String(err))
+    } finally {
+      setSavingRelation(false)
+    }
+  }
+
+  const deleteOikosContact = async () => {
+    if (oikosSelected?.kind !== 'contact' || !oikosSelected.contact_id) return
+    setError('')
+    setNotice('')
+    setSavingRelation(true)
+    try {
+      await adminFetch(`/api/admin/referrals/oikos-contact/${oikosSelected.contact_id}`, { method: 'DELETE' })
+      setNotice(t('contactDeleted'))
+      setOikosSelected(null)
+      await loadOikos()
+    } catch (err: any) {
+      setError(err?.message || String(err))
+    } finally {
+      setSavingRelation(false)
+    }
+  }
+
+  const addOikosContact = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!newOikosContactName.trim()) return
+    setError('')
+    setNotice('')
+    setSavingRelation(true)
+    try {
+      const payload: Record<string, any> = {
+        nombre: newOikosContactName.trim(),
+        categoria: newOikosContactCategory,
+        etapa: newOikosContactStage,
+      }
+      if (oikosSelected?.kind === 'contact' && oikosSelected.contact_id) {
+        payload.parent_contact_id = oikosSelected.contact_id
+      } else if (oikosSelected?.kind === 'user' && oikosSelected.role !== 'self' && oikosSelected.usuario_id) {
+        payload.parent_usuario_id = oikosSelected.usuario_id
+      }
+      await adminFetch('/api/admin/referrals/oikos-contact', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          target_usuario_id: oikosSelected.usuario_id,
-          etapa: oikosStage || null,
-          categoria: oikosCategory || null,
-          alias: oikosAlias.trim() || null,
-          notas: oikosNotas.trim() || null,
-        }),
+        body: JSON.stringify(payload),
       })
-      setNotice(t('oikosLabelSaved'))
+      setNewOikosContactName('')
+      setOikosContactModalOpen(false)
+      setNotice(t('contactSaved'))
       await loadOikos()
     } catch (err: any) {
       setError(err?.message || String(err))
@@ -335,7 +415,11 @@ export default function AdminReferralsPage({ params }: PageProps) {
 
   const addOikosRelationship = async (e: FormEvent) => {
     e.preventDefault()
-    await saveOikosRelationship(Number(oikosFromId), Number(oikosToId))
+    if (oikosRelationType === 'referral') {
+      await saveRelationship(Number(oikosFromId), Number(oikosToId))
+    } else {
+      await saveOikosRelationship(Number(oikosFromId), Number(oikosToId))
+    }
   }
 
   const removeReferralRelationship = async (fromId: string, toId: string) => {
@@ -758,10 +842,24 @@ export default function AdminReferralsPage({ params }: PageProps) {
         </div>
         <aside className="border rounded-lg p-4 h-fit space-y-4">
           <section data-testid="admin-oikos-add" className="space-y-2">
-            <h2 className="text-sm font-semibold">{t('addOikosRelation')}</h2>
+            <h2 className="text-sm font-semibold">{t('addRelationship')}</h2>
             <form onSubmit={addOikosRelationship} className="space-y-2 text-sm">
               <label className="block text-xs text-gray-600">
-                <span className="block mb-1">{t('oikosFrom')}</span>
+                <span className="block mb-1">{t('relationshipType')}</span>
+                <select
+                  data-testid="admin-oikos-relationship-type"
+                  value={oikosRelationType}
+                  onChange={e => setOikosRelationType(e.target.value === 'referral' ? 'referral' : 'oikos')}
+                  className="border rounded px-2 py-1 w-full bg-white"
+                >
+                  <option value="referral">{t('relationshipReferral')}</option>
+                  <option value="oikos">{t('relationshipOikos')}</option>
+                </select>
+              </label>
+              <label className="block text-xs text-gray-600">
+                <span className="block mb-1">
+                  {oikosRelationType === 'referral' ? t('referrerNode') : t('oikosFrom')}
+                </span>
                 <select
                   data-testid="admin-oikos-from"
                   value={oikosFromId}
@@ -777,7 +875,9 @@ export default function AdminReferralsPage({ params }: PageProps) {
                 </select>
               </label>
               <label className="block text-xs text-gray-600">
-                <span className="block mb-1">{t('oikosTo')}</span>
+                <span className="block mb-1">
+                  {oikosRelationType === 'referral' ? t('referredNode') : t('oikosTo')}
+                </span>
                 <select
                   data-testid="admin-oikos-to"
                   value={oikosToId}
@@ -792,6 +892,8 @@ export default function AdminReferralsPage({ params }: PageProps) {
                   ))}
                 </select>
               </label>
+              {oikosRelationType === 'oikos' && (
+                <>
               <label className="block text-xs text-gray-600">
                 <span className="block mb-1">{t('stage')}</span>
                 <select
@@ -844,15 +946,32 @@ export default function AdminReferralsPage({ params }: PageProps) {
                   className="border rounded px-2 py-1 w-full"
                 />
               </label>
+                </>
+              )}
               <button
                 type="submit"
                 data-testid="admin-oikos-add-submit"
                 disabled={savingRelation}
                 className="text-xs bg-purple-700 text-white px-3 py-1.5 rounded disabled:opacity-40"
               >
-                {t('oikosRelationSubmit')}
+                {oikosRelationType === 'referral' ? t('addRelationSubmit') : t('oikosRelationSubmit')}
               </button>
             </form>
+          </section>
+          <section data-testid="admin-oikos-contact-actions" className="border-t pt-3 space-y-2">
+            <button
+              type="button"
+              data-testid="admin-oikos-add-contact"
+              onClick={() => setOikosContactModalOpen(true)}
+              className="text-xs bg-green-700 text-white px-3 py-1.5 rounded"
+            >
+              {t('addContact')}
+            </button>
+            <p className="text-xs text-gray-500">
+              {oikosSelected && oikosSelected.role !== 'self'
+                ? t('addContactBranchHint')
+                : t('addContactSelfHint')}
+            </p>
           </section>
           <div className="border-t pt-3" data-testid="admin-oikos-node-detail">
             {oikosSelected ? (
@@ -943,7 +1062,7 @@ export default function AdminReferralsPage({ params }: PageProps) {
                       type="button"
                       data-testid="admin-oikos-label-save"
                       disabled={savingRelation}
-                      onClick={() => { void saveOikosLabel() }}
+                      onClick={() => { void saveOikosSelected() }}
                       className="text-xs bg-blue-600 text-white px-3 py-1 rounded disabled:opacity-40"
                     >
                       {t('save')}
@@ -951,20 +1070,69 @@ export default function AdminReferralsPage({ params }: PageProps) {
                   </>
                 )}
                 {oikosSelected.kind === 'contact' && (
-                  <div className="text-xs text-gray-700 space-y-1" data-testid="admin-oikos-contact-fields">
-                    <div>
-                      {t('stage')}:{' '}
-                      {oikosSelected.etapa
-                        ? (STAGE_LABELS[oikosSelected.etapa]?.[lang === 'es' ? 'es' : 'en'] || oikosSelected.etapa)
-                        : '—'}
+                  <div className="text-xs text-gray-700 space-y-2" data-testid="admin-oikos-contact-fields">
+                    <label className="block text-xs text-gray-600">
+                      <span>{t('category')}</span>
+                      <select
+                        data-testid="admin-oikos-contact-category"
+                        value={oikosCategory}
+                        onChange={e => setOikosCategory(e.target.value)}
+                        className="mt-1 w-full border rounded px-2 py-1 text-sm bg-white"
+                      >
+                        <option value="">{t('selectCategory')}</option>
+                        {CATEGORIES.map(c => (
+                          <option key={c} value={c}>
+                            {CATEGORY_LABELS[c][lang === 'es' ? 'es' : 'en']}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-xs text-gray-600">
+                      <span>{t('stage')}</span>
+                      <select
+                        data-testid="admin-oikos-contact-stage"
+                        value={oikosStage}
+                        onChange={e => setOikosStage(e.target.value)}
+                        className="mt-1 w-full border rounded px-2 py-1 text-sm bg-white"
+                      >
+                        <option value="">{t('selectStage')}</option>
+                        {STAGES.map(s => (
+                          <option key={s} value={s}>
+                            {STAGE_LABELS[s][lang === 'es' ? 'es' : 'en']}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-xs text-gray-600">
+                      <span>{t('notes')}</span>
+                      <textarea
+                        data-testid="admin-oikos-contact-notas"
+                        value={oikosNotas}
+                        onChange={e => setOikosNotas(e.target.value)}
+                        rows={2}
+                        className="mt-1 w-full border rounded px-2 py-1 text-sm"
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        data-testid="admin-oikos-contact-save"
+                        disabled={savingRelation}
+                        onClick={() => { void saveOikosSelected() }}
+                        className="text-xs bg-blue-600 text-white px-3 py-1 rounded disabled:opacity-40"
+                      >
+                        {t('save')}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="admin-oikos-contact-delete"
+                        disabled={savingRelation}
+                        onClick={() => { void deleteOikosContact() }}
+                        className="text-xs bg-red-600 text-white px-3 py-1 rounded disabled:opacity-40"
+                      >
+                        {t('delete')}
+                      </button>
                     </div>
-                    <div>
-                      {t('category')}:{' '}
-                      {oikosSelected.categoria
-                        ? (CATEGORY_LABELS[oikosSelected.categoria]?.[lang === 'es' ? 'es' : 'en'] || oikosSelected.categoria)
-                        : '—'}
-                    </div>
-                    {oikosSelected.notas && <div>{t('notes')}: {oikosSelected.notas}</div>}
                   </div>
                 )}
                 {selectedOikosEdges.length > 0 && (
@@ -1005,6 +1173,81 @@ export default function AdminReferralsPage({ params }: PageProps) {
           </div>
         </aside>
       </div>
+      )}
+
+      {oikosContactModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          data-testid="admin-oikos-add-contact-modal"
+        >
+          <div className="bg-white rounded-lg p-5 w-full max-w-md shadow-lg space-y-3">
+            <h2 className="font-semibold text-base" data-testid="admin-oikos-add-contact-title">
+              {t('addContactTitle')} {oikosSelected?.label || t('self')}
+            </h2>
+            <p className="text-xs text-gray-500">
+              {oikosSelected && oikosSelected.role !== 'self'
+                ? t('addContactBranchHint')
+                : t('addContactSelfHint')}
+            </p>
+            <form onSubmit={addOikosContact} className="space-y-2" data-testid="admin-oikos-add-contact-form">
+              <input
+                type="text"
+                data-testid="admin-oikos-new-contact-name"
+                value={newOikosContactName}
+                onChange={e => setNewOikosContactName(e.target.value)}
+                placeholder={t('name')}
+                maxLength={100}
+                className="w-full border rounded px-2 py-1 text-sm"
+              />
+              <select
+                data-testid="admin-oikos-new-contact-category"
+                value={newOikosContactCategory}
+                onChange={e => setNewOikosContactCategory(e.target.value)}
+                className="w-full border rounded px-2 py-1 text-sm bg-white"
+                aria-label={t('category')}
+              >
+                {CATEGORIES.map(c => (
+                  <option key={c} value={c}>
+                    {CATEGORY_LABELS[c][lang === 'es' ? 'es' : 'en']}
+                  </option>
+                ))}
+              </select>
+              <select
+                data-testid="admin-oikos-new-contact-stage"
+                value={newOikosContactStage}
+                onChange={e => setNewOikosContactStage(e.target.value)}
+                className="w-full border rounded px-2 py-1 text-sm bg-white"
+                aria-label={t('stage')}
+              >
+                {STAGES.map(s => (
+                  <option key={s} value={s}>
+                    {STAGE_LABELS[s][lang === 'es' ? 'es' : 'en']}
+                  </option>
+                ))}
+              </select>
+              <div className="flex gap-2 justify-end">
+                <button
+                  type="button"
+                  data-testid="admin-oikos-cancel-add-contact"
+                  onClick={() => setOikosContactModalOpen(false)}
+                  className="text-xs border px-3 py-1 rounded"
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  data-testid="admin-oikos-add-contact-submit"
+                  disabled={savingRelation || !newOikosContactName.trim()}
+                  className="text-xs bg-green-700 text-white px-3 py-1 rounded disabled:opacity-50"
+                >
+                  {t('addContactSubmit')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   )

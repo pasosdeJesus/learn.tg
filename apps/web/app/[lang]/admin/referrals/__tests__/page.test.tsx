@@ -59,11 +59,14 @@ describe('Admin referrals page — add relationship', () => {
     vi.clearAllMocks()
     vi.stubEnv('NEXT_PUBLIC_VERIFIER_WALLET', VERIFIER)
     vi.mocked(useAuthAddress).mockReturnValue({ address: VERIFIER } as any)
-    vi.mocked(adminFetch).mockImplementation(async (url: string) => {
+    vi.mocked(adminFetch).mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/admin/referrals/graph')) return GRAPH as any
       if (url.startsWith('/api/admin/referrals/relationship')) return { ok: true, changed: true } as any
       if (url.startsWith('/api/admin/referrals/oikos-relationship')) return { ok: true } as any
       if (url.startsWith('/api/admin/referrals/oikos-label')) return { label: {} } as any
+      if (url.startsWith('/api/admin/referrals/oikos-contact')) {
+        return (init?.method === 'POST' ? { contact: { id: 10 } } : { ok: true, contact: {} }) as any
+      }
       if (url === '/api/admin/referrals/oikos' || url.startsWith('/api/admin/referrals/oikos?')) return OIKOS_GRAPH as any
       return {} as any
     })
@@ -276,9 +279,10 @@ describe('Admin referrals page — add relationship', () => {
     const contact = container.querySelector('[data-node-id="contact:9"]')
     expect(contact).not.toBeNull()
     fireEvent.click(contact!)
-    expect(screen.getByTestId('admin-oikos-contact-fields')).toHaveTextContent('Pray')
-    expect(screen.getByTestId('admin-oikos-contact-fields')).toHaveTextContent('Neighbors')
-    expect(screen.getByTestId('admin-oikos-contact-fields')).toHaveTextContent('Familia')
+    expect(screen.getByTestId('admin-oikos-contact-fields')).toBeInTheDocument()
+    expect((screen.getByTestId('admin-oikos-contact-stage') as HTMLSelectElement).value).toBe('pray')
+    expect((screen.getByTestId('admin-oikos-contact-category') as HTMLSelectElement).value).toBe('neighbors')
+    expect((screen.getByTestId('admin-oikos-contact-notas') as HTMLTextAreaElement).value).toBe('Familia')
 
     await waitFor(() => expect((screen.getByTestId('admin-oikos-from') as HTMLSelectElement).value).toBe('1'))
     fireEvent.change(screen.getByTestId('admin-oikos-to'), { target: { value: '2' } })
@@ -357,6 +361,99 @@ describe('Admin referrals page — add relationship', () => {
       expect(call).toBeTruthy()
     })
     expect(await screen.findByTestId('admin-referral-notice')).toHaveTextContent('Oikos relationship removed.')
+  })
+
+  it('opens the Add contact modal and creates a contact under the focused user', async () => {
+    const { default: AdminReferralsPage } = await import('../page')
+    const { container } = render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminReferralsPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    await waitFor(() => expect(screen.getByTestId('admin-referral-view-oikos')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('admin-referral-view-oikos'))
+    await screen.findByTestId('admin-oikos-graph')
+    const node = container.querySelector('[data-node-id="user:2"]')
+    expect(node).not.toBeNull()
+    fireEvent.click(node!)
+    fireEvent.click(screen.getByTestId('admin-oikos-add-contact'))
+    const modal = await screen.findByTestId('admin-oikos-add-contact-modal')
+    expect(modal).toHaveTextContent('Add person as a contact of juan')
+    fireEvent.change(screen.getByTestId('admin-oikos-new-contact-name'), { target: { value: 'Vecina Rosa' } })
+    fireEvent.change(screen.getByTestId('admin-oikos-new-contact-category'), { target: { value: 'neighbors' } })
+    fireEvent.change(screen.getByTestId('admin-oikos-new-contact-stage'), { target: { value: 'care' } })
+    fireEvent.click(screen.getByTestId('admin-oikos-add-contact-submit'))
+
+    await waitFor(() => {
+      const call = vi.mocked(adminFetch).mock.calls.find(
+        c => String(c[0]).startsWith('/api/admin/referrals/oikos-contact') && c[1]?.method === 'POST',
+      )
+      expect(call).toBeTruthy()
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+        nombre: 'Vecina Rosa', categoria: 'neighbors', etapa: 'care', parent_usuario_id: 2,
+      })
+    })
+    expect(await screen.findByTestId('admin-referral-notice')).toHaveTextContent('Contact added.')
+  })
+
+  it('edits and deletes an external contact in the admin Oikos map', async () => {
+    const { default: AdminReferralsPage } = await import('../page')
+    const { container } = render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminReferralsPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    await waitFor(() => expect(screen.getByTestId('admin-referral-view-oikos')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('admin-referral-view-oikos'))
+    await screen.findByTestId('admin-oikos-graph')
+    const contact = container.querySelector('[data-node-id="contact:9"]')
+    fireEvent.click(contact!)
+    fireEvent.change(screen.getByTestId('admin-oikos-contact-stage'), { target: { value: 'care' } })
+    fireEvent.click(screen.getByTestId('admin-oikos-contact-save'))
+    await waitFor(() => {
+      const call = vi.mocked(adminFetch).mock.calls.find(
+        c => String(c[0]) === '/api/admin/referrals/oikos-contact/9' && c[1]?.method === 'PATCH',
+      )
+      expect(call).toBeTruthy()
+      expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ etapa: 'care', categoria: 'neighbors' })
+    })
+    fireEvent.click(screen.getByTestId('admin-oikos-contact-delete'))
+    await waitFor(() => {
+      const call = vi.mocked(adminFetch).mock.calls.find(
+        c => String(c[0]) === '/api/admin/referrals/oikos-contact/9' && c[1]?.method === 'DELETE',
+      )
+      expect(call).toBeTruthy()
+    })
+  })
+
+  it('allows adding a referral from the My Oikos map view too', async () => {
+    const { default: AdminReferralsPage } = await import('../page')
+    render(
+      <Suspense fallback={<div>loading</div>}>
+        <AdminReferralsPage params={{ lang: 'en' } as any} />
+      </Suspense>,
+    )
+
+    await waitFor(() => expect(screen.getByTestId('admin-referral-view-oikos')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('admin-referral-view-oikos'))
+    await screen.findByTestId('admin-oikos-graph')
+    const type = screen.getByTestId('admin-oikos-relationship-type') as HTMLSelectElement
+    expect(Array.from(type.options).map(o => o.value)).toEqual(['referral', 'oikos'])
+    fireEvent.change(type, { target: { value: 'referral' } })
+    expect(screen.queryByTestId('admin-oikos-new-stage')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('admin-oikos-from'), { target: { value: '1' } })
+    fireEvent.change(screen.getByTestId('admin-oikos-to'), { target: { value: '2' } })
+    fireEvent.click(screen.getByTestId('admin-oikos-add-submit'))
+
+    await waitFor(() => {
+      const call = vi.mocked(adminFetch).mock.calls.find(
+        c => String(c[0]).startsWith('/api/admin/referrals/relationship') && c[1]?.method === 'POST',
+      )
+      expect(call).toBeTruthy()
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ referrer_id: 1, referred_id: 2 })
+    })
   })
 
   it('edits the stage and alias of a user node in the admin Oikos map', async () => {

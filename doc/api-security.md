@@ -260,6 +260,10 @@ session on purpose and expose only public data:
   fields before writing `referral_oikos_relationship` and `referral_node_label`.
   `DELETE /api/admin/referrals/oikos-relationship/[id]` is **admin-only** and only deletes
   the relationship if its `owner_usuario_id` is the authenticated admin.
+- `POST /api/admin/referrals/oikos-contact` and
+  `PATCH|DELETE /api/admin/referrals/oikos-contact/[id]` are **admin-only** and manage
+  only the admin's own external contacts (`owner_usuario_id = admin.usuario_id`); parent
+  links are validated against that owner's map.
 - `/api/referral/graph` also includes the authenticated owner's own
   `referral_oikos_relationship` edges, so the new admin associations appear in the
   personal Oikos map too.

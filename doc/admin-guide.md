@@ -102,18 +102,22 @@ country, religion, or search by username/name; a very large graph is truncated a
 The page also has a **My Oikos map / Mi Mapa Oikos** view: it loads the **viewing
 verifier's own** Oikos map (`GET /api/admin/referrals/oikos`) — their self node, referral
 neighborhood, private external contacts and labels/aliases — with the
-Pray/Care/Share/Disciple colors and legend. There the verifier can also add an Oikos relation
-from the **Add relationship** card choosing two existing accounts (`From` / `To`), a
-stage, and optional relationship category, alias and notes. It is stored as a
-non-referral edge owned by the admin (`referral_oikos_relationship`) and also saves the
+Pray/Care/Share/Disciple colors and legend. There the verifier has the full Oikos map toolset for their own map: the
+**Add relationship** card accepts both **Referral** and **Oikos map** types (from/to
+accounts; Oikos adds stage, relationship, alias and notes) — stored as a non-referral
+edge owned by the admin (`referral_oikos_relationship`) and also saving the
 stage/category/alias/notes label of the destination account
-(`POST /api/admin/referrals/oikos-relationship`); the panel of a selected user node
-lets the admin update that label (`PUT /api/admin/referrals/oikos-label`), and each Oikos
+(`POST /api/admin/referrals/oikos-relationship`). The selected user node panel lets the
+admin update that label (`PUT /api/admin/referrals/oikos-label`), and each Oikos
 relationship touching the selected node has a **Remove** button
-(`DELETE /api/admin/referrals/oikos-relationship/[id]`).
-Contacts of that same admin map are shown with their stage, category and notes. This does
-not expose other users' private contacts or labels: the global graph endpoint still
-returns only accounts and referral edges.
+(`DELETE /api/admin/referrals/oikos-relationship/[id]`). **Add contact** opens the same
+kind of modal as the personal map (name, relationship, stage); the new external person
+hangs from the focused node (user, contact or self) through
+`POST /api/admin/referrals/oikos-contact`. Selecting an external contact lets the admin
+edit its stage/relationship/notes (`PATCH /api/admin/referrals/oikos-contact/[id]`) or
+delete it (`DELETE /api/admin/referrals/oikos-contact/[id]`). This does not expose other
+users' private contacts or labels: the global graph endpoint still returns only accounts
+and referral edges.
 
 The same component is the **personal Oikos Map** at `/{lang}/referrals/graph`
 (linked from `/{lang}/referrals` with «Ver mi Mapa Oikos»). It shows the user's

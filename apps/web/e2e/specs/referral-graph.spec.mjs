@@ -199,11 +199,168 @@ async function main() {
     await page.click('[data-testid="admin-referral-view-oikos"]').catch(() => {})
     const oikosGraph = await page.waitForSelector('[data-testid="admin-oikos-graph"]', { timeout: 30000 }).catch(() => null)
     const oikosForm = await page.$('[data-testid="admin-oikos-add"]')
-    if (oikosGraph && oikosForm) ok('admin page has My Oikos map view with the Oikos relationship form')
-    else fail('admin Oikos map view did not render the graph and form')
+    const oikosContactBtn = await page.$('[data-testid="admin-oikos-add-contact"]')
+    const oikosTypeOpts = await page.$$eval('[data-testid="admin-oikos-relationship-type"] option', els => els.map(e => e.getAttribute('value'))).catch(() => [])
+    if (oikosGraph && oikosForm && oikosContactBtn && oikosTypeOpts.includes('referral') && oikosTypeOpts.includes('oikos')) {
+      ok('admin page has My Oikos map view with contacts and Referral/Oikos relationship forms')
+      await page.click('[data-testid="admin-oikos-add-contact"]').catch(() => {})
+      const contactModal = await page.waitForSelector('[data-testid="admin-oikos-add-contact-modal"]', { timeout: 10000 }).catch(() => null)
+      if (contactModal) {
+        ok('Add contact button opens the Oikos contact modal')
+        await page.click('[data-testid="admin-oikos-cancel-add-contact"]').catch(() => {})
+      } else fail('Add contact modal did not open')
+    } else {
+      fail(`admin Oikos map view incomplete: graph=${!!oikosGraph} form=${!!oikosForm} contact=${!!oikosContactBtn} types=${JSON.stringify(oikosTypeOpts)}`)
+    }
     await page.click('[data-testid="admin-referral-view-global"]').catch(() => {})
   } else {
     fail('admin page has no My Oikos map view switch')
+  }
+
+  // Add an Oikos relationship from the unified "Add relationship" card, then
+  // delete it from the selected node in My Oikos map (cleanup restores it).
+  const ownSelfId = Number(
+    ownOikosApi.body?.self?.id ||
+    (ownOikosApi.body?.nodes || []).find(n => n.role === 'self')?.usuario_id ||
+    0,
+  )
+  const ownUserIds = new Set(
+    (ownOikosApi.body?.nodes || []).filter(n => n.kind === 'user').map(n => Number(n.usuario_id)),
+  )
+  const pageGraph = await api(`${base}/api/admin/referrals/graph?${q}`)
+  const selectableNodes = pageGraph.status === 200 ? (pageGraph.body?.nodes || []) : (adminApi.body?.nodes || [])
+  const oikosTarget = selectableNodes.find(n =>
+    n.kind === 'user' && Number(n.usuario_id) > 0 &&
+    Number(n.usuario_id) !== ownSelfId && !ownUserIds.has(Number(n.usuario_id)))
+  if (ownSelfId && oikosTarget) {
+    await page.goto(`${base}/en/admin/referrals`, { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('[data-testid="admin-relationship-type"]', { timeout: 60000 })
+    await page.waitForFunction(
+      (a, b) => {
+        const values = (sel) => Array.from(document.querySelectorAll(`${sel} option`)).map(o => o.value)
+        return values('[data-testid="admin-referral-add-referrer"]').includes(String(a)) &&
+          values('[data-testid="admin-referral-add-referred"]').includes(String(b))
+      },
+      { timeout: 30000 },
+      ownSelfId, oikosTarget.usuario_id,
+    )
+    await page.select('[data-testid="admin-relationship-type"]', 'oikos')
+    await page.waitForSelector('[data-testid="admin-referral-add-stage"]', { timeout: 10000 })
+    await page.select('[data-testid="admin-referral-add-referrer"]', String(ownSelfId))
+    await page.select('[data-testid="admin-referral-add-referred"]', String(oikosTarget.usuario_id))
+    await page.select('[data-testid="admin-referral-add-stage"]', 'care')
+    await page.select('[data-testid="admin-referral-add-category"]', 'friends')
+    await page.type('[data-testid="admin-referral-add-alias"]', 'E2E Oikos Temp')
+    await page.click('[data-testid="admin-referral-add-submit"]')
+    const saved = await page.waitForFunction(
+      () => /Oikos relationship saved/i.test(document.querySelector('[data-testid="admin-referral-notice"]')?.textContent || ''),
+      { timeout: 20000 },
+    ).then(() => true).catch(() => false)
+    const afterCreate = await api(`${base}/api/admin/referrals/oikos?${q}`)
+    const createdEdge = (afterCreate.body?.edges || []).find(e =>
+      e.kind === 'oikos' && e.from === `user:${ownSelfId}` && e.to === `user:${oikosTarget.usuario_id}`)
+    if (saved && createdEdge?.id) {
+      ok(`Add relationship → Oikos map creates a non-referral edge (id ${createdEdge.id})`)
+      await page.click('[data-testid="admin-referral-view-oikos"]').catch(() => {})
+      const targetSel = `[data-testid="admin-oikos-node"][data-node-id="user:${oikosTarget.usuario_id}"]`
+      await page.waitForSelector(targetSel, { timeout: 30000 }).catch(() => {})
+      await page.$eval(targetSel, el => el.dispatchEvent(new MouseEvent('click', { bubbles: true }))).catch(() => {})
+      const removeBtn = await page.waitForSelector('[data-testid="admin-oikos-remove-relationship"]', { timeout: 10000 }).catch(() => null)
+      if (removeBtn) {
+        await removeBtn.click()
+        const removed = await page.waitForFunction(
+          () => /Oikos relationship removed/i.test(document.querySelector('[data-testid="admin-referral-notice"]')?.textContent || ''),
+          { timeout: 20000 },
+        ).then(() => true).catch(() => false)
+        const afterDelete = await api(`${base}/api/admin/referrals/oikos?${q}`)
+        const stillThere = (afterDelete.body?.edges || []).some(e =>
+          e.kind === 'oikos' && e.from === `user:${ownSelfId}` && e.to === `user:${oikosTarget.usuario_id}`)
+        if (removed && !stillThere) ok('Remove Oikos relationship deletes the edge from the graph')
+        else fail(`Oikos relationship delete failed: removed=${removed} stillThere=${stillThere}`)
+      } else {
+        fail('Oikos relationship remove button did not appear')
+      }
+    } else {
+      const formState = await page.evaluate(() => {
+        const val = (sel) => document.querySelector(sel)?.value
+        const opts = (sel) => Array.from(document.querySelectorAll(`${sel} option`)).map(o => o.value)
+        return {
+          type: val('[data-testid="admin-relationship-type"]'),
+          from: val('[data-testid="admin-referral-add-referrer"]'),
+          to: val('[data-testid="admin-referral-add-referred"]'),
+          stage: val('[data-testid="admin-referral-add-stage"]'),
+          fromOptions: opts('[data-testid="admin-referral-add-referrer"]').length,
+          hasOwn: opts('[data-testid="admin-referral-add-referrer"]').includes(String(ownSelfId)),
+          hasTarget: opts('[data-testid="admin-referral-add-referred"]').includes(String(oikosTarget.usuario_id)),
+          error: document.querySelector('[role="alert"]')?.textContent || '',
+          notice: document.querySelector('[data-testid="admin-referral-notice"]')?.textContent || '',
+        }
+      }).catch(() => null)
+      fail(`Oikos relationship was not created from the unified card: saved=${saved} edge=${JSON.stringify(createdEdge)} state=${JSON.stringify(formState)}`)
+    }
+    // Clean the temporary label row left on the target account.
+    await api(`${base}/api/admin/referrals/oikos-label?${q}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        target_usuario_id: oikosTarget.usuario_id,
+        etapa: null, categoria: null, alias: null, notas: null,
+      }),
+    })
+  } else {
+    fail('no safe self/target user for the Oikos relationship E2E')
+  }
+
+  // Create a temporary wrong referral, then remove it from the selected node
+  // (cleanup restores the referred user to no referrer).
+  const referredIds = new Set(
+    (adminApi.body?.edges || [])
+      .filter(e => e.kind === 'referral' && String(e.to || '').startsWith('user:'))
+      .map(e => Number(String(e.to).split(':')[1])),
+  )
+  const userIds = (adminApi.body?.nodes || [])
+    .filter(n => n.kind === 'user' && Number(n.usuario_id) > 0)
+    .map(n => Number(n.usuario_id))
+  const referrerId = Math.min(...userIds)
+  let referralTarget = null
+  for (const n of (adminApi.body?.nodes || [])
+    .filter(n => n.kind === 'user' && Number(n.usuario_id) > 0)
+    .sort((a, b) => Number(b.usuario_id) - Number(a.usuario_id))) {
+    const id = Number(n.usuario_id)
+    if (id === referrerId || referredIds.has(id)) continue
+    const detail = await api(`${base}/api/admin/user/${id}?${q}`)
+    if (detail.status === 200 && !detail.body?.referral?.referrer) { referralTarget = { ...n, usuario_id: id }; break }
+  }
+  if (referralTarget && Number.isFinite(referrerId)) {
+    const created = await api(`${base}/api/admin/referrals/relationship?${q}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ referrer_id: referrerId, referred_id: referralTarget.usuario_id }),
+    })
+    if (created.status === 200 && created.body?.changed) {
+      ok(`temporary referral created (${referrerId} → ${referralTarget.usuario_id})`)
+      await page.goto(`${base}/en/admin/referrals?usuario_id=${referralTarget.usuario_id}`, { waitUntil: 'domcontentloaded' })
+      const targetSel = `[data-testid="admin-referral-node"][data-node-id="user:${referralTarget.usuario_id}"]`
+      await page.waitForSelector(targetSel, { timeout: 30000 }).catch(() => {})
+      await page.$eval(targetSel, el => el.dispatchEvent(new MouseEvent('click', { bubbles: true }))).catch(() => {})
+      const removeBtn = await page.waitForSelector('[data-testid="admin-referral-remove-relationship"]', { timeout: 10000 }).catch(() => null)
+      if (removeBtn) {
+        await removeBtn.click()
+        const removed = await page.waitForFunction(
+          () => /Referral relationship removed/i.test(document.querySelector('[data-testid="admin-referral-notice"]')?.textContent || ''),
+          { timeout: 20000 },
+        ).then(() => true).catch(() => false)
+        const after = await api(`${base}/api/admin/user/${referralTarget.usuario_id}?${q}`)
+        if (removed && !after.body?.referral?.referrer) ok('Remove referral relationship clears the referrer from the graph')
+        else fail(`referral relationship delete failed: removed=${removed} referrer=${JSON.stringify(after.body?.referral?.referrer)}`)
+      } else {
+        fail('referral relationship remove button did not appear')
+      }
+    } else {
+      console.log(`  [i] temporary referral skipped: POST ${created.status} ${JSON.stringify(created.body).slice(0, 120)}`)
+    }
+  } else {
+    console.log('  [i] no candidate user without referrer for the delete-referral E2E')
   }
 
   // ── Test 2: user graph API ──
