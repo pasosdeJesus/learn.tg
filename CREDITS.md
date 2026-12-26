@@ -15,6 +15,8 @@ https://ourworldindata.org/grapher/human-development-index.csv?v=1&csvType=full&
 Timezones from 
 https://raw.githubusercontent.com/datumorphism/geonames-timezones/master/dataset/geonames_timezone.csv
 
-Inspiration for Oikos Map
+GNI per capita by country CC/BY from
+https://data.worldbank.org/indicator/NY.GNP.PCAP.CD
 
+Inspiration for Oikos Map
 https://github.com/DanielZiedins/oikos-map-builder
