@@ -3,6 +3,9 @@
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
+import { WalletPanel } from '@/components/WalletPanel'
+import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
+import { openInAppWalletDialog } from '@/lib/in-app-wallet-dialog'
 import {
   Table,
   TableBody,
@@ -57,11 +60,50 @@ export function LeaderboardTable({
   lang = 'en',
   totals,
 }: LeaderboardTableProps) {
+  const { address } = useAuthAddress()
+  const [donateTarget, setDonateTarget] = useState<{ address: string; label: string } | null>(null)
+  const [donateError, setDonateError] = useState('')
+  const [donateLoading, setDonateLoading] = useState<number | null>(null)
+
   // Translation helper
   const t = useMemo(() => createComponentT(lang, {
-    en: { rank: 'Rank', user: 'User', ctry: 'Ctry', country: 'Country', profileScore: 'Profile Score', platformScore: 'Platform Score', slearn: 'SLEARN', scholarship: 'Scholarship (USDT)', ubi: 'UBI (CELO)', donations: 'Donations (USDT)', sbt: 'SBTs', guideScore: 'Guide Score', guidesApproved: 'Approved', guidesUsdt: 'Paid USDT', guidesSlearn: 'Paid SLEARN', referrals: 'Referrals', noData: 'No data available', unknown: 'Unknown', totalUsers: 'Total Users', usersWithSLEARN: 'Users with SLEARN', totalSLEARN: 'Total SLEARN', scholarships: 'Scholarships', donationsLabel: 'Donations', showing: 'Showing {{0}} of {{1}} users', previous: 'Previous', pageOf: 'Page {{0}} of {{1}}', next: 'Next' },
-    es: { rank: 'Posición', user: 'Usuario', ctry: 'País', country: 'País', profileScore: 'Puntaje de Perfil', platformScore: 'Puntaje de Plataforma', slearn: 'SLEARN', scholarship: 'Beca (USDT)', ubi: 'UBI (CELO)', donations: 'Donaciones (USDT)', sbt: 'SBTs', guideScore: 'Puntaje en Guías', guidesApproved: 'Aprobadas', guidesUsdt: 'Pagadas USDT', guidesSlearn: 'Pagadas SLEARN', referrals: 'Referidos', noData: 'No hay datos disponibles', unknown: 'Desconocido', totalUsers: 'Total Usuarios', usersWithSLEARN: 'Usuarios con SLEARN', totalSLEARN: 'Total SLEARN', scholarships: 'Becas', donationsLabel: 'Donaciones', showing: 'Mostrando {{0}} de {{1}} usuarios', previous: 'Anterior', pageOf: 'Página {{0}} de {{1}}', next: 'Siguiente' },
+    en: { rank: 'Rank', user: 'User', ctry: 'Ctry', country: 'Country', profileScore: 'Profile Score', platformScore: 'Platform Score', slearn: 'SLEARN', scholarship: 'Scholarship (USDT)', ubi: 'UBI (CELO)', donations: 'Donations (USDT)', sbt: 'SBTs', guideScore: 'Guide Score', guidesApproved: 'Approved', guidesUsdt: 'Paid USDT', guidesSlearn: 'Paid SLEARN', referrals: 'Referrals', donate: 'Donate', connectToDonate: 'Connect your wallet to donate.', noWalletToDonate: 'This user has no public wallet to receive a donation.', cannotDonateSelf: 'This is your own wallet.', donateLoadError: 'Could not load the user wallet.', noData: 'No data available', unknown: 'Unknown', totalUsers: 'Total Users', usersWithSLEARN: 'Users with SLEARN', totalSLEARN: 'Total SLEARN', scholarships: 'Scholarships', donationsLabel: 'Donations', showing: 'Showing {{0}} of {{1}} users', previous: 'Previous', pageOf: 'Page {{0}} of {{1}}', next: 'Next' },
+    es: { rank: 'Posición', user: 'Usuario', ctry: 'País', country: 'País', profileScore: 'Puntaje de Perfil', platformScore: 'Puntaje de Plataforma', slearn: 'SLEARN', scholarship: 'Beca (USDT)', ubi: 'UBI (CELO)', donations: 'Donaciones (USDT)', sbt: 'SBTs', guideScore: 'Puntaje en Guías', guidesApproved: 'Aprobadas', guidesUsdt: 'Pagadas USDT', guidesSlearn: 'Pagadas SLEARN', referrals: 'Referidos', donate: 'Donar', connectToDonate: 'Conecta tu billetera para donar.', noWalletToDonate: 'Este usuario no tiene una billetera pública para recibir la donación.', cannotDonateSelf: 'Esa es tu propia billetera.', donateLoadError: 'No se pudo cargar la billetera del usuario.', noData: 'No hay datos disponibles', unknown: 'Desconocido', totalUsers: 'Total Usuarios', usersWithSLEARN: 'Usuarios con SLEARN', totalSLEARN: 'Total SLEARN', scholarships: 'Becas', donationsLabel: 'Donaciones', showing: 'Mostrando {{0}} de {{1}} usuarios', previous: 'Anterior', pageOf: 'Página {{0}} de {{1}}', next: 'Siguiente' },
   }), [lang])
+
+  const openDonate = async (row: LeaderboardRow) => {
+    setDonateError('')
+    if (!address) {
+      setDonateError(t('connectToDonate'))
+      return
+    }
+    setDonateLoading(row.usuario_id)
+    try {
+      const res = await fetch(`/api/user/${row.usuario_id}`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const profile = await res.json().catch(() => ({}))
+      const wallets: unknown = profile?.wallets
+      const wallet = Array.isArray(wallets)
+        ? wallets
+            .map((w: any) => (typeof w === 'string' ? w : w?.address))
+            .find((value: unknown): value is string =>
+              typeof value === 'string' && /^0x[0-9a-fA-F]{40}$/.test(value))
+        : null
+      if (!wallet) {
+        setDonateError(t('noWalletToDonate'))
+        return
+      }
+      if (wallet.toLowerCase() === address.toLowerCase()) {
+        setDonateError(t('cannotDonateSelf'))
+        return
+      }
+      setDonateTarget({ address: wallet, label: row.username })
+    } catch {
+      setDonateError(t('donateLoadError'))
+    } finally {
+      setDonateLoading(null)
+    }
+  }
 
   const handleSort = (field: SortField) => {
     if (sortBy === field) {
@@ -96,6 +138,9 @@ export function LeaderboardTable({
 
   return (
     <div className="space-y-4">
+      {donateError && (
+        <p className="text-sm text-red-600" role="alert" data-testid="leaderboard-donate-error">{donateError}</p>
+      )}
       <div className="rounded-md border">
         <Table>
           <TableHeader>
@@ -156,6 +201,7 @@ export function LeaderboardTable({
               <TableHead className="text-right">
                 <SortableHeader field="referral_count">{t('referrals')}</SortableHeader>
               </TableHead>
+              <TableHead className="text-right">{t('donate')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -178,11 +224,12 @@ export function LeaderboardTable({
                   <TableCell className="text-right"><div className="h-4 bg-muted rounded w-12 ml-auto"></div></TableCell>
                   <TableCell className="text-right"><div className="h-4 bg-muted rounded w-12 ml-auto"></div></TableCell>
                   <TableCell className="text-right"><div className="h-4 bg-muted rounded w-12 ml-auto"></div></TableCell>
+                  <TableCell className="text-right"><div className="h-4 bg-muted rounded w-16 ml-auto"></div></TableCell>
                 </TableRow>
               ))
             ) : data.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={15} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={16} className="text-center py-8 text-muted-foreground">
                   {t('noData')}
                 </TableCell>
               </TableRow>
@@ -241,6 +288,18 @@ export function LeaderboardTable({
                   </TableCell>
                   <TableCell className="text-right font-mono">
                     {row.referral_count ?? '-'}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      data-testid={`leaderboard-donate-${row.usuario_id}`}
+                      disabled={donateLoading === row.usuario_id}
+                      onClick={() => { void openDonate(row) }}
+                      className="h-7 px-2 text-xs"
+                    >
+                      {donateLoading === row.usuario_id ? '…' : t('donate')}
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))
@@ -310,6 +369,18 @@ export function LeaderboardTable({
             </Button>
           </div>
         </div>
+      )}
+      {donateTarget && (
+        <WalletPanel
+          key={donateTarget.address}
+          lang={lang}
+          open
+          onOpenChange={(open) => { if (!open) setDonateTarget(null) }}
+          address={address || ''}
+          initialTab="send"
+          initialSend={{ token: 'USDT', to: donateTarget.address, amount: '' }}
+          onRequestUnlock={openInAppWalletDialog}
+        />
       )}
     </div>
   )
