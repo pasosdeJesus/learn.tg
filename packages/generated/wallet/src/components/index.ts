@@ -23,6 +23,7 @@ export {
   type WalletPanelWallet,
   type WalletPanelMessages,
   type WalletPanelSendInit,
+  type WalletPanelSendResult,
   type WalletPanelTab,
   type WalletToken,
   type WalletNft,

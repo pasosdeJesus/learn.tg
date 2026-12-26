@@ -224,6 +224,29 @@ describe('WalletPanel (R-#249)', () => {
     expect(onRequestUnlock).toHaveBeenCalled()
   })
 
+  it('notifies sender and recipient after a successful send', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPanel()
+    fireEvent.click(screen.getByTestId('wallet-panel-tab-send'))
+    fireEvent.change(screen.getByTestId('wallet-panel-to'), { target: { value: OTHER } })
+    fireEvent.change(screen.getByTestId('wallet-panel-amount'), { target: { value: '1' } })
+    await waitFor(() => expect((screen.getByTestId('wallet-panel-send') as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(screen.getByTestId('wallet-panel-send'))
+    await waitFor(() => expect(mocks.sendTransaction).toHaveBeenCalled())
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(c => String(c[0]).startsWith('/api/wallet-transfer/notify'))
+      expect(call).toBeTruthy()
+      expect(String(call?.[0])).toContain(`walletAddress=${encodeURIComponent(ADDRESS)}`)
+      const body = JSON.parse(String(call?.[1]?.body))
+      expect(body.token).toBe('CELO')
+      expect(body.amount).toBe('1000000000000000000')
+      expect(body.txHash).toBe(`0x${'ab'.repeat(32)}`)
+      expect(String(body.to).toLowerCase()).toBe(OTHER.toLowerCase())
+    })
+    vi.unstubAllGlobals()
+  })
+
   it('sends native CELO through the wallet client', async () => {
     renderPanel()
     fireEvent.click(screen.getByTestId('wallet-panel-tab-send'))

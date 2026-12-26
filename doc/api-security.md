@@ -268,6 +268,14 @@ session on purpose and expose only public data:
   `referral_oikos_relationship` edges, so the new admin associations appear in the
   personal Oikos map too.
 
+### Wallet transfer notices
+
+- `POST /api/wallet-transfer/notify` is **authenticated** (`authenticateUser`): the
+  sender is the session account; it only creates in-app notifications
+  (`wallet_transfer_sent` and `wallet_transfer_received`) from a validated tx hash,
+  token, base-unit amount, destination and optional gas cost. It does not write to
+  `transaction` or any accounting table.
+
 ### When to run it
 
 - After **adding, removing, or modifying any `app/api/**/route.ts`** that

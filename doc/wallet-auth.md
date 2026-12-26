@@ -399,8 +399,14 @@ from Blockscout.
   (`requireFundsConfirmation`) described above.
 - `WalletPanel` accepts `initialTab` and `initialSend` (`{ token, to, amount }`) so
   another screen can open it directly on **Send** with the form pre-filled; it never
-  sends by itself. `/{lang}/admin/users` uses them in its **Send USDT** action
-  (`doc/admin-guide.md`).
+  sends by itself. `/{lang}/admin/users` and the leaderboard **Donate** action use
+  them (`doc/admin-guide.md`).
+- Before sending, the Send tab estimates and shows the **network fee** (`estimateGas`
+  / `estimateContractGas` × gas price); after sending it waits for the receipt and
+  shows the **final gas cost** next to the transaction link. `onSendSuccess` delivers
+  the token, destination, base-unit amount, hash and final gas cost to the consumer;
+  learn.tg uses it to call `POST /api/wallet-transfer/notify` for the sender and
+  recipient notifications (never for `transaction` accounting).
 - The **Send** tab always states why it cannot send: `needWallet` when the wallet
   is locked (with an **Unlock wallet** button wired to the same wallet dialog),
   otherwise the `validateSend()` reason (invalid address/amount, insufficient

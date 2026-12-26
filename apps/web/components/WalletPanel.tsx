@@ -5,6 +5,7 @@ import {
   WalletPanel as EngineWalletPanel,
   type WalletPanelMessages,
   type WalletPanelSendInit,
+  type WalletPanelSendResult,
   type WalletPanelTab,
   type WalletToken,
   type WalletPanelWallet,
@@ -133,6 +134,25 @@ export function WalletPanel({
 
   const tokens = useMemo(learnTgTokens, [])
 
+  const handleSendSuccess = useCallback(async (result: WalletPanelSendResult) => {
+    if (!address) return
+    try {
+      await fetch(`/api/wallet-transfer/notify?walletAddress=${encodeURIComponent(address)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          txHash: result.hash,
+          token: result.token,
+          amount: result.amount,
+          to: result.to,
+          gasCostWei: result.gasCostWei,
+        }),
+      })
+    } catch {
+      // The transfer already happened; the notification is best-effort.
+    }
+  }, [address])
+
   return (
     <EngineWalletPanel
       lang={language}
@@ -155,6 +175,7 @@ export function WalletPanel({
       tabOrder={['balances', 'receive', 'send', 'collectibles', 'accounts']}
       initialTab={initialTab}
       initialSend={initialSend}
+      onSendSuccess={handleSendSuccess}
       onRequestUnlock={onRequestUnlock}
       accountsActions={
         address
