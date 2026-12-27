@@ -3,8 +3,7 @@ export const engine = {
   "name": "@learn-tg/gdcluster",
   "version": "0.1.0",
   "model": {
-    "tables": [],
-    "migrations": "db/migrations"
+    "tables": []
   },
   "contracts": [
     "ClusterFunds",

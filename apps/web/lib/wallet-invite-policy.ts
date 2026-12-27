@@ -2,7 +2,7 @@
  * Política de quién puede **invitar** una billetera (R-#265 §3.2, motor `wallet` m#50 §7).
  *
  * El motor exige que el consumidor afirme `inviterVerified` —"solo usuarios verificados
- * pueden invitar"— y no gestiona la verificación (m `doc/identidad-multibilletera.md` §7).
+ * pueden invitar"— y no gestiona la verificación (m `doc/wallet-architecture.md` §7).
  * En learn.tg la barra de "perfil confiable" que ya existe es el **puntaje de perfil ≥ 50**:
  * es el mismo que exigen las recompensas on-chain y el que el panel de admin marca en verde.
  *

@@ -2,6 +2,13 @@ import { describe, it, expect, vi } from 'vitest'
 import { redistributeCountryFund, releaseOnAnswered } from '../cluster-release.js'
 import { setClusterVerified } from '../cluster-funds.js'
 
+// La dirección de ClusterFundsV2 viene de `deployments/` (gitignored): se fija para
+// que la prueba no dependa de un checkout con los despliegues presentes.
+vi.mock('../gd-cluster-routing.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../gd-cluster-routing.js')>()),
+  getClusterFundsAddress: async () => '0x00000000000000000000000000000000000000ff',
+}))
+
 // Un clúster que ya recibió sus fondos sale del proceso con GD
 // (https://github.com/pasosdeJesus/learn.tg/issues/161): no vuelve a participar del
 // reparto del fondo del país cuando otro clúster recibe respuesta, y su bandera de

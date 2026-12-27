@@ -15,6 +15,7 @@ export {
   type WalletConnectProps,
   type WalletConnectMessages,
   type WalletConnectBodyContext,
+  type WalletConnectKind,
   type WalletLang,
 } from './WalletConnect.js'
 export {

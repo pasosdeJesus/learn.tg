@@ -84,7 +84,7 @@ not break.
 
 - The core is `@pasosdejesus/m/wallet` and the React layer
   `@pasosdejesus/m/wallet/next` (m work items 14/37), consumed **vendored** at
-  `packages/generated/wallet` (**0.1.2**). **Never edit that folder**: re-vendor it (see
+  `packages/generated/wallet` (**0.1.7**). **Never edit that folder**: re-vendor it (see
   below) and rebuild.
 - The private key lives **sealed in IndexedDB** on the device, never on the server. It is
   opened with a password (≥ 8 characters, no PIN) or an optional biometric gesture
@@ -156,7 +156,7 @@ not break.
   `wallet-link-second-wallet`, `wallet-handover`, `wallet-event-disconnect`,
   `header-wallet-dialog` and `in-app-wallet-payments` (index in
   [e2e-testing.md](e2e-testing.md)).
-- The wallet engine internals are in the `m` repo: `m/doc/identidad-multibilletera.md`
+- The wallet engine internals are in the `m` repo: `m/doc/wallet-architecture.md`
   (m work items 14 and 37). learn.tg only integrates it.
 - Re-vendor the wallet after bumping `m` (AGENTS.md trap 10):
 

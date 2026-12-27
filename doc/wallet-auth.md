@@ -7,7 +7,7 @@ learn.tg after removing RainbowKit + wagmi (R-#186).
 > SIWE session). The in-app wallet is shared from `m`: the core
 > `@pasosdejesus/m/wallet` (`m/REQ/14`) and the React layer
 > `@pasosdejesus/m/wallet/next` (`m/REQ/37`); its architecture and package READMEs
-> live in the `m` repo (`m/doc/identidad-multibilletera.md`).
+> live in the `m` repo (`m/doc/wallet-architecture.md`).
 > For the end user, see [pdJ-wallet.md](pdJ-wallet.md).
 >
 > **Out of scope:** MiniPay (decision of 2026-11-20). The project does not seek to
@@ -17,7 +17,7 @@ learn.tg after removing RainbowKit + wagmi (R-#186).
 > **Agent checklist:** the non-negotiables (credential, invites, handover, key handling and
 > troubleshooting) are in [auth-wallet-invariants.md](auth-wallet-invariants.md).
 >
-> **Consumed vendored:** `packages/generated/wallet` (**0.1.2**). Never edit that copy:
+> **Consumed vendored:** `packages/generated/wallet` (**0.1.7**). Never edit that copy:
 > re-vendor it with `bin/m eng:sync --vendor … --prepare` (AGENTS.md trap 10) and rebuild
 > the engines, or `bin/m eng:verify` fails.
 

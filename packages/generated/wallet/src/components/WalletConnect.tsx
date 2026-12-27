@@ -85,11 +85,16 @@ const DEFAULT_MESSAGES: Record<WalletLang, WalletConnectMessages> = {
   },
 }
 
+/** Which wallet signed in: the in-app device wallet or an external EIP-1193 one. */
+export type WalletConnectKind = 'in-app' | 'external'
+
 /** Contexto que recibe `renderBody` para sobrecargar el cuerpo del diálogo. */
 export interface WalletConnectBodyContext {
   lang: WalletLang
   close: () => void
-  connectExternal: () => Promise<void>
+  /** Solicita cuentas al proveedor externo (EIP-6963) y devuelve ese proveedor,
+   * o `null` si no hay proveedor externo o el usuario lo rechazó. */
+  connectExternal: () => Promise<Eip1193Provider | null>
   externalError: string | null
 }
 
@@ -106,9 +111,12 @@ export interface WalletConnectProps {
    * Iniciar sesión (SIWE) con la billetera in-app. Se traduce al `signIn` de
    * `WalletDialog`, que entrega el mismo proveedor con el que firmará, así que
    * requiere `rpcUrl`; sin ambos no se ofrece sesión. El diálogo se cierra cuando
-   * la promesa resuelve.
+   * la promesa resuelve. El segundo argumento opcional indica el tipo de
+   * billetera (`'in-app'` en este camino); el login externo usa el mismo
+   * `onSignIn(provider, { kind: 'external' })` cuando el consumidor lo llama
+   * con el proveedor devuelto por `connectExternal` (REQ/91 §3.2.2).
    */
-  onSignIn?: (provider: Eip1193Provider) => void | Promise<unknown>
+  onSignIn?: (provider: Eip1193Provider, meta?: { kind: WalletConnectKind }) => void | Promise<unknown>
   /** Opciones que se pasan a `WalletDialog` (REQ/75). */
   appName?: string
   migrationHref?: string
@@ -158,18 +166,20 @@ export function WalletConnect({
     if (!next) setError(null)
   }
 
-  const connectExternal = async () => {
+  const connectExternal = async (): Promise<Eip1193Provider | null> => {
     setError(null)
     const provider = getExternalProvider()
     if (!provider) {
       setError(text.noExternal)
-      return
+      return null
     }
     try {
       await provider.request({ method: 'eth_requestAccounts' })
       setOpen(false)
+      return provider
     } catch {
       setError(text.externalFailed)
+      return null
     }
   }
 
@@ -244,7 +254,10 @@ export function WalletConnect({
                 size="sm"
                 className="w-full"
                 data-testid="use-external-wallet"
-                onClick={connectExternal}
+                onClick={async () => {
+                  const provider = await connectExternal()
+                  if (provider) await onSignIn?.(provider, { kind: 'external' })
+                }}
               >
                 {text.external}
               </Button>
@@ -265,7 +278,7 @@ export function WalletConnect({
 
   const dialogSignIn = onSignIn && rpcUrl
     ? async (provider: Eip1193Provider): Promise<unknown> => {
-        const result = await onSignIn(provider)
+        const result = await onSignIn(provider, { kind: 'in-app' })
         setWalletOpen(false)
         return result
       }
