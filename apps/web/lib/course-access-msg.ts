@@ -20,8 +20,8 @@ const MESSAGES: Record<string, [en: string, es: string]> = {
     'Este curso aún no está disponible en tu país.',
   ],
   verified_city_required: [
-    'This course requires a verified city of worship.',
-    'Este curso requiere una ciudad de culto verificada.',
+    'This course requires a verified church.',
+    'Este curso requiere una iglesia verificada.',
   ],
   gd_non_zionist: [
     'This course is not available for your profile yet.',

@@ -65,6 +65,8 @@ const PUBLIC_ENDPOINTS = [
   'municipalities',
   'course-catalog',       // R-#233 §4.4: catálogo público de cursos leído
                           // directo de la BD compartida (sin token ni CORS)
+  'leaderboard',          // ranking público (R-#259: respeta la privacidad de los
+                          // perfiles; solo nusuario, puntajes y totales, sin nombre real)
   'credential',           // public credential verification
   'donations',            // explorador público de donaciones (https://github.com/pasosdeJesus/learn.tg/issues/223): solo
                           // nusuario + monto/hash on-chain + comentario del

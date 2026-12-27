@@ -55,11 +55,18 @@ export default function Header({ lang: langProp = 'en' }) {
   // sobre la persona).
   const [gdOfferable, setGdOfferable] = useState(false)
   const [gdHasCourse, setGdHasCourse] = useState(false)
+  // La entrada «Clúster» sólo se ofrece a un pastor no sionista (crear/aceptar
+  // invitación o su clúster en `/[lang]/cluster`) o a un cristiano cuya iglesia
+  // pertenezca a un clúster (su página pública `/[lang]/clusters/[slug]`).
+  const [gdPastor, setGdPastor] = useState(false)
+  const [churchClusterSlug, setChurchClusterSlug] = useState<string | null>(null)
   useEffect(() => {
     setDirectoryVisible(false)
     if (!sessionAddress || typeof window === 'undefined') {
       setGdOfferable(false)
       setGdHasCourse(false)
+      setGdPastor(false)
+      setChurchClusterSlug(null)
       return
     }
     let cancelled = false
@@ -74,7 +81,12 @@ export default function Header({ lang: langProp = 'en' }) {
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (cancelled || !d) return
-          setGdOfferable(Number(d.religion_id) === 2 && d.position_israel_gaza === 'no')
+          const christian = Number(d.religion_id) === 2
+          const nonZionist = d.position_israel_gaza === 'no'
+          setGdOfferable(christian && nonZionist)
+          setGdPastor(christian && nonZionist && d.church_relationship === 'pastor')
+          const slug = typeof d.church_cluster_slug === 'string' ? d.church_cluster_slug.trim() : ''
+          setChurchClusterSlug(christian && slug ? slug : null)
         })
         .catch(() => { /* ignore */ })
 
@@ -124,15 +136,22 @@ export default function Header({ lang: langProp = 'en' }) {
   // (`aria-expanded`); lo que no aplica al visitante no se renderiza:
   //   My account   → sólo con sesión (y Admin sólo el verificador)
   //   Courses      → siempre
-  //   GDCluster    → sólo a quien el servidor ya le ofrece el curso (R-#194);
-  //                  la entrada al curso necesita la compra y la del clúster
-  //                  está siempre (la página explica a quien no es pastor
-  //                  principal que no puede crear un clúster)
+  //   GDCluster    → a quien el servidor ya le ofrece el curso (R-#194) o a un
+  //                  cristiano en una iglesia de un clúster; la entrada al curso
+  //                  necesita la compra y la de «Clúster» sólo existe para pastores
+  //                  no sionistas (a `/[lang]/cluster`) o cristianos de una iglesia
+  //                  en un clúster (a la página pública `/[lang]/clusters/[slug]`)
   //   learn.tg     → siempre (el directorio de iglesias según R-#164)
   // La gota 💧 suelta desaparece con sesión porque Donate vive en el último grupo
   // (R-#230).
   type MenuItem = { key: string; href: string; emoji: string }
   type MenuGroup = { id: string; key: string; emoji: string; items: MenuItem[] }
+
+  const clusterHref = gdPastor
+    ? `/${lang}/cluster`
+    : churchClusterSlug
+      ? `/${lang}/clusters/${encodeURIComponent(churchClusterSlug)}`
+      : null
 
   const groups: MenuGroup[] = []
   if (isAuthenticated) {
@@ -162,17 +181,17 @@ export default function Header({ lang: langProp = 'en' }) {
     ],
   })
 
-  if (gdOfferable) {
+  if (gdOfferable || clusterHref) {
     groups.push({
       id: 'gdcluster',
       key: 'navGdCluster',
       emoji: '🌍',
       items: [
-        { key: 'navGdRanking', href: `/${lang}/gdcluster/ranking`, emoji: '🏆' },
-        ...(gdHasCourse
+        ...(gdOfferable ? [{ key: 'navGdRanking', href: `/${lang}/gdcluster/ranking`, emoji: '🏆' }] : []),
+        ...(gdOfferable && gdHasCourse
           ? [{ key: 'navGdBudget', href: `/${lang}/gdcluster`, emoji: '📘' }]
           : []),
-        { key: 'navGdClusterMenu', href: `/${lang}/cluster`, emoji: '🤝' },
+        ...(clusterHref ? [{ key: 'navGdClusterMenu', href: clusterHref, emoji: '🤝' }] : []),
       ],
     })
   }

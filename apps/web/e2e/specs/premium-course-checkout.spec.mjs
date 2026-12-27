@@ -392,7 +392,7 @@ async function main() {
       if (txt.includes('Purchased') || txt.includes('Comprado')) return 'purchased'
       if (txt.includes('Loading course') || txt.includes('Cargando curso')) return null
       // eligibility reason shown instead of Buy
-      if (txt.includes('requires a verified city') || txt.includes('ciudad de culto verificada') ||
+      if (txt.includes('requires a verified church') || txt.includes('iglesia verificada') ||
           txt.includes('Not eligible') || txt.includes('No cumples') || txt.includes('for Christians') ||
           txt.includes('para cristianos') || txt.includes('pilot') || txt.includes('país piloto')) return 'reason'
       return null

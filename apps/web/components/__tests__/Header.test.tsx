@@ -271,9 +271,9 @@ describe('Header', () => {
     expect(screen.queryByTestId('menu-group-gdcluster')).toBeNull()
   })
 
-  it('GDCluster without the course: ranking and cluster, no course', async () => {
+  it('GDCluster without the course for a non-Zionist pastor: ranking and cluster, no course', async () => {
     stubApis({
-      profile: { religion_id: 2, position_israel_gaza: 'no' },
+      profile: { religion_id: 2, position_israel_gaza: 'no', church_relationship: 'pastor' },
       courses: [],
     })
     useSessionMock.mockReturnValue(AUTHENTICATED as never)
@@ -284,9 +284,9 @@ describe('Header', () => {
     expect(hrefs).toContain('/en/cluster')
   })
 
-  it('GDCluster with the course: ranking, course and cluster', async () => {
+  it('GDCluster with the course for a non-Zionist pastor: ranking, course and cluster', async () => {
     stubApis({
-      profile: { religion_id: 2, position_israel_gaza: 'no' },
+      profile: { religion_id: 2, position_israel_gaza: 'no', church_relationship: 'pastor' },
       courses: [{ id: 10, prefijoRuta: '/gdcluster' }],
     })
     useSessionMock.mockReturnValue(AUTHENTICATED as never)
@@ -294,6 +294,83 @@ describe('Header', () => {
     const hrefs = await openMenuHrefs()
     expect(hrefs).toContain('/en/gdcluster')
     expect(hrefs).toContain('/en/cluster')
+  })
+
+  it('cluster menu is hidden for a Christian who is not a pastor and has no cluster church', async () => {
+    stubApis({
+      profile: { religion_id: 2, position_israel_gaza: 'no', church_relationship: 'member' },
+      courses: [],
+    })
+    useSessionMock.mockReturnValue(AUTHENTICATED as never)
+    renderWithProviders(<Header lang="en" />)
+    const hrefs = await openMenuHrefs()
+    expect(hrefs).toContain('/en/gdcluster/ranking')
+    expect(hrefs).not.toContain('/en/cluster')
+  })
+
+  it('non-Zionist pastor in a cluster keeps the private cluster page link', async () => {
+    stubApis({
+      profile: {
+        religion_id: 2,
+        position_israel_gaza: 'no',
+        church_relationship: 'pastor',
+        church_cluster_slug: 'esperanza',
+      },
+    })
+    useSessionMock.mockReturnValue(AUTHENTICATED as never)
+    renderWithProviders(<Header lang="en" />)
+    const hrefs = await openMenuHrefs()
+    expect(hrefs).toContain('/en/cluster')
+    expect(hrefs).not.toContain('/en/clusters/esperanza')
+  })
+
+  it('Christian in a church that belongs to a cluster links to the public cluster page', async () => {
+    stubApis({
+      profile: {
+        religion_id: 2,
+        position_israel_gaza: null,
+        church_relationship: 'member',
+        church_cluster_slug: 'esperanza',
+      },
+    })
+    useSessionMock.mockReturnValue(AUTHENTICATED as never)
+    renderWithProviders(<Header lang="en" />)
+    const hrefs = await openMenuHrefs()
+    expect(hrefs).toContain('/en/clusters/esperanza')
+    expect(hrefs).not.toContain('/en/cluster')
+  })
+
+  it('non-Zionist Christian member of a cluster church sees ranking and public cluster link', async () => {
+    stubApis({
+      profile: {
+        religion_id: 2,
+        position_israel_gaza: 'no',
+        church_relationship: 'member',
+        church_cluster_slug: 'esperanza',
+      },
+    })
+    useSessionMock.mockReturnValue(AUTHENTICATED as never)
+    renderWithProviders(<Header lang="en" />)
+    const hrefs = await openMenuHrefs()
+    expect(hrefs).toContain('/en/gdcluster/ranking')
+    expect(hrefs).toContain('/en/clusters/esperanza')
+    expect(hrefs).not.toContain('/en/cluster')
+  })
+
+  it('non-Christian member of a cluster church does not get the cluster menu', async () => {
+    stubApis({
+      profile: {
+        religion_id: 1,
+        position_israel_gaza: 'no',
+        church_relationship: 'member',
+        church_cluster_slug: 'esperanza',
+      },
+    })
+    useSessionMock.mockReturnValue(AUTHENTICATED as never)
+    renderWithProviders(<Header lang="en" />)
+    const hrefs = await openMenuHrefs()
+    expect(hrefs).not.toContain('/en/cluster')
+    expect(hrefs).not.toContain('/en/clusters/esperanza')
   })
 
   it('el grupo se llama GdCluster en inglés y Redgd en español, y el curso dice Course/Curso', async () => {

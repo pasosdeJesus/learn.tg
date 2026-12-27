@@ -205,7 +205,8 @@ describe('courseAccessReasonText', () => {
   it('translates known keys to Spanish', () => {
     expect(courseAccessReasonText('gd_for_christians', 'es')).toBe('Este curso es para cristianos.')
     expect(courseAccessReasonText('gd_country_not_available', 'es')).toContain('no está disponible en tu país')
-    expect(courseAccessReasonText('verified_city_required', 'es')).toContain('ciudad de culto verificada')
+    expect(courseAccessReasonText('verified_city_required', 'es')).toContain('iglesia verificada')
+    expect(courseAccessReasonText('verified_city_required', 'en')).toContain('verified church')
     expect(courseAccessReasonText('premium_purchase_required', 'es')).toContain('curso premium')
     expect(courseAccessReasonText('gd_non_zionist', 'es')).toContain('no está disponible')
     expect(courseAccessReasonText('gd_non_zionist', 'en')).not.toMatch(/zionist/i)
