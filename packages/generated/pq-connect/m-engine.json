@@ -1,0 +1,5 @@
+{
+  "host": "node",
+  "provides": ["pq"],
+  "requiresM": "^0.51.0"
+}

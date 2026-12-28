@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation'
 import { isValidPassword, useInAppWallet } from '@pasosdejesus/m/wallet/next'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { signInWithInAppWallet } from '@/lib/in-app-siwe'
+import { signInWithLeanSphincs } from '@/lib/pq-login'
 import { getRpcUrl } from '@/lib/rpc-url'
 
 export default function WalletTestPage() {
@@ -31,6 +32,7 @@ export default function WalletTestPage() {
       unlock: 'Unlock',
       lock: 'Lock',
       signIn: 'Sign in with SIWE',
+      signInPq: 'Sign in with leanSPHINCS',
       remove: 'Delete wallet',
       recovery: 'Recovery phrase (write it down)',
       log: 'Log',
@@ -48,6 +50,7 @@ export default function WalletTestPage() {
       unlock: 'Desbloquear',
       lock: 'Bloquear',
       signIn: 'Ingresar con SIWE',
+      signInPq: 'Ingresar con leanSPHINCS',
       remove: 'Borrar billetera',
       recovery: 'Frase de recuperación (anótala)',
       log: 'Bitácora',
@@ -108,6 +111,14 @@ export default function WalletTestPage() {
     if (!provider) throw new Error('wallet is not unlocked')
     const address = await signInWithInAppWallet(provider)
     append(`OK signed in as ${address}`)
+  })
+
+  const onSignInPq = () => guarded(async () => {
+    if (!recovery || recovery.trim().split(/\s+/).length !== 24) {
+      throw new Error('recovery phrase (24 words) is not available: create the wallet again')
+    }
+    const address = await signInWithLeanSphincs(recovery)
+    append(`OK signed in with leanSPHINCS as ${address}`)
   })
 
   if (isProductionNetwork) {
@@ -217,6 +228,15 @@ export default function WalletTestPage() {
               className="px-4 py-2 rounded bg-emerald-700 text-white disabled:opacity-50"
             >
               {t('signIn')}
+            </button>
+            <button
+              type="button"
+              data-testid="wallet-sign-in-pq"
+              onClick={onSignInPq}
+              disabled={busy}
+              className="px-4 py-2 rounded bg-emerald-700 text-white disabled:opacity-50"
+            >
+              {t('signInPq')}
             </button>
             <button
               type="button"

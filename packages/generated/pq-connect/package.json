@@ -1,0 +1,44 @@
+{
+  "name": "generated-pq-connect",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Copia vendorizada de @pasosdejesus/pq-connect v0.1.1, generada por `bin/m eng:sync --vendor`; no editar a mano.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "npx tsc -b --force",
+    "typecheck": "npx tsc -b --pretty false",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo",
+    "prepare": "npx tsc -b --force"
+  },
+  "peerDependencies": {
+    "@pasosdejesus/m": "*",
+    "viem": "^2.0.0",
+    "ox": "^1.10.7"
+  },
+  "peerDependenciesMeta": {
+    "@pasosdejesus/m": {
+      "optional": true
+    },
+    "viem": {
+      "optional": true
+    },
+    "ox": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@pasosdejesus/m": "*",
+    "viem": "^2.0.0",
+    "ox": "^1.10.7",
+    "typescript": "5.9.3"
+  }
+}
