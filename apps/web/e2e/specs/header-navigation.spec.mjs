@@ -5,8 +5,10 @@
 // learn.tg) se abre, que lo que no aplica al visitante no se muestra (sin sesión no
 // hay Mi cuenta; sin el curso no hay Curso) y que el grupo GdCluster (inglés) o Redgd
 // (español) sólo aparece a quien el servidor ya le ofrece el curso (R-#194: cristiano
-// que declaró `position_israel_gaza = 'no'`). La entrada al clúster está siempre: la
-// página explica a quien no es pastor principal que no puede crear un clúster.
+// que declaró `position_israel_gaza = 'no'`) o a un cristiano cuya iglesia está en un
+// clúster. La entrada al clúster sólo existe para un pastor no sionista (a
+// `/[lang]/cluster`) o para un cristiano de una iglesia en un clúster (a la página
+// pública `/[lang]/clusters/[slug]`).
 //
 // Ejecución:
 //   CHROME_PATH=/usr/local/bin/chrome E2E_WALLET=TEST_PASTOR1 \
@@ -139,28 +141,58 @@ async function main() {
       fail(`Mi cuenta no se abrió: ${JSON.stringify(account)}`)
     }
 
-    if (ids.includes('gdcluster')) {
-      const gd = await openGroup(page, 'gdcluster')
-      if ((gd || []).some((href) => href?.includes('/gdcluster/ranking'))) {
-        ok(`GDCluster se abre con ${gd.length} enlace(s): ${gd.join(', ')}`)
-      } else {
-        fail(`GDCluster no se abrió: ${JSON.stringify(gd)}`)
-      }
-      const clusterHref = (gd || []).find((href) => href?.endsWith('/cluster'))
-      if (clusterHref) {
-        ok('la entrada al clúster está siempre en el grupo')
-      } else {
-        fail('falta la entrada al clúster en el grupo GdCluster/Redgd')
-      }
-    } else {
-      // R-#194: a quien no se le ofrece el curso tampoco se le muestra la sección.
-      const profile = await page.evaluate(async (wallet) => {
+    let profile = null
+    for (let attempt = 0; attempt < 5 && !profile; attempt++) {
+      profile = await page.evaluate(async (wallet) => {
         const res = await fetch(`/api/profile?walletAddress=${wallet}`)
         return res.ok ? res.json() : null
       }, creds.address)
-      const offered = Number(profile?.religion_id) === 2 && profile?.position_israel_gaza === 'no'
-      if (!offered) ok('sin GDCluster: al perfil no se le ofrece el curso (regla del programa)')
-      else fail('el perfil califica para el curso pero la sección GDCluster no aparece')
+      if (!profile) await new Promise((resolve) => setTimeout(resolve, 1000))
+    }
+    const offered = Number(profile?.religion_id) === 2 && profile?.position_israel_gaza === 'no'
+    const pastorNonZionist = offered && profile?.church_relationship === 'pastor'
+    const clusterSlug =
+      Number(profile?.religion_id) === 2 && typeof profile?.church_cluster_slug === 'string'
+        ? profile.church_cluster_slug.trim()
+        : ''
+    const expectedClusterHref = pastorNonZionist
+      ? `/${LANG}/cluster`
+      : clusterSlug
+        ? `/${LANG}/clusters/${encodeURIComponent(clusterSlug)}`
+        : null
+    const expectedGdGroup = offered || !!expectedClusterHref
+
+    if (ids.includes('gdcluster')) {
+      const gd = await openGroup(page, 'gdcluster')
+      if (!expectedGdGroup) {
+        fail(`GDCluster no debería aparecer para este perfil: ${JSON.stringify(gd)}`)
+      } else {
+        ok(`GDCluster se abre con ${gd.length} enlace(s): ${gd.join(', ')}`)
+      }
+      if (offered && (gd || []).some((href) => href?.includes('/gdcluster/ranking'))) {
+        ok('el ranking está en el grupo ofrecido')
+      } else if (offered) {
+        fail(`falta el ranking en GDCluster: ${JSON.stringify(gd)}`)
+      }
+      const hasClusterHref = (gd || []).some(
+        (href) => href?.endsWith('/cluster') || href?.includes('/clusters/'),
+      )
+      if (expectedClusterHref) {
+        if ((gd || []).includes(expectedClusterHref)) {
+          ok(`la entrada al clúster apunta a ${expectedClusterHref}`)
+        } else {
+          fail(`la entrada al clúster debería apuntar a ${expectedClusterHref}: ${JSON.stringify(gd)}`)
+        }
+      } else if (hasClusterHref) {
+        fail(`este perfil no debería ver la entrada al clúster: ${JSON.stringify(gd)}`)
+      } else {
+        ok('la entrada al clúster está oculta para este perfil')
+      }
+    } else {
+      // R-#194: a quien no se le ofrece el curso tampoco se le muestra la sección,
+      // salvo que su iglesia pertenezca a un clúster.
+      if (!expectedGdGroup) ok('sin GDCluster: al perfil no se le ofrece el curso ni clúster')
+      else fail('el perfil califica para la sección GDCluster pero no aparece')
     }
 
     if (ids.includes('courses') || ids.includes('learntg')) {
