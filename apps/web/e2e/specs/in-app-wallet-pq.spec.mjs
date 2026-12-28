@@ -12,7 +12,7 @@ import {
   initTestEnv, launchBrowser, newPage,
   resetFailures, fail, ok, summary, short,
 } from '@pasosdejesus/m/e2e'
-import { chooseWalletProtection, completeBackupVerification } from '../helpers/in-app-wallet.mjs'
+import { chooseWalletProtection } from '../helpers/in-app-wallet.mjs'
 
 const password = '12345678'
 
@@ -67,15 +67,19 @@ async function main() {
   console.log(`In-app wallet PQ | ${base}\n`)
 
   await page.waitForSelector('[data-testid="wallet-password"]', { timeout })
+  await page.waitForSelector('[data-testid="wallet-create"]', { timeout })
   await page.type('[data-testid="wallet-password"]', password)
   const confirm = await page.$('[data-testid="wallet-password-confirm"]')
   if (confirm) await page.type('[data-testid="wallet-password-confirm"]', password)
   await page.click('[data-testid="wallet-create"]')
   await chooseWalletProtection(page)
   await waitForStatus(page, 'unlocked', timeout)
-  ok('Wallet created (24-word phrase)')
-
-  await completeBackupVerification(page)
+  const recovery = await page
+    .$eval('[data-testid="wallet-recovery"] code', (el) => (el.textContent || '').trim())
+    .catch(() => '')
+  const words = recovery ? recovery.split(/\s+/).length : 0
+  if (words === 24) ok('Wallet created (24-word phrase)')
+  else fail(`Unexpected recovery phrase word count: ${words}`)
 
   // leanSPHINCS sign-in: the address is pqAccountAddress(pqPublicKey)
   await page.click('[data-testid="wallet-sign-in-pq"]')
