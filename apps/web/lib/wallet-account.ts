@@ -12,6 +12,10 @@ export interface AccountWallet {
   usuario_id: number
   billetera: string
   linked_at?: string | null
+  /** R-#327: `'pq'` si la fila es una identidad post-cuántica vinculada. */
+  tipo?: 'eoa' | 'pq'
+  /** Clave pública leanSPHINCS (40 B en hex) cuando `tipo === 'pq'`. */
+  clave_pq?: string | null
 }
 
 async function readWallets(res: Response): Promise<AccountWallet[]> {

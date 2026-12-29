@@ -11,18 +11,32 @@ const mocks = vi.hoisted(() => ({
   sessionAddress: undefined as string | undefined,
   storedAddress: undefined as string | undefined,
   inAppAddress: undefined as string | undefined,
+  walletScheme: undefined as 'eoa' | 'pq' | undefined,
   isInAppUnlocked: false,
   isSessionLoading: false,
   dialogOpen: false,
+  dialogPreferred: undefined as 'pq' | 'eoa' | undefined,
   panelOpen: false,
   panelAddress: '',
   onRequestUnlock: undefined as (() => void) | undefined,
   externalAvailable: false,
+  walletAddress: undefined as string | undefined,
+  getProvider: (() => null) as () => unknown,
 }))
 
 vi.mock('@pasosdejesus/m/wallet/next', () => ({
-  useInAppWallet: () => ({ status: mocks.status, lock: mocks.lock, getProvider: () => null }),
+  useInAppWallet: () => ({
+    status: mocks.status,
+    lock: mocks.lock,
+    walletInfo: mocks.walletAddress ? { address: mocks.walletAddress } : null,
+    getProvider: () => mocks.getProvider(),
+  }),
 }))
+
+vi.mock('@/lib/in-app-siwe', () => ({
+  signInWithInAppWallet: vi.fn(async () => mocks.sessionAddress),
+}))
+vi.mock('@/lib/rpc-url', () => ({ getRpcUrl: () => 'https://rpc.test' }))
 
 vi.mock('next-auth/react', () => ({
   signOut: (...args: unknown[]) => mocks.signOut(...args),
@@ -34,6 +48,7 @@ vi.mock('@/lib/hooks/useAuthAddress', () => ({
     sessionAddress: mocks.sessionAddress,
     storedAddress: mocks.storedAddress,
     inAppAddress: mocks.inAppAddress,
+    walletScheme: mocks.walletScheme,
     isInAppUnlocked: mocks.isInAppUnlocked,
     isSessionLoading: mocks.isSessionLoading,
   }),
@@ -56,8 +71,9 @@ vi.mock('@/components/WalletPanel', () => ({
 }))
 
 vi.mock('@/components/WalletDialog', () => ({
-  WalletDialog: ({ open }: { open: boolean }) => {
+  WalletDialog: ({ open, preferredScheme }: { open: boolean; preferredScheme?: 'pq' | 'eoa' }) => {
     mocks.dialogOpen = open
+    mocks.dialogPreferred = preferredScheme
     // `wallet-dialog-mounted` existe aunque esté cerrado: sirve para comprobar que
     // el diálogo NO queda montado cuando no se usa — su gesto automático de
     // desbloqueo pediría huella en cada carga de página (2026-12-13).
@@ -101,11 +117,17 @@ describe('WalletSelector (R-#238/R-#244)', () => {
     mocks.sessionAddress = undefined
     mocks.storedAddress = undefined
     mocks.inAppAddress = undefined
+    mocks.walletScheme = undefined
     mocks.isInAppUnlocked = false
+    mocks.isSessionLoading = false
     mocks.dialogOpen = false
+    mocks.dialogPreferred = undefined
     mocks.panelOpen = false
     mocks.panelAddress = ''
     mocks.externalAvailable = false
+    mocks.walletAddress = undefined
+    mocks.getProvider = () => null
+    localStorage.clear()
     window.history.pushState({}, '', '/en')
     Object.defineProperty(navigator, 'userAgent', { value: ORIGINAL_UA, configurable: true })
     Object.defineProperty(window, 'ethereum', { value: undefined, configurable: true })
@@ -144,11 +166,34 @@ describe('WalletSelector (R-#238/R-#244)', () => {
     render(<WalletSelector lang="en" />)
 
     expect(screen.getByTestId('wallet-selector-in-app')).toHaveTextContent(/0xf39f…2266/)
+    expect(screen.getByTestId('wallet-selector-in-app')).not.toHaveTextContent(/PQ-/)
     await act(async () => {
       fireEvent.click(screen.getByTestId('wallet-disconnect'))
     })
     expect(mocks.lock).toHaveBeenCalled()
     expect(mocks.signOut).toHaveBeenCalledWith({ redirect: true, callbackUrl: '/en' })
+  })
+
+  // R-#327: la dirección PQ (leanSPHINCS) no debe confundirse con una EOA.
+  it('marks a leanSPHINCS session address with the PQ- prefix', () => {
+    mocks.status = 'unlocked'
+    mocks.isInAppUnlocked = true
+    mocks.inAppAddress = ADDRESS
+    mocks.sessionAddress = ADDRESS
+    mocks.walletScheme = 'pq'
+    render(<WalletSelector lang="en" />)
+
+    expect(screen.getByTestId('wallet-open-dialog')).toHaveTextContent(/^PQ-0xf39f…2266$/)
+  })
+
+  // Si no hay proveedor externo (p. ej. navegador móvil normal), el modal debe
+  // explicar cómo entrar con una cuenta EOA existente en vez de empujar a crear una.
+  it('explains how to use an existing external account when no provider is detected', () => {
+    mocks.externalAvailable = false
+    render(<WalletSelector lang="en" />)
+
+    const hint = screen.getByTestId('wallet-external-unavailable')
+    expect(hint).toHaveTextContent(/open this page in your wallet app/i)
   })
 
   // R-#288: si la cookie de sesión se perdió (rotación, caducidad) pero la
@@ -255,6 +300,7 @@ describe('WalletSelector (R-#238/R-#244)', () => {
     render(<WalletSelector lang="en" />)
     expect(screen.getByTestId('wallet-open-dialog')).toHaveTextContent(/use in-app wallet/i)
     expect(screen.queryByTestId('connect-wallet-btn')).not.toBeInTheDocument()
+    expect(screen.getByTestId('wallet-external-unavailable')).toBeInTheDocument()
 
     // Chrome de escritorio con la extensión inyectada (`isMetaMask`): NO es el navegador
     // propio de la billetera, así que la in-app sigue siendo la principal (R-#270 §11.1).
@@ -326,4 +372,43 @@ describe('WalletSelector (R-#238/R-#244)', () => {
     expect(screen.getByTestId('wallet-connect')).toHaveTextContent(/in-app wallet/i)
     expect(screen.queryByTestId('wallet-open-dialog')).not.toBeInTheDocument()
   })
+  it('con PQ vinculada en el dispositivo ofrece entrar con PQ o con la EOA (R-#327)', async () => {
+    mocks.status = 'locked'
+    mocks.walletAddress = ADDRESS
+    localStorage.setItem(
+      `learn.tg.wallet.pqLink:${ADDRESS.toLowerCase()}`,
+      JSON.stringify({
+        eoa: ADDRESS.toLowerCase(),
+        pqAddress: `0x${'12'.repeat(20)}`,
+        pqPublicKey: `0x${'ab'.repeat(40)}`,
+        linkedAt: '2026-01-01T00:00:00Z',
+      }),
+    )
+    render(<WalletSelector lang="en" />)
+
+    expect(screen.getByTestId('wallet-pq-choice')).toBeInTheDocument()
+    expect(screen.getByTestId('wallet-open-dialog')).toHaveTextContent(/PQ/i)
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('wallet-sign-in-eoa'))
+    })
+    expect(screen.getByTestId('wallet-dialog-open')).toBeInTheDocument()
+    expect(mocks.dialogPreferred).toBe('eoa')
+  })
+
+  it('con sesión PQ ofrece cambiar a la EOA y pide desbloquear si hace falta (R-#327)', async () => {
+    mocks.status = 'locked'
+    mocks.sessionAddress = `0x${'12'.repeat(20)}`
+    mocks.walletAddress = ADDRESS
+    mocks.walletScheme = 'pq'
+    render(<WalletSelector lang="es" />)
+
+    expect(screen.getByTestId('wallet-switch-eoa')).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('wallet-switch-eoa'))
+    })
+    expect(screen.getByTestId('wallet-dialog-open')).toBeInTheDocument()
+    expect(mocks.dialogPreferred).toBe('eoa')
+  })
+
 })

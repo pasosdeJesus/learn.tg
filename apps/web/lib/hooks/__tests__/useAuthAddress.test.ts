@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  session: null as { address?: string } | null,
+  session: null as { address?: string; walletScheme?: 'eoa' | 'pq' } | null,
   sessionStatus: 'authenticated',
   inAppStatus: 'no-wallet' as 'no-wallet' | 'locked' | 'unlocked',
   inAppWalletInfo: null as { address?: string } | null,
@@ -118,4 +118,18 @@ describe('useAuthAddress', () => {
     await waitFor(() => expect(result.current.isWalletCheckComplete).toBe(true))
     expect(result.current.isWalletAvailable).toBe(false)
   })
+  it('exposes the PQ wallet scheme from the session and the localStorage fallback (R-#327)', async () => {
+    mocks.session = { address: SESSION, walletScheme: 'pq' }
+    let rendered = renderHook(() => useAuthAddress())
+    expect(rendered.result.current.walletScheme).toBe('pq')
+
+    rendered.unmount()
+    mocks.session = null
+    localStorage.setItem('learn.tg.sessionAddress', STORED)
+    localStorage.setItem('learn.tg.sessionWalletScheme', 'pq')
+    rendered = renderHook(() => useAuthAddress())
+    await waitFor(() => expect(rendered.result.current.storedAddress).toBe(STORED))
+    expect(rendered.result.current.walletScheme).toBe('pq')
+  })
+
 })

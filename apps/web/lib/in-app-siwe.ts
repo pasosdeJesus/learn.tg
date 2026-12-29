@@ -113,5 +113,6 @@ export async function signInWithInAppWallet(
   // dejaban de coincidir y el estado guardado no se encontraba.
   const normalized = address.toLowerCase()
   localStorage.setItem('learn.tg.sessionAddress', normalized)
+  localStorage.removeItem('learn.tg.sessionWalletScheme')
   return normalized
 }

@@ -258,6 +258,7 @@ export function ConnectWalletButton({ lang = 'en' }: ConnectWalletButtonProps) {
       // Set localStorage — survives NextAuth's useSession() glitch (#5719).
       // R-#256: en minúsculas, como `session.address` (doc/siwe-auth-flow.md §3).
       localStorage.setItem('learn.tg.sessionAddress', checksummedAddress.toLowerCase())
+      localStorage.removeItem('learn.tg.sessionWalletScheme')
       // R-#233 Fase 2: no hay token de API que guardar. La cookie de sesión
       // (HttpOnly) es la única credencial y las llamadas API la usan solas.
       // Referido: si el usuario llegó por un enlace /ref/{CODE}, reclámalo
@@ -291,6 +292,7 @@ export function ConnectWalletButton({ lang = 'en' }: ConnectWalletButtonProps) {
 
   async function handleDisconnect() {
     localStorage.removeItem('learn.tg.sessionAddress')
+    localStorage.removeItem('learn.tg.sessionWalletScheme')
     setLocalAddr(null)
     // R-#256 §3.5/§3.6b: sin sesión no deben quedar copias de cursos de pago ni
     // de contenido sensible en el dispositivo.

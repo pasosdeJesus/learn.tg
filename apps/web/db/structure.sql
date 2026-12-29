@@ -1793,7 +1793,11 @@ CREATE TABLE public.billetera_usuario (
     nonce character varying(255),
     nonce_expires_at timestamp with time zone,
     linked_at timestamp without time zone DEFAULT now() NOT NULL,
-    linked_by character varying(60)
+    linked_by character varying(60),
+    tipo character varying(4) DEFAULT 'eoa'::character varying NOT NULL,
+    clave_pq character varying(100),
+    CONSTRAINT billetera_usuario_pq_key_check CHECK ((((tipo)::text = 'pq'::text) = (clave_pq IS NOT NULL))),
+    CONSTRAINT billetera_usuario_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['eoa'::character varying, 'pq'::character varying])::text[])))
 );
 
 

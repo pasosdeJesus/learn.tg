@@ -186,8 +186,10 @@ async function main() {
   })
 
   const before = await accountWallets(page)
-  if (before.status === 200 && before.wallets?.length === 1) {
-    ok('La cuenta empieza con 1 billetera (la de la aplicación)')
+  // R-#327: la billetera in-app creada con 24 palabras vincula además su identidad
+  // post-cuántica (PQ) a la misma cuenta: la cuenta empieza con 2 billeteras.
+  if (before.status === 200 && before.wallets?.length === 2) {
+    ok('La cuenta empieza con 2 billeteras (la EOA de la aplicación y su PQ)')
   } else {
     fail(`Antes de vincular, GET /api/wallet = ${JSON.stringify(before)}`)
   }
@@ -223,8 +225,8 @@ async function main() {
   await sleep(1500)
   const after = await accountWallets(page)
   const external = externalAddress.toLowerCase()
-  if (after.status === 200 && after.wallets?.includes(external) && after.wallets.length === 2) {
-    ok(`La cuenta quedó con 2 billeteras e incluye la externa (${external.slice(0, 10)}…)`)
+  if (after.status === 200 && after.wallets?.includes(external) && after.wallets.length === 3) {
+    ok(`La cuenta quedó con 3 billeteras (EOA, PQ y externa) e incluye la externa (${external.slice(0, 10)}…)`)
   } else {
     fail(`Tras vincular, GET /api/wallet = ${JSON.stringify(after)}`)
   }

@@ -9,6 +9,7 @@ import { useExternalProvider } from '@/lib/external-provider'
 
 interface ExtendedSession extends Session {
   address?: string
+  walletScheme?: 'eoa' | 'pq'
 }
 
 /**
@@ -91,6 +92,12 @@ export function useAuthAddress() {
   const storedAddress = (typeof window !== 'undefined' && mounted)
     ? localStorage.getItem('learn.tg.sessionAddress') || undefined
     : undefined
+  const storedWalletScheme = (typeof window !== 'undefined' && mounted)
+    ? (localStorage.getItem('learn.tg.sessionWalletScheme') as 'eoa' | 'pq' | null) || undefined
+    : undefined
+  // La cookie trae el esquema (R-#327); si NextAuth aún no resolvió la sesión, se
+  // usa el fallback de localStorage para no perder el prefijo PQ-.
+  const walletScheme = session?.walletScheme || (sessionAddress ? undefined : storedWalletScheme)
   const { status: inAppStatus, walletInfo: inAppWalletInfo } = useInAppWallet()
   const isInAppUnlocked = inAppStatus === 'unlocked'
   const inAppAddress = isInAppUnlocked && inAppWalletInfo?.address
@@ -111,6 +118,7 @@ export function useAuthAddress() {
     sessionAddress,
     storedAddress,
     inAppAddress,
+    walletScheme,
     isInAppUnlocked,
     isAuthenticated,
     isSessionLoading,

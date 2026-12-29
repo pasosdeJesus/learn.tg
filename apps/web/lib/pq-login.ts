@@ -9,35 +9,22 @@
  * key and verifies the signature; see `authorize()` in `app/api/auth/auth-options.ts`.
  */
 import { signIn } from 'next-auth/react'
-import { Engine } from 'ox'
 import { LeanSphincs } from 'ox/wasm'
 import { signInWithInAppWallet as submitInAppSignIn } from '@pasosdejesus/m/wallet/next'
-import { leanSphincsSeed } from '@pasosdejesus/m/wallet'
-import { pqAccountAddress, sessionPayload40 } from 'generated-pq-connect'
+import { sessionPayload40 } from 'generated-pq-connect'
 import { getAppChain } from '@/lib/app-chain'
 import { buildLearnTgSiweMessage } from '@/lib/siwe-message'
+import { derivePqIdentity, ensurePqEngine } from '@/lib/in-app-pq'
 
 export type PqSignInError = 'no-nonce' | 'no-accounts' | 'invalid-message' | 'auth-failed'
-
-let engineInstalled: Promise<void> | undefined
-
-async function installEngine(): Promise<void> {
-  engineInstalled ??= Engine.install({ LeanSphincs: LeanSphincs.engine() }).then(() => undefined)
-  await engineInstalled
-}
 
 /** SIWE message + leanSPHINCS signature over its 40-byte payload, submitted as credentials. */
 export async function signInWithLeanSphincs(
   mnemonic: string,
   options: { account?: number } = {},
 ): Promise<string> {
-  const seed = await leanSphincsSeed(mnemonic, { account: options.account ?? 0 })
-  await installEngine()
-  let seedHex = '0x'
-  for (const byte of seed) seedHex += byte.toString(16).padStart(2, '0')
-  const privateKey = seedHex as `0x${string}`
-  const publicKey = LeanSphincs.getPublicKey({ privateKey })
-  const address = pqAccountAddress(publicKey)
+  const { privateKey, publicKey, address } = await derivePqIdentity(mnemonic, options)
+  await ensurePqEngine()
 
   const response = await fetch('/api/auth/csrf')
   const { csrfToken } = (await response.json().catch(() => ({}))) as { csrfToken?: string }
@@ -63,6 +50,7 @@ export async function signInWithLeanSphincs(
   if (!result?.ok || result.error) throw new Error('auth-failed' satisfies PqSignInError)
   const normalized = address.toLowerCase()
   localStorage.setItem('learn.tg.sessionAddress', normalized)
+  localStorage.setItem('learn.tg.sessionWalletScheme', 'pq')
   return normalized
 }
 

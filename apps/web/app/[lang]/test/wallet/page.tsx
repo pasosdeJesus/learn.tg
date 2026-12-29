@@ -7,6 +7,7 @@ import { createComponentT } from '@/lib/hooks/useTranslation'
 import { signInWithInAppWallet } from '@/lib/in-app-siwe'
 import { signInWithLeanSphincs } from '@/lib/pq-login'
 import { getRpcUrl } from '@/lib/rpc-url'
+import { canDerivePq, derivePqIdentity, linkPqWithProvider } from '@/lib/in-app-pq'
 
 export default function WalletTestPage() {
   const params = useParams<{ lang?: string }>()
@@ -114,10 +115,25 @@ export default function WalletTestPage() {
   })
 
   const onSignInPq = () => guarded(async () => {
-    if (!recovery || recovery.trim().split(/\s+/).length !== 24) {
+    if (!canDerivePq(recovery)) {
       throw new Error('recovery phrase (24 words) is not available: create the wallet again')
     }
-    const address = await signInWithLeanSphincs(recovery)
+    const provider = getProvider(getRpcUrl())
+    if (!provider) throw new Error('wallet is not unlocked')
+    // En el flujo normal primero se abre sesión con la EOA y se vincula la PQ a
+    // esa misma cuenta; aquí se hace lo mismo para probar el login leanSPHINCS.
+    const current = await fetch('/api/auth/session').then((r) => r.json()).catch(() => null)
+    const eoa = walletInfo?.address
+    if (!eoa) throw new Error('wallet address is not available')
+    if (!current?.address) {
+      await signInWithInAppWallet(provider)
+      append(`OK signed in with EOA as ${eoa}`)
+    }
+    const identity = await derivePqIdentity(recovery!)
+    const link = await linkPqWithProvider({ provider, walletAddress: eoa, identity })
+    if (!link.ok) throw new Error(`pq link failed: ${link.reason}`)
+    append(`OK linked PQ ${link.pqAddress}`)
+    const address = await signInWithLeanSphincs(recovery!)
     append(`OK signed in with leanSPHINCS as ${address}`)
   })
 

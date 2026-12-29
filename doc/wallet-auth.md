@@ -131,9 +131,9 @@ The body is overridden with `renderBody` to keep learn.tg's flows.
 | State | UI |
 |-------|----|
 | `no-wallet` | "Connect Wallet" → modal: **Use in-app wallet** (opens `WalletDialog`) plus **Use external wallet** (`ConnectWalletButton`, full chain + SIWE) when a provider exists |
-| `locked` | Same modal: "Unlock your in-app wallet" (opens `WalletDialog`) |
+| `locked` / `unlocked` with a linked PQ (R-#327) | Same modal: **Unlock and sign in with PQ wallet** (primary) plus **Use EOA wallet instead** |
 | `unlocked` without a session | Same modal: "Sign in with in-app wallet" (opens `WalletDialog`, which runs the SIWE) |
-| unlocked **and** session matches | Short address + "Disconnect" (clears `sessionAddress`, locks the wallet, signs out); the pill opens `WalletPanel` **always** (see below) |
+| unlocked **and** session matches | Short address (prefixed `PQ-` when `walletScheme === 'pq'`) + "Disconnect" (clears `sessionAddress`, locks the wallet, signs out); a PQ session also shows "Use EOA wallet"; the pill opens `WalletPanel` **always** (see below) |
 | wallet browser | The modal lists the external wallet **first** (`data-external-primary="true"` on `[data-testid="wallet-selector"]`), with the in-app one as the alternative and the WebAuthn note |
 
 The modal also offers "import your recovery phrase" (R-#270 §3.1). `WalletDialog` stays
@@ -174,6 +174,40 @@ Accounts tab states it (`components/AccountWalletActions.tsx`, `showUnlinkWarnin
 `WalletPanel` calls `reconcileDownloadedCourses()` with the response so the offline copies
 stop accepting the removed wallet (and are deleted only when no wallet of the account can
 read them).
+
+### Post-quantum identity (leanSPHINCS, R-#327)
+
+`m` REQ/92–95 adds a leanSPHINCS key pair derived from the same 24-word BIP39 phrase as
+the secp256k1 EOA (`m/44'/1272979177'/…`) and a deterministic PQ address,
+`pqAccountAddress(pqPublicKey)` (EIP-8141 counterfactual CREATE2). learn.tg integrates it
+in `lib/in-app-pq.ts`, `lib/pq-login.ts`, `components/WalletDialog.tsx` and
+`components/WalletSelector.tsx`:
+
+- **New in-app wallet:** after creating the 24-word wallet and confirming the backup, the
+  dialog signs in with the EOA and derives the PQ identity from the same phrase. The
+  unlocked in-app provider signs the canonical `buildPqLinkMessage` (EIP-191) and
+  `POST /api/wallet/pq-link` adds the PQ address as another wallet of the same account
+  (`billetera_usuario.tipo = 'pq'`, `clave_pq` = 40-byte public key; `linked_by` = EOA).
+  The initial session stays EOA.
+- **Existing 24-word in-app wallet:** the first EOA unlock with the phrase available does
+  the same link automatically. Wallets imported from a private key or a 12-word phrase
+  cannot derive leanSPHINCS and keep signing in with their EOA.
+- **PQ-first reconnect:** when `localStorage` has `learn.tg.wallet.pqLink:<eoa>` matching
+  the derived PQ address, the connect modal offers "Unlock and sign in with PQ wallet"
+  (primary) and "Use EOA wallet instead"; the unlock starts the NextAuth session with the
+  leanSPHINCS SIWE (`scheme: 'leansphincs'`, `pqPublicKey`) and the session/JWT carries
+  `walletScheme: 'pq'`; the header shows `PQ-0x….`. `WalletLogin` is refused by
+  `authorize()` unless the PQ row is linked (`tipo='pq'` and matching `clave_pq`).
+- **Switch to EOA:** with a PQ session the header shows a "Use EOA wallet" control (and the
+  connect modal offers the EOA path) that signs in with the in-app EOA through the normal
+  SIWE, because until the PQ account contract exists the PQ address has no funds and cannot
+  sign transactions. `WalletDialog` does not re-sign or downgrade a session when it is only
+  opened to unlock the wallet for the panel.
+- **Phrase handling:** the phrase is cached in module memory only while the wallet is
+  unlocked. Password/unlock captures it with `exportMnemonic(password)`; a biometric-only
+  unlock on a fresh page has no phrase, so the dialog asks for the password when PQ is
+  required. `GET /api/wallet` exposes `tipo`/`clave_pq` so the UI never guesses the scheme
+  from the address (both schemes are `0x`+40 hex).
 
 ### LinkWalletButton (`components/LinkWalletButton.tsx`)
 

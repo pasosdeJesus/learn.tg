@@ -74,12 +74,14 @@ export interface BilleteraInvitada {
 export interface BilleteraUsuario {
   answer_fib: string | null;
   billetera: string;
+  clave_pq: string | null;
   created_at: Timestamp;
   id: Generated<Int8>;
   linked_at: Generated<Timestamp>;
   linked_by: string | null;
   nonce: string | null;
   nonce_expires_at: Timestamp | null;
+  tipo: Generated<string>;
   updated_at: Timestamp;
   usuario_id: number;
 }

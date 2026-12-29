@@ -609,6 +609,8 @@ and §2.4.
 | `wallet-panel-collectibles.spec.mjs` | R-#249: the in-app wallet panel shows its collectibles (credentials/SBT) by address via Blockscout, as Web3 & UBI guide 2 promises |
 | `wallet-event-disconnect.spec.mjs` | R-#227 problem 1: `WalletEventListener` does not lose the session or reload the page on transient wallet events (mobile/Rabby/OneKey emit `accountsChanged([])` or `disconnect`) |
 | `wallet-link-second-wallet.spec.mjs` | R-#265 §3.2: linking a **second** wallet to the account (the extension existed but the site had no `eth_accounts` permission yet) |
+| `in-app-wallet-pq-link.spec.mjs` | R-#327: in-app wallet create (24 words) → EOA session + PQ linked to the same account → reconnect starts via PQ → switch to EOA from header and modal |
+| `in-app-wallet-pq.spec.mjs` | R-#327 / m REQ/95 E5: `/en/test/wallet` leanSPHINCS sign-in (link PQ to EOA first, then SIWE with the PQ address) |
 | `wallet-invitation-two-devices.spec.mjs` | R-#265 §3.2: account A invites an **address**; that wallet opens the site in another browser context, signs and accepts on entry (a normal sign-in is rejected on purpose) |
 | `wallet-handover.spec.mjs` | R-#288: the in-app wallet is added to an existing **verified** account and the duplicate account (created by the in-app wallet) is deleted. Two isolated browser contexts |
 | `header-wallet-dialog.spec.mjs` | R-#245 + REQ/75 F2: real header + modal — create → **the modal cannot be closed while the phrase is on screen (no X, Esc ignored)** → three-word backup → sign-in closes the modal → reopening with a session shows the **panel**, not the phrase or the create form → a reload keeps the session → `✕` returns to signed-out → "Sign in again" when the wallet is remembered |
