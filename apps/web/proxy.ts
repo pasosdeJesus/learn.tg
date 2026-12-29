@@ -55,7 +55,9 @@ function buildCsp(nonce: string): string {
   const isDev = process.env.NODE_ENV === 'development'
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
+    // R-#327: leanSPHINCS (ox/wasm) compila WebAssembly en el navegador. Solo
+    // requiere `'wasm-unsafe-eval'` (no abre `eval`/`Function` como `'unsafe-eval'`).
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''} 'wasm-unsafe-eval'`,
     "style-src 'self' 'unsafe-inline'",
     `img-src ${CSP_IMG_SRC.join(' ')}`,
     "font-src 'self'",

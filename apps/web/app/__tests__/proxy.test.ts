@@ -17,6 +17,8 @@ describe('proxy CSP (R-#247)', () => {
     expect(csp).toBeTruthy()
     expect(csp).toContain("default-src 'self'")
     expect(csp).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/)
+    // R-#327: el WebAssembly de leanSPHINCS (ox/wasm) necesita wasm-unsafe-eval.
+    expect(csp).toContain("'wasm-unsafe-eval'")
     expect(csp).toContain("object-src 'none'")
     expect(csp).toContain("frame-ancestors 'none'")
     expect(csp).toContain('report-uri /api/csp-report')

@@ -77,7 +77,7 @@ The policy is:
 | Directive | Value | Why |
 |---|---|---|
 | `default-src` | `'self'` | Baseline deny |
-| `script-src` | `'self' 'nonce-<per request>' 'strict-dynamic'` | Next injects inline hydration scripts; `strict-dynamic` keeps dynamic imports working without listing every chunk |
+| `script-src` | `'self' 'nonce-<per request>' 'strict-dynamic' 'wasm-unsafe-eval'` | Next injects inline hydration scripts; `strict-dynamic` keeps dynamic imports working without listing every chunk; `'wasm-unsafe-eval'` is required by the leanSPHINCS (`ox/wasm`) WebAssembly module (R-#327), without opening `eval`/`Function` like `'unsafe-eval'` |
 | `style-src` | `'self' 'unsafe-inline'` | Tailwind + React inline styles; removing it is a later, separate step (far less dangerous than in `script-src`) |
 | `img-src` | `'self' data: blob: https:` | Icons, QR codes, credential SVGs, guide thumbnails and wallet collectibles. The collectibles are NFTs from **arbitrary** projects (Blockscout returns each token's image from its own host: the shared credentials contract serves pdJ credentials from `learn.tg`/`sivel.xyz`/`stable-sl.pdj.app`, and Uniswap/Ubeswap/… from theirs), so a host allowlist is whack-a-mole. Images are not a script vector, which is why only `img-src` is broad |
 | `font-src` | `'self'` | System fonts |
@@ -119,7 +119,9 @@ already exists).
 3. Watch the classic breakages: Next inline scripts without a nonce, the service
    worker registration (`components/ServiceWorkerRegistrar.tsx`), fonts, the QR
    library, and the WASM fallback (if SWC's WASM path is used on OpenBSD,
-   `wasm-unsafe-eval` may be needed **for the build**, never in the browser).
+   `wasm-unsafe-eval` may be needed **for the build**). In the browser,
+   `wasm-unsafe-eval` is also required by the leanSPHINCS `ox/wasm` module
+   (R-#327); it permits WebAssembly compilation without allowing `eval`/`Function`.
 4. Enforce on the test site first; the operator deploys production only after a full
    manual pass on a phone (this VM cannot deploy: AGENTS.md §7 and
    [environments.md](environments.md)).
