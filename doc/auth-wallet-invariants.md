@@ -77,8 +77,10 @@ not break.
 - Only non-secrets in `localStorage` (`learn.tg.sessionAddress`, the backup confirmation
   flag, `learn.tg.sessionWalletScheme`, `learn.tg.wallet.pqLink:<eoa>` with the public
   PQ address/key, `learn.tg.wallet.pqSeed:<eoa>` with the **encrypted** 24-word PQ seed
-  record `{v:1,salt,iv,ct}`, and the one-shot `learn.tg.wallet.signInScheme`). Never the
-  JWT, never the password, never the 12 or 24 words in clear text.
+  record `{v:1,salt,iv,ct}`, `learn.tg.wallet.pqBiometric:<eoa>` with the PRF-sealed PQ
+  record — non-secret ciphertext/salts/credential id, and the one-shot
+  `learn.tg.wallet.signInScheme`). Never the JWT, never the password, never the 12 or 24
+  words in clear text.
 - The chain comes from `getAppChain()` (`lib/app-chain.ts`); payment modals run the
   pre-flight of `lib/ensure-chain.ts`.
 - SIWE signs the **host you actually visit**: the allowlist is `learn.tg`,
@@ -111,9 +113,12 @@ not break.
   (`PQ-` prefix in the header and every presented PQ address) cannot show balances, receive,
   send, collectibles, donate, pay, claim or transfer — the UI blocks those operations and
   asks to switch to the **EOA** (header button, modal option or the notice's switch button).
-  The decrypted PQ seed is cached in module memory while unlocked only; a biometric-only
-  unlock does not derive the PQ key (m does not derive leanSPHINCS from its unlocked state
-  yet). Unlinking/deleting clears the local link and encrypted seed.
+  The decrypted PQ seed is cached in module memory while unlocked only; PQ sign-in can
+  use the wallet's fingerprint/Face ID gesture through `lib/pq-biometric.ts` (PRF seal of
+  the PQ seed with the existing passkey, record `learn.tg.wallet.pqBiometric:<eoa>`) or
+  fall back to the wallet password; a biometric-only unlock does not derive the PQ key
+  without that PRF seal. Unlinking/deleting clears the local link, encrypted seed and PRF
+  record.
 - Do not confuse the two schemes: the PQ address is also `0x`+40 hex. Only
   `billetera_usuario.tipo`/`clave_pq` (and the JWT `walletScheme`) distinguish them.
 - **The dialog is mounted only while it is open** (`WalletSelector`). The shared dialog
@@ -179,7 +184,8 @@ not break.
 ## 9. Practical loop and sources
 
 - Integration tests: [pdj-wallet-testing.md](pdj-wallet-testing.md); the browser specs are
-  `in-app-wallet`, `in-app-wallet-pq`, `in-app-wallet-pq-link`, `biometric-unlock`,
+  `in-app-wallet`, `in-app-wallet-pq`, `in-app-wallet-pq-link`, `in-app-wallet-pq-biometric`,
+  `biometric-unlock`,
   `wallet-invitation-two-devices`, `wallet-link-second-wallet`, `wallet-handover`,
   `wallet-event-disconnect`, `header-wallet-dialog` and `in-app-wallet-payments`
   (index in [e2e-testing.md](e2e-testing.md)).

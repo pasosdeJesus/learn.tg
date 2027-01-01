@@ -33,6 +33,7 @@ import {
   newPqMnemonic,
   saveStoredPqSeed,
 } from '@/lib/pq-seed'
+import { clearStoredPqBiometric } from '@/lib/pq-biometric'
 
 export { canDerivePq }
 
@@ -205,10 +206,11 @@ export async function loadPqSeed(
   return phrase
 }
 
-/** Forgets the local PQ identity (public link metadata and encrypted seed). */
+/** Forgets the local PQ identity (public link metadata, encrypted seed, PRF seal). */
 export function clearPqIdentity(eoa?: string): void {
   clearStoredPqLink(eoa)
   clearStoredPqSeed(eoa)
+  clearStoredPqBiometric(eoa)
   const cached = cachedPqSeed
   if (!eoa || !cached || cached.eoa === eoa.trim().toLowerCase()) clearCachedPqSeed()
 }

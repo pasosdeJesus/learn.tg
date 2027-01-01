@@ -194,7 +194,8 @@ authentication; it holds no funds and cannot sign on-chain transactions.
   identity** action (`AccountWalletActions`, `wallet-pq-manage`) opens `WalletDialog`. In
   the unlocked step the dialog warns that PQ is experimental, authentication-only, has no
   funds and its address may change; the user creates the identity, saves/copies its
-  24-word phrase once and acknowledges the backup. The identity is derived with
+  24-word phrase once and passes the **three-word quiz** (`WalletRecoveryStep`, shared
+  `VERIFY_WORDS`) before the seed is encrypted and linked. The identity is derived with
   `pqAccountAddress(pqPublicKey)` (`pqAccountAddress` from `generated-pq-connect`), the
   encrypted seed is stored for the EOA, and the unlocked in-app EOA signs the canonical
   `buildPqLinkMessage` (EIP-191) to `POST /api/wallet/pq-link`, which links the PQ address
@@ -204,12 +205,19 @@ authentication; it holds no funds and cannot sign on-chain transactions.
 - **Explicit PQ sign-in only:** the EOA is the default in the connect modal and in the
   dialog. PQ sign-in is offered as a secondary, clearly-labelled experimental option when
   this device has both the public link (`learn.tg.wallet.pqLink:<eoa>`) and the encrypted
-  seed. It needs the wallet password to decrypt the PQ seed (biometric unlock does not
-  derive the PQ key; `m` does not derive leanSPHINCS from its unlocked state yet); the
-  decrypted seed lives only in module memory while the wallet is unlocked and is cleared on
-  lock/close. The leanSPHINCS SIWE (`scheme: 'leansphincs'`, `pqPublicKey`) sets
-  `walletScheme: 'pq'` in the session/JWT and `authorize()` refuses any PQ login unless the
-  linked row exists (`tipo='pq'` and matching `clave_pq`).
+  seed. It can be unsealed with the wallet password (fallback) or with the wallet's
+  **fingerprint/Face ID** gesture: `lib/pq-biometric.ts` seals the 24-word PQ seed with the
+  WebAuthn PRF secret of the wallet's existing passkey (`readBiometricRecord`/`evaluatePrf`/
+  `sealWithPrfSecret`/`unsealWithPrfSecret` from `@pasosdejesus/m/wallet`) in
+  `learn.tg.wallet.pqBiometric:<eoa>` (non-secret record). Creating/restoring a PQ identity
+  while biometrics are enabled seals it automatically; the unlocked dialog also offers
+  **Protect PQ with fingerprint or Face ID** when a PQ seed is cached. Choosing PQ from the
+  connect modal auto-prompts the gesture (`wallet-pq-biometric-unlock`); the decrypted seed
+  lives only in module memory while unlocked and is cleared on lock/close. Disabling
+  biometrics, unlinking or deleting the wallet clears the PQ PRF record. The leanSPHINCS
+  SIWE (`scheme: 'leansphincs'`, `pqPublicKey`) sets `walletScheme: 'pq'` in the
+  session/JWT and `authorize()` refuses any PQ login unless the linked row exists
+  (`tipo='pq'` and matching `clave_pq`).
 - **`PQ-` display prefix:** every PQ address presented to a person starts with `PQ-`
   (`lib/wallet-display.ts`: header pill, account wallet list, wallet panel rows/notice,
   dialogs and the test page). The prefix is display-only: APIs, keys and on-chain values

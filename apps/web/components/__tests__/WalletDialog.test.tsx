@@ -14,6 +14,7 @@ const PHRASE = Array.from({ length: 24 }, (_, i) => `word${i + 1}`).join(' ')
 
 const mocks = vi.hoisted(() => {
   let cached: { eoa: string; phrase: string } | null = null
+  let pqBio: { eoa: string; mnemonic: string; pqAddress: string } | null = null
   const dialog: Record<string, any> = {}
   const captured: { options: Record<string, any> | null } = { options: null }
   const linkDefaults = {
@@ -64,6 +65,25 @@ const mocks = vi.hoisted(() => {
     canDerivePq: vi.fn((phrase: string | null) => !!phrase && phrase.trim().split(/\s+/).length === 24),
     unlinkAccountWalletRequest: vi.fn(async () => ({ ok: true as const, wallets: [], usuarioId: 7 })),
     clearRestrictedCourseCopies: vi.fn(async () => []),
+    hasStoredPqBiometric: vi.fn((eoa?: string | null) => !!pqBio && (!eoa || pqBio.eoa === eoa.toLowerCase())),
+    setPqBio: (value: { eoa: string; mnemonic: string; pqAddress: string } | null) => { pqBio = value },
+    getPqBio: () => pqBio,
+    sealPqSeedWithBiometric: vi.fn(async (eoa: string, pqAddress: string, mnemonic: string) => {
+      pqBio = { eoa: eoa.toLowerCase(), mnemonic, pqAddress: pqAddress.toLowerCase() }
+      return {
+        v: 1,
+        eoa: eoa.toLowerCase(),
+        address: pqAddress.toLowerCase(),
+        credentialId: 'cred-1',
+        prfSalt: 's',
+        hkdfSalt: 'h',
+        iv: 'i',
+        data: 'd',
+        createdAt: 1,
+      }
+    }),
+    unsealPqSeedWithBiometric: vi.fn(async () => null as null | { mnemonic: string; pqAddress: string }),
+    clearStoredPqBiometric: vi.fn(() => { pqBio = null }),
     getProvider: (() => null) as () => any,
   }
 })
@@ -101,6 +121,12 @@ vi.mock('@/lib/in-app-pq', () => ({
   clearStoredPqLink: mocks.clearStoredPqLink,
   consumeSignInSchemeOverride: mocks.consumeSignInSchemeOverride,
   linkPqWithProvider: mocks.linkPqWithProvider,
+}))
+vi.mock('@/lib/pq-biometric', () => ({
+  hasStoredPqBiometric: (eoa?: string | null) => mocks.hasStoredPqBiometric(eoa),
+  sealPqSeedWithBiometric: mocks.sealPqSeedWithBiometric,
+  unsealPqSeedWithBiometric: mocks.unsealPqSeedWithBiometric,
+  clearStoredPqBiometric: mocks.clearStoredPqBiometric,
 }))
 vi.mock('@/lib/wallet-account', () => ({ unlinkAccountWalletRequest: mocks.unlinkAccountWalletRequest }))
 vi.mock('@/lib/rpc-url', () => ({ getRpcUrl: () => 'https://rpc.test' }))
@@ -175,7 +201,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   mocks.clearCached()
-  mocks.getCachedPqSeed.mockImplementation(mocks.getCached)
+  mocks.setPqBio(null)
+  mocks.unsealPqSeedWithBiometric.mockResolvedValue(null)
   mocks.captured.options = null
   mocks.getStoredPqLink.mockReturnValue(null)
   mocks.consumeSignInSchemeOverride.mockReturnValue(null)
@@ -322,8 +349,9 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     expect(mocks.signInWithLeanSphincs).toHaveBeenCalledWith(PHRASE)
   })
 
-  it('muestra el flujo explícito de creación PQ con respaldo de 24 palabras y vínculo', async () => {
+  it('muestra el flujo explícito de creación PQ con respaldo de 24 palabras, quiz y vínculo', async () => {
     mocks.hasPqSeed.mockReturnValue(false)
+    resetDialog({ biometricEnabled: true })
     renderDialog({ sessionAddress: ADDRESS })
 
     expect(screen.getByTestId('wallet-pq-warning')).toHaveTextContent(/experimental/i)
@@ -333,12 +361,16 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     fireEvent.change(screen.getByTestId('wallet-pq-password'), { target: { value: 'clave-segura' } })
     fireEvent.click(screen.getByTestId('wallet-pq-generate'))
 
-    await waitFor(() => expect(screen.getByTestId('wallet-pq-recovery-words')).toBeInTheDocument())
-    expect(screen.getAllByRole('listitem')).toHaveLength(24)
-    expect(screen.getByTestId('wallet-pq-link')).toBeDisabled()
+    await waitFor(() => expect(screen.getByTestId('wallet-recovery-words')).toBeInTheDocument())
+    expect(screen.getByTestId('wallet-recovery-words').querySelectorAll('li')).toHaveLength(24)
+    fireEvent.click(screen.getByTestId('wallet-words-done'))
 
-    fireEvent.click(screen.getByTestId('wallet-pq-backup-ack'))
-    fireEvent.click(screen.getByTestId('wallet-pq-link'))
+    await waitFor(() => expect(document.querySelectorAll('input[data-testid^="wallet-verify-"]')).toHaveLength(3))
+    for (const input of Array.from(document.querySelectorAll<HTMLInputElement>('input[data-testid^="wallet-verify-"]'))) {
+      const position = Number((input.getAttribute('data-testid') || '').replace('wallet-verify-', ''))
+      fireEvent.change(input, { target: { value: `word${position}` } })
+    }
+    fireEvent.click(screen.getByTestId('wallet-verify'))
 
     await waitFor(() => expect(mocks.linkPqWithProvider).toHaveBeenCalledWith(expect.objectContaining({
       walletAddress: EOA,
@@ -346,7 +378,23 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     })))
     expect(mocks.savePqSeed).toHaveBeenCalledWith(EOA, PHRASE, 'clave-segura')
     expect(mocks.createPqIdentity).toHaveBeenCalledTimes(1)
+    expect(mocks.sealPqSeedWithBiometric).toHaveBeenCalledWith(EOA, PQ_ADDRESS, PHRASE)
+    expect(mocks.getPqBio()).toMatchObject({ eoa: EOA, pqAddress: PQ_ADDRESS, mnemonic: PHRASE })
     await waitFor(() => expect(screen.getByTestId('wallet-pq-notice')).toHaveTextContent(`PQ-${PQ_ADDRESS}`))
+  })
+
+  it('permite desbloquear e ingresar con PQ usando huella/Face ID', async () => {
+    resetDialog({ step: 'locked', status: 'locked', biometricEnabled: true })
+    mocks.getStoredPqLink.mockReturnValue(linkedPq())
+    mocks.hasPqSeed.mockReturnValue(true)
+    mocks.setPqBio({ eoa: EOA, mnemonic: PHRASE, pqAddress: PQ_ADDRESS })
+    mocks.unsealPqSeedWithBiometric.mockResolvedValue({ mnemonic: PHRASE, pqAddress: PQ_ADDRESS })
+    const { onOpenChange } = renderDialog({ preferredScheme: 'pq' })
+
+    await waitFor(() => expect(mocks.unsealPqSeedWithBiometric).toHaveBeenCalledWith(EOA))
+    await waitFor(() => expect(mocks.signInWithLeanSphincs).toHaveBeenCalledWith(PHRASE))
+    expect(mocks.signInWithInAppWallet).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   it('permite ingresar con la PQ desde la sección una vez explícita la elección', async () => {
