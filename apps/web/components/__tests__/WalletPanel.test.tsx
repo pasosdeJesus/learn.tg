@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   // un cliente nuevo por render haría que el efecto del panel se dispare en bucle.
   publicClient: null as unknown,
   walletClient: null as unknown,
+  walletScheme: undefined as 'eoa' | 'pq' | undefined,
 }))
 
 mocks.publicClient = { getBalance: mocks.getBalance, readContract: mocks.readContract }
@@ -32,6 +33,10 @@ vi.mock('@pasosdejesus/m/wallet/next', () => ({
 vi.mock('@/lib/hooks/useWallet', () => ({
   usePublicClient: () => mocks.publicClient,
   useWalletClient: () => ({ data: mocks.walletClient }),
+}))
+
+vi.mock('@/lib/hooks/useAuthAddress', () => ({
+  useAuthAddress: () => ({ walletScheme: mocks.walletScheme }),
 }))
 
 vi.mock('qrcode.react', () => ({
@@ -71,6 +76,7 @@ describe('WalletPanel (R-#249)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.status = 'unlocked'
+    mocks.walletScheme = undefined
     process.env.NEXT_PUBLIC_USDT_TESTNET = USDT
     process.env.NEXT_PUBLIC_SLEARN_TESTNET = SLEARN
     mocks.getBalance.mockResolvedValue(1_500_000_000_000_000_000n) // 1.5 CELO
@@ -95,6 +101,21 @@ describe('WalletPanel (R-#249)', () => {
       expect(screen.getByTestId('wallet-panel-balance-SLEARN')).toHaveTextContent('0')
     })
     expect(screen.getByTestId('wallet-panel-address')).toHaveTextContent(ADDRESS)
+  })
+
+  it('blocks money tabs in a PQ session and offers the switch to EOA', async () => {
+    mocks.walletScheme = 'pq'
+    const pqAddress = `0x${'12'.repeat(20)}`
+    renderPanel({ address: pqAddress })
+
+    expect(screen.getByTestId('wallet-pq-funds-blocked')).toHaveTextContent(/move funds/i)
+    expect(screen.getByTestId('wallet-pq-funds-blocked')).toHaveTextContent(`PQ-${pqAddress}`)
+    expect(screen.getByTestId('wallet-pq-switch-eoa')).toHaveTextContent(/switch to eoa/i)
+    expect(screen.queryByTestId('wallet-panel-tab-balances')).toBeNull()
+    expect(screen.queryByTestId('wallet-panel-tab-receive')).toBeNull()
+    expect(screen.queryByTestId('wallet-panel-tab-send')).toBeNull()
+    expect(screen.queryByTestId('wallet-panel-tab-collectibles')).toBeNull()
+    expect(screen.getByTestId('wallet-panel-tab-accounts')).toBeInTheDocument()
   })
 
   // R-#265 §3.2 (preferencia del operador, ajustada el 2026-10-17 tras verlo en

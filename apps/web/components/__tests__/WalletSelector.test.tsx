@@ -372,7 +372,36 @@ describe('WalletSelector (R-#238/R-#244)', () => {
     expect(screen.getByTestId('wallet-connect')).toHaveTextContent(/in-app wallet/i)
     expect(screen.queryByTestId('wallet-open-dialog')).not.toBeInTheDocument()
   })
-  it('con PQ vinculada en el dispositivo ofrece entrar con PQ o con la EOA (R-#327)', async () => {
+  it('con PQ vinculada en el dispositivo ofrece EOA por omisión y PQ experimental como opción (R-#327)', async () => {
+    mocks.status = 'locked'
+    mocks.walletAddress = ADDRESS
+    localStorage.setItem(
+      `learn.tg.wallet.pqLink:${ADDRESS.toLowerCase()}`,
+      JSON.stringify({
+        eoa: ADDRESS.toLowerCase(),
+        pqAddress: `0x${'12'.repeat(20)}`,
+        pqPublicKey: `0x${'ab'.repeat(40)}`,
+        linkedAt: '2026-01-01T00:00:00Z',
+      }),
+    )
+    localStorage.setItem(
+      `learn.tg.wallet.pqSeed:${ADDRESS.toLowerCase()}`,
+      JSON.stringify({ v: 1, salt: 'c2FsdA==', iv: 'aXY=', ct: 'Y3Q=' }),
+    )
+    render(<WalletSelector lang="en" />)
+
+    expect(screen.getByTestId('wallet-pq-choice')).toHaveTextContent(/experimental/i)
+    expect(screen.getByTestId('wallet-open-dialog')).toHaveTextContent(/unlock your in-app wallet/i)
+    expect(screen.getByTestId('wallet-sign-in-pq')).toHaveTextContent(/PQ \(experimental\)/i)
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('wallet-sign-in-pq'))
+    })
+    expect(screen.getByTestId('wallet-dialog-open')).toBeInTheDocument()
+    expect(mocks.dialogPreferred).toBe('pq')
+  })
+
+  it('sin semilla PQ en el dispositivo no ofrece el ingreso PQ', () => {
     mocks.status = 'locked'
     mocks.walletAddress = ADDRESS
     localStorage.setItem(
@@ -386,14 +415,8 @@ describe('WalletSelector (R-#238/R-#244)', () => {
     )
     render(<WalletSelector lang="en" />)
 
-    expect(screen.getByTestId('wallet-pq-choice')).toBeInTheDocument()
-    expect(screen.getByTestId('wallet-open-dialog')).toHaveTextContent(/PQ/i)
-
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('wallet-sign-in-eoa'))
-    })
-    expect(screen.getByTestId('wallet-dialog-open')).toBeInTheDocument()
-    expect(mocks.dialogPreferred).toBe('eoa')
+    expect(screen.queryByTestId('wallet-sign-in-pq')).toBeNull()
+    expect(screen.getByTestId('wallet-open-dialog')).toHaveTextContent(/unlock your in-app wallet/i)
   })
 
   it('con sesión PQ ofrece cambiar a la EOA y pide desbloquear si hace falta (R-#327)', async () => {

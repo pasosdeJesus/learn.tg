@@ -20,6 +20,7 @@ import { useInAppWallet } from '@pasosdejesus/m/wallet/next'
 import { usePublicClient, useWalletClient } from '@/lib/hooks/useWallet'
 import { useWriteContract } from '@/lib/hooks/useWriteContract'
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
+import { PqFundsBlockedNotice } from '@/components/PqFundsBlockedNotice'
 import { useWalletProvider } from '@/lib/hooks/useWalletProvider'
 import { ensureWalletChain, WrongChainError } from '@/lib/ensure-chain'
 import { openInAppWalletDialog } from '@/lib/in-app-wallet-dialog'
@@ -82,7 +83,7 @@ export default function GoodDollarClaimButton({
   lang = 'en',
   buttonText,
 }: GoodDollarClaimButtonProps) {
-  const { address } = useAuthAddress()
+  const { address, walletScheme } = useAuthAddress()
   const { data: session } = useSession()
   const { status: inAppStatus, biometricEnabled } = useInAppWallet()
   const publicClient = usePublicClient()
@@ -374,6 +375,10 @@ export default function GoodDollarClaimButton({
         : action === 'nothing-today'
           ? t('nothingToday')
           : buttonText || t('signUp')
+
+  if (walletScheme === 'pq') {
+    return <PqFundsBlockedNotice lang={lang} />
+  }
 
   return (
     <Button

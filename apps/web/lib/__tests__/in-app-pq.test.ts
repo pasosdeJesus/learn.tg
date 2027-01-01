@@ -2,15 +2,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pqAccountAddress } from 'generated-pq-connect'
 import {
-  cacheMnemonicForSession,
+  cachePqSeedForSession,
   canDerivePq,
-  clearCachedMnemonic,
+  clearCachedPqSeed,
+  clearPqIdentity,
   clearStoredPqLink,
   consumeSignInSchemeOverride,
+  createPqIdentity,
   derivePqIdentity,
-  getCachedMnemonic,
+  getCachedPqSeed,
   getStoredPqLink,
+  hasPqSeed,
   linkPqWithProvider,
+  loadPqSeed,
+  savePqSeed,
   saveStoredPqLink,
   setSignInSchemeOverride,
 } from '@/lib/in-app-pq'
@@ -22,12 +27,12 @@ const EOA = '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266'
 describe('in-app-pq (R-#327)', () => {
   beforeEach(() => {
     localStorage.clear()
-    clearCachedMnemonic()
+    clearCachedPqSeed()
   })
   afterEach(() => {
     vi.unstubAllGlobals()
     localStorage.clear()
-    clearCachedMnemonic()
+    clearCachedPqSeed()
   })
 
   it('sólo acepta frases de 24 palabras para derivar leanSPHINCS', () => {
@@ -49,12 +54,33 @@ describe('in-app-pq (R-#327)', () => {
     expect(again.address).toBe(identity.address)
   })
 
-  it('recuerda la frase en memoria sólo durante la sesión', () => {
-    expect(getCachedMnemonic()).toBeNull()
-    cacheMnemonicForSession(`  ${PHRASE}  `)
-    expect(getCachedMnemonic()).toBe(PHRASE)
-    clearCachedMnemonic()
-    expect(getCachedMnemonic()).toBeNull()
+  it('recuerda la semilla PQ descifrada en memoria sólo durante la sesión', () => {
+    expect(getCachedPqSeed()).toBeNull()
+    cachePqSeedForSession(EOA, `  ${PHRASE}  `)
+    expect(getCachedPqSeed()).toBe(PHRASE)
+    expect(getCachedPqSeed(EOA.toUpperCase())).toBe(PHRASE)
+    expect(getCachedPqSeed('0x' + 'ef'.repeat(20))).toBeNull()
+    clearCachedPqSeed()
+    expect(getCachedPqSeed()).toBeNull()
+  })
+
+  it('crea una identidad PQ opt-in con su propia semilla de 24 palabras', async () => {
+    const created = await createPqIdentity()
+    expect(created.mnemonic.trim().split(/\s+/)).toHaveLength(24)
+    expect(created.identity.publicKey).toMatch(/^0x[0-9a-f]{80}$/)
+    expect(created.identity.address).toBe(pqAccountAddress(created.identity.publicKey).toLowerCase())
+  })
+
+  it('cifra, carga y borra la semilla PQ separada de la EOA', async () => {
+    expect(hasPqSeed(EOA)).toBe(false)
+    await savePqSeed(EOA, PHRASE, 'clave-segura')
+    expect(hasPqSeed(EOA)).toBe(true)
+    expect(getCachedPqSeed(EOA)).toBe(PHRASE)
+    clearCachedPqSeed()
+    expect(await loadPqSeed(EOA, 'clave-segura')).toBe(PHRASE)
+    expect(getCachedPqSeed(EOA)).toBe(PHRASE)
+    clearPqIdentity(EOA)
+    expect(hasPqSeed(EOA)).toBe(false)
   })
 
   it('guarda y lee los metadatos públicos del vínculo EOA ↔ PQ', () => {

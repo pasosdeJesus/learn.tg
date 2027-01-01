@@ -7,7 +7,17 @@ import { createComponentT } from '@/lib/hooks/useTranslation'
 import { signInWithInAppWallet } from '@/lib/in-app-siwe'
 import { signInWithLeanSphincs } from '@/lib/pq-login'
 import { getRpcUrl } from '@/lib/rpc-url'
-import { canDerivePq, derivePqIdentity, linkPqWithProvider } from '@/lib/in-app-pq'
+import {
+  clearCachedPqSeed,
+  clearPqIdentity,
+  createPqIdentity,
+  getCachedPqSeed,
+  getStoredPqLink,
+  linkPqWithProvider,
+  loadPqSeed,
+  savePqSeed,
+} from '@/lib/in-app-pq'
+import { displayWalletAddress } from '@/lib/wallet-display'
 
 export default function WalletTestPage() {
   const params = useParams<{ lang?: string }>()
@@ -17,6 +27,8 @@ export default function WalletTestPage() {
   const [confirm, setConfirm] = useState('')
   const [mnemonic, setMnemonic] = useState('')
   const [recovery, setRecovery] = useState<string | null>(null)
+  const [pqRecovery, setPqRecovery] = useState<string | null>(null)
+  const [pqPassword, setPqPassword] = useState('')
   const [lines, setLines] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
 
@@ -33,9 +45,12 @@ export default function WalletTestPage() {
       unlock: 'Unlock',
       lock: 'Lock',
       signIn: 'Sign in with SIWE',
-      signInPq: 'Sign in with leanSPHINCS',
+      signInPq: 'Create and sign in with experimental PQ identity',
+      signInPqExisting: 'Sign in with existing PQ identity (experimental)',
+      pqPassword: 'Wallet password (encrypts the PQ phrase)',
       remove: 'Delete wallet',
-      recovery: 'Recovery phrase (write it down)',
+      recovery: 'Wallet recovery phrase (12 words, write it down)',
+      pqRecovery: 'Experimental PQ recovery phrase (24 words, write it down)',
       log: 'Log',
       unavailable: 'This page is disabled on the production network.',
     },
@@ -51,9 +66,12 @@ export default function WalletTestPage() {
       unlock: 'Desbloquear',
       lock: 'Bloquear',
       signIn: 'Ingresar con SIWE',
-      signInPq: 'Ingresar con leanSPHINCS',
+      signInPq: 'Crear e ingresar con identidad PQ experimental',
+      signInPqExisting: 'Ingresar con identidad PQ existente (experimental)',
+      pqPassword: 'Clave de la billetera (cifra la frase PQ)',
       remove: 'Borrar billetera',
-      recovery: 'Frase de recuperación (anótala)',
+      recovery: 'Frase de recuperación de la billetera (12 palabras, anótala)',
+      pqRecovery: 'Frase de recuperación PQ experimental (24 palabras, anótala)',
       log: 'Bitácora',
       unavailable: 'Esta página está deshabilitada en la red de producción.',
     },
@@ -97,13 +115,16 @@ export default function WalletTestPage() {
 
   const onLock = () => guarded(async () => {
     await lock()
+    clearCachedPqSeed()
     append('OK wallet locked')
   })
 
   const onRemove = () => guarded(async () => {
     await remove()
     localStorage.removeItem('learn.tg.sessionAddress')
+    clearPqIdentity(walletInfo?.address?.toLowerCase())
     setRecovery(null)
+    setPqRecovery(null)
     append('OK wallet deleted')
   })
 
@@ -114,27 +135,45 @@ export default function WalletTestPage() {
     append(`OK signed in as ${address}`)
   })
 
-  const onSignInPq = () => guarded(async () => {
-    if (!canDerivePq(recovery)) {
-      throw new Error('recovery phrase (24 words) is not available: create the wallet again')
-    }
-    const provider = getProvider(getRpcUrl())
+  const ensureEoaSession = async (provider: ReturnType<typeof getProvider>) => {
     if (!provider) throw new Error('wallet is not unlocked')
-    // En el flujo normal primero se abre sesión con la EOA y se vincula la PQ a
-    // esa misma cuenta; aquí se hace lo mismo para probar el login leanSPHINCS.
     const current = await fetch('/api/auth/session').then((r) => r.json()).catch(() => null)
-    const eoa = walletInfo?.address
-    if (!eoa) throw new Error('wallet address is not available')
     if (!current?.address) {
-      await signInWithInAppWallet(provider)
+      const eoa = await signInWithInAppWallet(provider)
       append(`OK signed in with EOA as ${eoa}`)
     }
-    const identity = await derivePqIdentity(recovery!)
-    const link = await linkPqWithProvider({ provider, walletAddress: eoa, identity })
+  }
+
+  const onSignInPqCreate = () => guarded(async () => {
+    const eoa = walletInfo?.address?.toLowerCase()
+    if (!eoa) throw new Error('wallet address is not available')
+    if (!isValidPassword(pqPassword)) throw new Error('PQ password must be 8+ characters')
+    const provider = getProvider(getRpcUrl())
+    if (!provider) throw new Error('wallet is not unlocked')
+    await ensureEoaSession(provider)
+    const created = await createPqIdentity()
+    setPqRecovery(created.mnemonic)
+    await savePqSeed(eoa, created.mnemonic, pqPassword)
+    const link = await linkPqWithProvider({ provider, walletAddress: eoa, identity: created.identity })
     if (!link.ok) throw new Error(`pq link failed: ${link.reason}`)
-    append(`OK linked PQ ${link.pqAddress}`)
-    const address = await signInWithLeanSphincs(recovery!)
-    append(`OK signed in with leanSPHINCS as ${address}`)
+    append(`OK linked PQ ${displayWalletAddress(link.pqAddress, { tipo: 'pq' })}`)
+    const address = await signInWithLeanSphincs(created.mnemonic)
+    append(`OK signed in with leanSPHINCS as ${displayWalletAddress(address, { scheme: 'pq' })}`)
+  })
+
+  const onSignInPq = () => guarded(async () => {
+    const eoa = walletInfo?.address?.toLowerCase()
+    if (!eoa) throw new Error('wallet address is not available')
+    const stored = getStoredPqLink(eoa)
+    if (!stored) throw new Error('create the experimental PQ identity first')
+    let seed = getCachedPqSeed(eoa)
+    if (!seed) {
+      if (!isValidPassword(pqPassword)) throw new Error('PQ password must be 8+ characters')
+      seed = await loadPqSeed(eoa, pqPassword)
+    }
+    if (!seed) throw new Error('PQ phrase is not stored on this device')
+    const address = await signInWithLeanSphincs(seed)
+    append(`OK signed in with leanSPHINCS as ${displayWalletAddress(address, { scheme: 'pq' })}`)
   })
 
   if (isProductionNetwork) {
@@ -236,6 +275,16 @@ export default function WalletTestPage() {
 
         {status === 'unlocked' && (
           <>
+            <label className="flex flex-col gap-1">
+              {t('pqPassword')}
+              <input
+                type="password"
+                data-testid="wallet-pq-password"
+                value={pqPassword}
+                onChange={(event) => setPqPassword(event.target.value)}
+                className="border px-2 py-1"
+              />
+            </label>
             <button
               type="button"
               data-testid="wallet-signin"
@@ -247,12 +296,21 @@ export default function WalletTestPage() {
             </button>
             <button
               type="button"
+              data-testid="wallet-create-pq"
+              onClick={onSignInPqCreate}
+              disabled={busy || !isValidPassword(pqPassword)}
+              className="px-4 py-2 rounded bg-amber-700 text-white disabled:opacity-50"
+            >
+              {t('signInPq')}
+            </button>
+            <button
+              type="button"
               data-testid="wallet-sign-in-pq"
               onClick={onSignInPq}
               disabled={busy}
-              className="px-4 py-2 rounded bg-emerald-700 text-white disabled:opacity-50"
+              className="px-4 py-2 rounded border border-amber-700 disabled:opacity-50"
             >
-              {t('signInPq')}
+              {t('signInPqExisting')}
             </button>
             <button
               type="button"
@@ -280,6 +338,13 @@ export default function WalletTestPage() {
         <div data-testid="wallet-recovery" className="mb-6 text-sm">
           <p className="font-semibold">{t('recovery')}</p>
           <code>{recovery}</code>
+        </div>
+      )}
+
+      {pqRecovery && (
+        <div data-testid="wallet-pq-recovery" className="mb-6 text-sm">
+          <p className="font-semibold">{t('pqRecovery')}</p>
+          <code>{pqRecovery}</code>
         </div>
       )}
 

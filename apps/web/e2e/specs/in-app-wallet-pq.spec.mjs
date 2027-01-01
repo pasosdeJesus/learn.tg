@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// E2E: leanSPHINCS sign-in on the wallet test page (m REQ/95 E5, learn.tg R-#327).
+// E2E: opt-in PQ identity on the wallet test page (m REQ/97, learn.tg R-#327).
 //
-// Creates the in-app wallet (24-word phrase, needed by leanSPHINCS), signs in with the
-// PQ address (`pqAccountAddress(pqPublicKey)`) and verifies the NextAuth session carries
-// that address.
+// Creates the in-app EOA wallet (12 words), then explicitly creates the experimental
+// PQ identity with its own 24-word seed, links it to the same account and signs in
+// with the PQ address (`pqAccountAddress(pqPublicKey)`), shown with the PQ- prefix.
 //
 // Run: CHROME_PATH=/usr/local/bin/chrome make test-e2e-spec SPEC=in-app-wallet-pq
 import * as fs from 'fs'
@@ -78,25 +78,34 @@ async function main() {
     .$eval('[data-testid="wallet-recovery"] code', (el) => (el.textContent || '').trim())
     .catch(() => '')
   const words = recovery ? recovery.split(/\s+/).length : 0
-  if (words === 24) ok('Wallet created (24-word phrase)')
-  else fail(`Unexpected recovery phrase word count: ${words}`)
+  if (words === 12) ok('Wallet created (12-word EOA phrase)')
+  else fail(`Unexpected recovery phrase word count: ${words} (expected 12)`)
 
-  // leanSPHINCS sign-in: the address is pqAccountAddress(pqPublicKey)
-  await page.click('[data-testid="wallet-sign-in-pq"]')
+  // Explicit opt-in: create the experimental PQ identity with its own 24-word seed.
+  await page.type('[data-testid="wallet-pq-password"]', password)
+  await page.click('[data-testid="wallet-create-pq"]')
   await page.waitForFunction(
     () => document.querySelector('[data-testid="wallet-log"]')?.textContent?.includes('OK signed in with leanSPHINCS'),
     { timeout },
   )
+  const pqRecovery = await page
+    .$eval('[data-testid="wallet-pq-recovery"] code', (el) => (el.textContent || '').trim())
+    .catch(() => '')
+  const pqWords = pqRecovery ? pqRecovery.split(/\s+/).length : 0
+  if (pqWords === 24) ok('PQ identity created (separate 24-word phrase)')
+  else fail(`Unexpected PQ recovery phrase word count: ${pqWords}`)
+
   const session = await page.evaluate(async () => {
     const r = await fetch('/api/auth/session')
     return r.ok ? r.json() : null
   })
   const log = await page.$eval('[data-testid="wallet-log"]', (el) => el.textContent)
-  const pq = (log || '').match(/OK signed in with leanSPHINCS as (0x[0-9a-fA-F]{40})/)?.[1]
+  const pqDisplay = (log || '').match(/OK signed in with leanSPHINCS as (PQ-0x[0-9a-fA-F]{40})/)?.[1]
+  const pq = pqDisplay?.slice(3)
   if (pq && session?.address?.toLowerCase() === pq.toLowerCase()) {
-    ok(`Session cookie is the PQ address: ${short(pq)}`)
+    ok(`Session cookie is the PQ address shown as ${pqDisplay}: ${short(pq)}`)
   } else {
-    fail(`PQ session mismatch: ${JSON.stringify(session).slice(0, 160)} (log=${(log || '').slice(-80)})`)
+    fail(`PQ session mismatch: ${JSON.stringify(session).slice(0, 160)} (log=${(log || '').slice(-120)})`)
   }
 
   const failures = summary(t0)

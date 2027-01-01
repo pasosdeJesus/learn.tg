@@ -3,6 +3,8 @@
 import { useState, useMemo } from 'react'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { useAuthedApi } from '@/lib/hooks/useAuthedApi'
+import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
+import { PqFundsBlockedNotice } from '@/components/PqFundsBlockedNotice'
 import Link from 'next/link'
 
 import { Button } from '@/components/ui/button'
@@ -33,6 +35,7 @@ export function CeloUbiButton({ lang = 'en' }: CeloUbiButtonProps) {
   // render provocaba hydration mismatch y el botón quedaba `disabled` para
   // siempre al cargar la página directamente (p. ej. /donations/lensenia).
   const { wallet: sessionAddress, authedPost } = useAuthedApi()
+  const { walletScheme } = useAuthAddress()
 
   const [claimState, setClaimState] = useState<ClaimStatus>('idle')
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -78,6 +81,7 @@ export function CeloUbiButton({ lang = 'en' }: CeloUbiButtonProps) {
   }), [lang])
 
   const handleClaimClick = async () => {
+    if (walletScheme === 'pq') return
     if (!sessionAddress) {
       setClaimResult({ message: t('mustLogin') })
       setClaimState('error')
@@ -180,6 +184,10 @@ export function CeloUbiButton({ lang = 'en' }: CeloUbiButtonProps) {
       default:
         return null
     }
+  }
+
+  if (walletScheme === 'pq') {
+    return <PqFundsBlockedNotice lang={lang} />
   }
 
   return (

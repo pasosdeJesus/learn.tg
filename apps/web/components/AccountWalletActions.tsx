@@ -7,6 +7,7 @@ import { getExternalProvider, useExternalProvider } from '@/lib/external-provide
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { hasAnotherWallet } from '@/lib/wallet-availability'
+import { openInAppWalletDialog } from '@/lib/in-app-wallet-dialog'
 import { LinkWalletButton } from '@/components/LinkWalletButton'
 import { InviteWalletControl } from '@/components/InviteWalletControl'
 import { HandoverWalletControl } from '@/components/HandoverWalletControl'
@@ -54,11 +55,13 @@ export function AccountWalletActions({
   const t = createComponentT(lang, {
     en: {
       unlock: 'Unlock your in-app wallet',
+      pqManage: 'Experimental PQ identity',
       unlinkWarning:
         'Removing a wallet revokes, on chain, the course credentials (SBT) minted to it. Your account keeps the proof and a verifier can re-mint it to another wallet.',
     },
     es: {
       unlock: 'Desbloquear tu billetera',
+      pqManage: 'Identidad PQ experimental',
       unlinkWarning:
         'Desvincular una billetera revoca en la cadena las credenciales (SBT) de cursos emitidas a ella. La cuenta conserva la prueba y el verificador puede reacuñarla a otra billetera.',
     },
@@ -106,6 +109,17 @@ export function AccountWalletActions({
           className="text-xs"
         >
           {t('unlock')}
+        </Button>
+      )}
+      {(status === 'locked' || status === 'unlocked') && (
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="wallet-pq-manage"
+          onClick={() => openInAppWalletDialog()}
+          className="text-xs"
+        >
+          {t('pqManage')}
         </Button>
       )}
       {showLink && <LinkWalletButton lang={lang} onLinked={onChanged} align="start" />}

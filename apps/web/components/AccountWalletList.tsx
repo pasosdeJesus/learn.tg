@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { fetchAccountWallets, type AccountWallet } from '@/lib/wallet-account'
+import { displayWalletAddress } from '@/lib/wallet-display'
 
 interface AccountWalletListProps {
   lang?: string
@@ -16,8 +17,8 @@ interface AccountWalletListProps {
   inAppAddress?: string
 }
 
-function shortAddress(address: string): string {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`
+function shortAddress(address: string, tipo?: string | null): string {
+  return displayWalletAddress(address, { tipo, short: true })
 }
 
 /**
@@ -41,12 +42,14 @@ export function AccountWalletList({
       empty: 'No wallets found in this account.',
       thisDevice: 'This device',
       inApp: 'In-app',
+      pqBadge: 'PQ (experimental)',
     },
     es: {
       loading: 'Cargando billeteras…',
       empty: 'No se encontraron billeteras en esta cuenta.',
       thisDevice: 'Este dispositivo',
       inApp: 'En la app',
+      pqBadge: 'PQ (experimental)',
     },
   })
 
@@ -83,9 +86,14 @@ export function AccountWalletList({
             className="flex flex-wrap items-center gap-2 rounded-md border p-3"
             data-testid={`account-wallet-${value}`}
           >
-            <span className="font-mono text-sm break-all" title={wallet.billetera}>
-              {shortAddress(wallet.billetera)}
+            <span className="font-mono text-sm break-all" title={displayWalletAddress(wallet.billetera, { tipo: wallet.tipo })}>
+              {shortAddress(wallet.billetera, wallet.tipo)}
             </span>
+            {wallet.tipo === 'pq' && (
+              <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] uppercase text-amber-800" data-testid="account-wallet-pq-badge">
+                {t('pqBadge')}
+              </span>
+            )}
             {session === value && (
               <span className="rounded bg-gray-100 px-2 py-0.5 text-[10px] uppercase text-gray-600">
                 {t('thisDevice')}

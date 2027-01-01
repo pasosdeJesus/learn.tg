@@ -11,6 +11,7 @@ import {
   type WalletPanelWallet,
 } from 'generated-wallet/next'
 import { useInAppWallet } from '@pasosdejesus/m/wallet/next'
+import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 import {
   resolveNetwork,
   SLEARN_ADDRESSES,
@@ -25,6 +26,10 @@ import {
 } from '@/lib/wallet-account'
 import { reconcileDownloadedCourses } from '@/lib/offline-course-db'
 import { AccountWalletActions } from '@/components/AccountWalletActions'
+import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
+import { clearPqIdentity } from '@/lib/in-app-pq'
+import { openInAppWalletDialog } from '@/lib/in-app-wallet-dialog'
+import { displayWalletAddress } from '@/lib/wallet-display'
 
 /**
  * `WalletPanel` de learn.tg — **envoltorio** del panel del motor `wallet` de `m`
@@ -92,9 +97,41 @@ export function WalletPanel({
   const publicClient = usePublicClient()
   const { data: walletClient } = useWalletClient()
   const inApp = useInAppWallet()
+  const { walletScheme } = useAuthAddress()
+  const pqSession = walletScheme === 'pq'
   // Igual que antes: enviar sólo con la billetera **de la aplicación** desbloqueada.
   const unlocked = inApp.status === 'unlocked'
   const [accountWallets, setAccountWallets] = useState<AccountWallet[]>([])
+  // R-#327 / m REQ/97 §5: the account identity hint for unlink is always the EOA
+  // when one exists; a PQ session never uses its address for funds.
+  const unlinkHintAddress = useMemo(() => {
+    if (!pqSession) return address
+    return accountWallets.find((wallet) => (wallet.tipo ?? 'eoa') === 'eoa')?.billetera ?? ''
+  }, [accountWallets, address, pqSession])
+
+  const panelTexts = useMemo(() => (language === 'es'
+    ? {
+        experimental: 'Identidad PQ experimental',
+        blocked:
+          'Esta sesión PQ es experimental: no puede mostrar saldos, recibir, enviar, ver coleccionables ni mover fondos. Cambia a tu billetera EOA para hacer operaciones de dinero.',
+        switchEoa: 'Cambiar a billetera EOA',
+        connected: 'Conectada',
+        disconnect: 'Desconectar',
+        unlink: 'Desvincular',
+        lastHint: 'La cuenta debe conservar al menos una billetera.',
+        pqBadge: 'PQ (experimental)',
+      }
+    : {
+        experimental: 'Experimental PQ identity',
+        blocked:
+          'This PQ session is experimental: it cannot show balances, receive, send, view collectibles or move funds. Switch to your EOA wallet for money operations.',
+        switchEoa: 'Switch to EOA wallet',
+        connected: 'Connected',
+        disconnect: 'Disconnect',
+        unlink: 'Unlink',
+        lastHint: 'The account must keep at least one wallet.',
+        pqBadge: 'PQ (experimental)',
+      }), [language])
 
   // R-#265: la cuenta puede tener N billeteras; se listan al abrir el panel. Si la
   // lectura falla (sin sesión, por ejemplo) se muestra sólo la conectada.
@@ -121,8 +158,14 @@ export function WalletPanel({
   }, [accountWallets, address, unlocked])
 
   const handleUnlink = useCallback(async (walletToUnlink: string) => {
-    const result = await unlinkAccountWalletRequest(address, walletToUnlink)
+    const hint = unlinkHintAddress || address
+    if (!hint) return
+    const removed = accountWallets.find(
+      (wallet) => wallet.billetera.toLowerCase() === walletToUnlink.toLowerCase(),
+    )
+    const result = await unlinkAccountWalletRequest(hint, walletToUnlink)
     if (!result.ok) return
+    if (removed?.tipo === 'pq') clearPqIdentity(hint)
     setAccountWallets(result.wallets)
     // R-#265 §3.3: el servidor revoca las credenciales de la billetera desvinculada.
     // Aquí se actualiza qué billeteras de la cuenta pueden leer cada copia sin conexión.
@@ -130,7 +173,63 @@ export function WalletPanel({
       result.wallets.map((wallet) => wallet.billetera),
       result.usuarioId,
     ).catch(() => {})
-  }, [address])
+  }, [accountWallets, address, unlinkHintAddress])
+
+  const renderWallet = useCallback((wallet: WalletPanelWallet) => {
+    const row = accountWallets.find(
+      (item) => item.billetera.toLowerCase() === wallet.address.toLowerCase(),
+    )
+    const isPq = row?.tipo === 'pq'
+    const canUnlink = wallets.length > 1
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-mono break-all">
+            {displayWalletAddress(wallet.address, { tipo: isPq ? 'pq' : row?.tipo, short: true })}
+          </span>
+          <div className="flex items-center gap-1">
+            {wallet.isConnected && (
+              <span className="rounded bg-gray-100 px-2 py-0.5 text-[10px] uppercase text-gray-600">
+                {panelTexts.connected}
+              </span>
+            )}
+            {wallet.isInApp && (
+              <span className="rounded border px-2 py-0.5 text-[10px] uppercase text-gray-600">
+                in-app
+              </span>
+            )}
+            {isPq && (
+              <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] uppercase text-amber-800">
+                {panelTexts.pqBadge}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {wallet.isConnected && onLock && (
+            <Button
+              variant="outline"
+              size="sm"
+              data-testid={`disconnect-${wallet.address}`}
+              onClick={() => { void onLock() }}
+            >
+              {panelTexts.disconnect}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!canUnlink}
+            title={canUnlink ? undefined : panelTexts.lastHint}
+            data-testid={`unlink-${wallet.address}`}
+            onClick={() => { if (canUnlink) void handleUnlink(wallet.address) }}
+          >
+            {panelTexts.unlink}
+          </Button>
+        </div>
+      </div>
+    )
+  }, [accountWallets, handleUnlink, onLock, panelTexts, wallets.length])
 
   const tokens = useMemo(learnTgTokens, [])
 
@@ -159,20 +258,26 @@ export function WalletPanel({
       messages={MESSAGES[language]}
       open={open}
       onOpenChange={onOpenChange}
-      address={address}
+      address={pqSession ? '' : address}
       wallets={wallets}
       onDisconnect={onLock}
       onUnlink={handleUnlink}
+      renderWallet={renderWallet}
       tokens={tokens}
       // `as never`: el `.d.ts` del motor referencia su propio `viem` (compilado en la
       // copia vendorizada); es la misma versión, pero tsc ve dos identidades.
       publicClient={publicClient as never}
-      walletClient={(unlocked ? (walletClient ?? null) : null) as never}
+      walletClient={(unlocked && !pqSession ? (walletClient ?? null) : null) as never}
       network={process.env.NEXT_PUBLIC_NETWORK}
+      features={pqSession
+        ? { accounts: true, balances: false, receive: false, send: false, collectibles: false }
+        : undefined}
       // R-#265 §3.2 (preferencia del operador, 2026-10-17; ajustada al verla en
       // producción): la cuenta con sus acciones (vincular/invitar) es la **última**
       // pestaña, después de saldos, recibir, enviar y coleccionables.
-      tabOrder={['balances', 'receive', 'send', 'collectibles', 'accounts']}
+      tabOrder={pqSession
+        ? ['accounts']
+        : ['balances', 'receive', 'send', 'collectibles', 'accounts']}
       initialTab={initialTab}
       initialSend={initialSend}
       onSendSuccess={handleSendSuccess}
@@ -180,13 +285,35 @@ export function WalletPanel({
       accountsActions={
         address
           ? (
-            <AccountWalletActions
-              lang={language}
-              onChanged={refreshWallets}
-              onUnlock={onRequestUnlock}
-              showUnlinkWarning
-              onClose={() => onOpenChange(false)}
-            />
+            <>
+              {pqSession && (
+                <div
+                  className="space-y-2 rounded border border-amber-300 bg-amber-50 p-3"
+                  data-testid="wallet-pq-funds-blocked"
+                >
+                  <p className="text-sm font-medium">{panelTexts.experimental}</p>
+                  <p className="text-xs">{panelTexts.blocked}</p>
+                  <p className="break-all font-mono text-xs">
+                    {displayWalletAddress(address, { scheme: 'pq' })}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    data-testid="wallet-pq-switch-eoa"
+                    onClick={() => openInAppWalletDialog({ scheme: 'eoa' })}
+                  >
+                    {panelTexts.switchEoa}
+                  </Button>
+                </div>
+              )}
+              <AccountWalletActions
+                lang={language}
+                onChanged={refreshWallets}
+                onUnlock={onRequestUnlock}
+                showUnlinkWarning
+                onClose={() => onOpenChange(false)}
+              />
+            </>
           )
           : undefined
       }

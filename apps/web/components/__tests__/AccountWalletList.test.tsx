@@ -54,6 +54,19 @@ describe('AccountWalletList (R-#288)', () => {
     await waitFor(() => expect(mocks.fetchAccountWallets).toHaveBeenCalledTimes(2))
   })
 
+  it('marks a PQ wallet with the PQ- prefix and experimental badge', async () => {
+    const PQ = '0x3333333333333333333333333333333333333333'
+    mocks.fetchAccountWallets.mockResolvedValue([
+      ...WALLETS,
+      { id: 3, usuario_id: 7, billetera: PQ, tipo: 'pq', clave_pq: `0x${'ab'.repeat(40)}` },
+    ])
+    render(<AccountWalletList lang="en" address={SESSION} />)
+
+    await waitFor(() => expect(screen.getByTestId(`account-wallet-${PQ}`)).toBeInTheDocument())
+    expect(screen.getByTestId(`account-wallet-${PQ}`)).toHaveTextContent('PQ-0x3333…3333')
+    expect(screen.getByTestId('account-wallet-pq-badge')).toHaveTextContent(/PQ \(experimental\)/i)
+  })
+
   it('says so when the account has no wallets', async () => {
     mocks.fetchAccountWallets.mockResolvedValue([])
     render(<AccountWalletList lang="es" address={SESSION} />)

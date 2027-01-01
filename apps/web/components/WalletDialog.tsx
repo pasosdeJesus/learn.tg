@@ -11,9 +11,11 @@ import {
 } from '@pasosdejesus/m/shadcn-components/ui/dialog'
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 import {
+  useInAppWallet,
   useInAppWalletDialog,
   resolveMessages,
   format,
+  isValidPassword,
   WalletPasswordInput,
   WalletRecoveryStep,
   VERIFY_WORDS,
@@ -21,24 +23,27 @@ import {
   type MessageKey,
   type WalletReactMessages,
 } from '@pasosdejesus/m/wallet/next'
-import { exportMnemonic, type Eip1193Provider } from '@pasosdejesus/m/wallet'
+import { isValidMnemonic, type Eip1193Provider } from '@pasosdejesus/m/wallet'
 import { logger } from '@pasosdejesus/m/debug'
 import { signInWithInAppWallet } from '@/lib/in-app-siwe'
 import { signInWithLeanSphincs } from '@/lib/pq-login'
 import {
-  cacheMnemonicForSession,
   canDerivePq,
-  clearCachedMnemonic,
-  clearStoredPqLink,
+  clearCachedPqSeed,
+  clearPqIdentity,
   consumeSignInSchemeOverride,
+  createPqIdentity,
   derivePqIdentity,
-  getCachedMnemonic,
+  getCachedPqSeed,
   getStoredPqLink,
+  hasPqSeed,
   linkPqWithProvider,
-  saveStoredPqLink,
+  loadPqSeed,
+  savePqSeed,
   type PqIdentity,
 } from '@/lib/in-app-pq'
-import { fetchAccountWallets } from '@/lib/wallet-account'
+import { unlinkAccountWalletRequest } from '@/lib/wallet-account'
+import { displayWalletAddress } from '@/lib/wallet-display'
 import { getRpcUrl } from '@/lib/rpc-url'
 import { clearRestrictedCourseCopies } from '@/lib/offline-course-db'
 
@@ -60,9 +65,8 @@ interface WalletDialogProps {
   /** Dirección de la cookie de sesión: si ya es esta billetera, no se re-firma. */
   sessionAddress?: string
   /**
-   * R-#327: fuerza el esquema del ingreso in-app. Por defecto se usa el que
-   * corresponde a la cuenta (PQ si ya está vinculada y su clave se puede derivar,
-   * EOA si no). El panel lo usa para "cambiar a EOA" antes de pedir la clave.
+   * R-#327 / m REQ/97: `'pq'` only when the user explicitly chose the
+   * experimental PQ sign-in; the default is always the EOA.
    */
   preferredScheme?: 'pq' | 'eoa'
 }
@@ -73,13 +77,13 @@ interface WalletDialogProps {
  * Se apoya en el hook y las primitivas de `@pasosdejesus/m/wallet/next` para no
  * duplicar la lógica de crear/importar/desbloquear/respaldo/biometría, y añade lo
  * propio de learn.tg: la firma SIWE con invitaciones (R-#265), el RPC, la guía de
- * migración, la limpieza de copias del dispositivo (R-#256) y el flujo PQ:
+ * migración, la limpieza de copias del dispositivo (R-#256) y la identidad PQ
+ * experimental (R-#327 / m REQ/97):
  *
- * - al crear/importar/desbloquear una billetera con frase de 24 palabras, deriva
- *   el par leanSPHINCS del mismo seed y vincula su dirección PQ a la cuenta con
- *   una firma EIP-191 de la EOA (`POST /api/wallet/pq-link`);
- * - si el dispositivo ya vincula esa EOA con su PQ, el ingreso empieza por la PQ
- *   (m REQ/93 §3.4.1); un override de un solo uso permite entrar con la EOA.
+ * - la billetera EOA se crea/importa con 12 palabras y es el ingreso por omisión;
+ * - la PQ es un opt-in explícito con su propia semilla de 24 palabras (respaldo
+ *   mostrado una vez, cifrada para la EOA y vinculada con firma EIP-191 de la EOA);
+ * - nunca se crea ni se inicia sesión PQ sin elección explícita del usuario.
  */
 export function WalletDialog({
   lang = 'en',
@@ -110,53 +114,111 @@ export function WalletDialog({
         signingIn: 'Signing in…',
       }), [locale])
 
-  const mnemonicRef = useRef<string | null>(null)
-  const mnemonicPendingRef = useRef<Promise<void> | null>(null)
+  const pq = useMemo(() => (locale === 'es'
+    ? {
+        title: 'Identidad post-cuántica experimental (PQ)',
+        warning:
+          'Experimental: sólo para autenticación e identificación, sin fondos. La dirección PQ puede cambiar; no envíes tokens ni fondos a una dirección PQ. Tu billetera EOA sigue siendo tu cuenta principal.',
+        create: 'Crear identidad PQ (experimental)',
+        restore: 'Restaurar identidad PQ con sus 24 palabras',
+        ownPhrase:
+          'La identidad PQ usa su propia frase de recuperación de 24 palabras. No es la frase de 12 palabras de tu billetera. Anótala una sola vez: si la pierdes, sólo se afecta la identidad PQ, no tu billetera.',
+        passwordLabel: 'Clave de la billetera (para cifrar la frase PQ en este dispositivo)',
+        generate: 'Crear y mostrar frase de 24 palabras',
+        backupTitle: 'Anota tu frase de recuperación PQ de 24 palabras',
+        backupAck:
+          'Anoté estas 24 palabras. Entiendo que son distintas de la frase de mi billetera y que la identidad PQ es experimental.',
+        link: 'Vincular identidad PQ a esta cuenta',
+        linked: 'Identidad PQ vinculada (experimental): {{address}}',
+        signIn: 'Ingresar con PQ (experimental)',
+        signInHint:
+          'Escribe tu clave para descifrar la frase PQ (la huella no deriva la clave PQ).',
+        unlink: 'Desvincular identidad PQ (experimental)',
+        unlinked: 'Identidad PQ desvinculada de esta cuenta y borrada de este dispositivo.',
+        needEoaSession:
+          'Ingresa con tu billetera EOA para gestionar la identidad PQ experimental.',
+        seedMissing:
+          'La frase PQ no está guardada en este dispositivo. Crea una nueva identidad PQ o restáurala con sus 24 palabras.',
+        restoreLabel: 'Frase PQ de 24 palabras',
+        restoreButton: 'Restaurar y vincular',
+        wrongPassword: 'Clave incorrecta.',
+        linkFailed: 'No se pudo vincular la identidad PQ: {{reason}}',
+        passwordInvalid: 'La clave debe tener al menos 8 caracteres.',
+        phraseInvalid: 'La frase PQ debe tener 24 palabras válidas.',
+        pqSessionNotice:
+          'Estás en una sesión PQ experimental. Cambia a tu billetera EOA para esta acción.',
+      }
+    : {
+        title: 'Experimental post-quantum identity (PQ)',
+        warning:
+          'Experimental: authentication and identification only, no funds. The PQ address may change; do not send tokens or funds to a PQ address. Your EOA wallet remains your main account.',
+        create: 'Create PQ identity (experimental)',
+        restore: 'Restore PQ identity with its 24 words',
+        ownPhrase:
+          'The PQ identity uses its own 24-word recovery phrase. It is not the 12-word phrase of your wallet. Save it once: if you lose it, only the PQ identity is affected, not your wallet.',
+        passwordLabel: 'Wallet password (to encrypt the PQ phrase on this device)',
+        generate: 'Create and show 24-word phrase',
+        backupTitle: 'Save your 24-word PQ recovery phrase',
+        backupAck:
+          'I saved these 24 words. I understand they are separate from my wallet phrase and that the PQ identity is experimental.',
+        link: 'Link PQ identity to this account',
+        linked: 'PQ identity linked (experimental): {{address}}',
+        signIn: 'Sign in with PQ (experimental)',
+        signInHint:
+          'Enter your password to decrypt the PQ phrase (the biometric gesture does not derive the PQ key).',
+        unlink: 'Unlink PQ identity (experimental)',
+        unlinked: 'PQ identity unlinked from this account and removed from this device.',
+        needEoaSession: 'Sign in with your EOA wallet to manage the experimental PQ identity.',
+        seedMissing:
+          'The PQ phrase is not stored on this device. Create a new PQ identity or restore it with its 24 words.',
+        restoreLabel: 'PQ 24-word phrase',
+        restoreButton: 'Restore and link',
+        wrongPassword: 'Wrong password.',
+        linkFailed: 'Could not link the PQ identity: {{reason}}',
+        passwordInvalid: 'The password must be at least 8 characters long.',
+        phraseInvalid: 'The PQ phrase must be 24 valid words.',
+        pqSessionNotice:
+          'You are in an experimental PQ session. Switch to your EOA wallet for this action.',
+      }), [locale])
+
   const eoaRef = useRef<string | null>(null)
   const preferredRef = useRef<'pq' | 'eoa' | undefined>(preferredScheme)
   preferredRef.current = preferredScheme
   const [biometricPassword, setBiometricPassword] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [extraBusy, setExtraBusy] = useState(false)
+  const pqDecryptPendingRef = useRef<Promise<void> | null>(null)
+  const [pqView, setPqView] = useState<'none' | 'create' | 'backup' | 'restore' | 'signin'>('none')
+  const [pqBusy, setPqBusy] = useState(false)
+  const [pqError, setPqError] = useState<string | null>(null)
+  const [pqNotice, setPqNotice] = useState<string | null>(null)
+  const [pqPassword, setPqPassword] = useState('')
+  const [pqPhrase, setPqPhrase] = useState<string | null>(null)
+  const [pqIdentity, setPqIdentity] = useState<PqIdentity | null>(null)
+  const [pqBackupAck, setPqBackupAck] = useState(false)
+  const [pqRestorePhrase, setPqRestorePhrase] = useState('')
 
-  const captureMnemonicFromPassword = useCallback(async (password: string): Promise<void> => {
+  const capturePqSeedFromPassword = useCallback(async (password: string): Promise<void> => {
+    const eoa = eoaRef.current
+    if (!eoa || !hasPqSeed(eoa)) return
     try {
-      const phrase = await exportMnemonic(password)
-      mnemonicRef.current = phrase
-      cacheMnemonicForSession(phrase)
+      await loadPqSeed(eoa, password)
     } catch {
-      // Clave privada sin frase o password incorrecto: el desbloqueo normal
-      // mostrará el error; aquí no hay frase PQ que capturar.
+      // Clave incorrecta: el desbloqueo normal mostrará el error; si no hay
+      // semilla descifrada, el ingreso PQ explícito fallará con auth-failed.
     }
   }, [])
 
   const handleInAppSignIn = useCallback(async (provider: Eip1193Provider): Promise<void> => {
     setExtraBusy(true)
     try {
-      if (mnemonicPendingRef.current) {
-        await mnemonicPendingRef.current
-        mnemonicPendingRef.current = null
+      if (pqDecryptPendingRef.current) {
+        await pqDecryptPendingRef.current
+        pqDecryptPendingRef.current = null
       }
 
       const accounts = (await provider.request({ method: 'eth_accounts' })) as string[]
       const eoa = (Array.isArray(accounts) && accounts[0] ? accounts[0] : eoaRef.current || '').toLowerCase()
-      const mnemonic = mnemonicRef.current || getCachedMnemonic()
-      if (mnemonic) {
-        mnemonicRef.current = mnemonic
-        cacheMnemonicForSession(mnemonic)
-      }
-
-      let identity: PqIdentity | null = null
-      if (mnemonic && canDerivePq(mnemonic)) {
-        try {
-          identity = await derivePqIdentity(mnemonic)
-        } catch (error) {
-          logger.error(
-            `pq derive failed: ${error instanceof Error ? error.message : String(error)}`,
-            TAG,
-          )
-        }
-      }
 
       const override = consumeSignInSchemeOverride()
       const preferred = preferredRef.current ?? override ?? undefined
@@ -170,92 +232,33 @@ export function WalletDialog({
             ? 'pq'
             : undefined
 
-      // La sesión ya es de esta cuenta y no se pidió cambiar de esquema: esto es
-      // sólo un desbloqueo (p. ej. desde el panel). Se evita re-firmar y, sobre
-      // todo, bajar una sesión PQ a EOA por no tener la frase en memoria (biometría).
-      if (currentScheme && (!preferred || preferred === currentScheme)) {
-        if (currentScheme === 'eoa' && identity && mnemonic && preferred !== 'eoa') {
-          const wallets = await fetchAccountWallets(eoa)
-          const linked = wallets?.find((wallet) => {
-            if (wallet.billetera.toLowerCase() !== identity!.address) return false
-            return wallet.tipo === 'pq' || (
-              typeof wallet.clave_pq === 'string'
-              && wallet.clave_pq.toLowerCase() === identity!.publicKey
-            )
-          })
-          if (!linked) {
-            const link = await linkPqWithProvider({ provider, walletAddress: eoa, identity })
-            if (!link.ok) logger.error(`pq link failed: ${link.reason}`, TAG)
-          }
+      // La sesión ya es de esta cuenta y no se pidió cambiar de esquema: es sólo
+      // un desbloqueo (p. ej. desde el panel). No se re-firma ni se baja una
+      // sesión PQ a EOA.
+      if (currentScheme && (!preferred || preferred === currentScheme)) return
+
+      // La PQ nunca es el ingreso por omisión (m REQ/97 §1.1): sólo cuando el
+      // usuario la eligió explícitamente en el selector o el diálogo.
+      if (preferred === 'pq') {
+        const seed = getCachedPqSeed(eoa)
+        if (!seed) {
+          logger.error('pq sign-in requested without a decrypted PQ seed', TAG)
+          throw new Error('auth-failed')
         }
-        return
-      }
-
-      const pqKnown = !!identity && !!stored && stored.pqAddress === identity.address
-
-      // 1. Si la cuenta tiene PQ vinculada en este dispositivo (y la frase permite
-      //    derivarla), el ingreso empieza por PQ salvo que se pidió EOA.
-      if (identity && mnemonic && pqKnown && preferred !== 'eoa') {
         try {
-          await signInWithLeanSphincs(mnemonic)
+          await signInWithLeanSphincs(seed)
           return
         } catch (error) {
           logger.error(
-            `pq sign-in failed, falling back to EOA: ${error instanceof Error ? error.message : String(error)}`,
+            `pq sign-in failed: ${error instanceof Error ? error.message : String(error)}`,
             TAG,
           )
+          throw new Error('auth-failed')
         }
       }
 
-      // 2. Ingreso EOA (billetera in-app): crea la cuenta si es nueva o abre la
-      //    existente; es el paso que pide el usuario antes de vincular la PQ.
+      // Ingreso EOA (por omisión): crea la cuenta si es nueva u abre la existente.
       await signInWithInAppWallet(provider, { lang: locale })
-
-      if (!identity || !mnemonic || !eoa || preferred === 'eoa') return
-
-      // 3. Con sesión EOA: ¿la PQ derivada ya está vinculada a esta cuenta?
-      const wallets = await fetchAccountWallets(eoa)
-      const linked = wallets?.find((wallet) => {
-        if (wallet.billetera.toLowerCase() !== identity!.address) return false
-        return wallet.tipo === 'pq' || (
-          typeof wallet.clave_pq === 'string'
-          && wallet.clave_pq.toLowerCase() === identity!.publicKey
-        )
-      })
-
-      if (linked) {
-        if (!pqKnown) {
-          saveStoredPqLink({
-            eoa,
-            pqAddress: identity.address,
-            pqPublicKey: identity.publicKey,
-          })
-          // La vinculación ya existía en el servidor (otro dispositivo o sin
-          // metadatos locales): ahora sí se puede empezar por PQ.
-          try {
-            await signInWithLeanSphincs(mnemonic)
-            return
-          } catch (error) {
-            logger.error(
-              `pq sign-in after link lookup failed: ${error instanceof Error ? error.message : String(error)}`,
-              TAG,
-            )
-          }
-        }
-        return
-      }
-
-      // 4. No está vinculada: la EOA desbloqueada firma (EIP-191) el mensaje que
-      //    asocia su clave pública PQ y la dirección PQ, y se crea la fila PQ de la
-      //    misma cuenta. La sesión actual sigue siendo EOA; en la próxima conexión
-      //    se usará la PQ.
-      if (stored && stored.pqAddress !== identity.address) {
-        clearStoredPqLink(eoa)
-      }
-      const link = await linkPqWithProvider({ provider, walletAddress: eoa, identity })
-      if (!link.ok) {
-        logger.error(`pq link failed: ${link.reason}`, TAG)
-      }
     } finally {
       setExtraBusy(false)
     }
@@ -265,9 +268,8 @@ export function WalletDialog({
     const eoa = eoaRef.current
     localStorage.removeItem(SESSION_ADDRESS_KEY)
     localStorage.removeItem(SESSION_SCHEME_KEY)
-    clearCachedMnemonic()
-    clearStoredPqLink(eoa ?? undefined)
-    mnemonicRef.current = null
+    clearCachedPqSeed()
+    clearPqIdentity(eoa ?? undefined)
     // R-#256 §3.5/§3.6b: sin billetera no quedan copias de cursos de pago ni de
     // contenido sensible en el dispositivo.
     await clearRestrictedCourseCopies().catch(() => {})
@@ -286,7 +288,10 @@ export function WalletDialog({
     sessionAddress: undefined,
     signIn: handleInAppSignIn,
     onSignedIn: () => {
-      // El hook avisa tras firmar y también en el atajo de sesión vigente.
+      // If there was already a session (panel unlock / scheme switch), keep the
+      // dialog open so the unlocked step (with experimental PQ management) stays
+      // usable. A new sign-in or an explicit scheme choice closes it.
+      if (sessionAddress && !preferredRef.current) return
       onOpenChange(false)
     },
     onWalletRemoved: handleWalletRemoved,
@@ -294,12 +299,7 @@ export function WalletDialog({
     logger,
   })
 
-  useEffect(() => {
-    if (dialog.recovery) {
-      mnemonicRef.current = dialog.recovery
-      cacheMnemonicForSession(dialog.recovery)
-    }
-  }, [dialog.recovery])
+  const inApp = useInAppWallet()
 
   useEffect(() => {
     if (dialog.walletInfo?.address) {
@@ -309,9 +309,9 @@ export function WalletDialog({
 
   useEffect(() => {
     if (dialog.status === 'locked' || dialog.status === 'no-wallet') {
-      // La billetera se bloqueó (inactividad, recarga): la frase no debe quedar
-      // en memoria más tiempo del que la billetera está desbloqueada.
-      clearCachedMnemonic()
+      // La billetera se bloqueó (inactividad, recarga): la semilla PQ no debe
+      // quedar en memoria más tiempo del que la billetera está desbloqueada.
+      clearCachedPqSeed()
     }
   }, [dialog.status])
 
@@ -321,17 +321,24 @@ export function WalletDialog({
 
   const eoaAddress = dialog.walletInfo?.address?.toLowerCase()
   const storedPq = getStoredPqLink(eoaAddress)
+  const pqSeedAvailable = hasPqSeed(eoaAddress)
   const sessionAddressLower = sessionAddress?.toLowerCase()
-  // Un desbloqueo sobre una sesión ya abierta de esta cuenta no necesita la frase
+  // Un desbloqueo sobre una sesión ya abierta de esta cuenta no necesita la clave
   // (el hook no re-firma si la sesión es la EOA; aquí también cubrimos la PQ).
   const sessionForThisAccount = !!sessionAddressLower && !!eoaAddress && (
     sessionAddressLower === eoaAddress
     || (!!storedPq && sessionAddressLower === storedPq.pqAddress)
   )
+  const isEoaSession = !!sessionAddressLower && !!eoaAddress && sessionAddressLower === eoaAddress
+  const isPqSession = !!sessionAddressLower && !!storedPq && sessionAddressLower === storedPq.pqAddress
+  // Only an explicit PQ sign-in needs the password to decrypt the PQ seed; the
+  // biometric gesture cannot derive the PQ key (m REQ/97 §6).
   const needsPasswordForPq = dialog.step === 'locked'
+    && preferredScheme === 'pq'
     && !sessionForThisAccount
     && !!storedPq
-    && !getCachedMnemonic()
+    && pqSeedAvailable
+    && !getCachedPqSeed(eoaAddress)
   const gestureOnly = dialog.gestureOnly && !needsPasswordForPq
 
   const msg = (key: MessageKey): string => resolveMessages(locale, messages)[key]
@@ -364,8 +371,195 @@ export function WalletDialog({
 
   const handleOpenChange = (next: boolean) => {
     if (!next && (blocked || extraBusy)) return
-    if (!next) dialog.close()
+    if (!next) {
+      clearCachedPqSeed()
+      dialog.close()
+    }
     onOpenChange(next)
+  }
+
+  const resetPqDraft = () => {
+    setPqPhrase(null)
+    setPqIdentity(null)
+    setPqPassword('')
+    setPqBackupAck(false)
+    setPqRestorePhrase('')
+    setPqError(null)
+  }
+
+  const openPqView = (view: 'create' | 'restore' | 'signin') => {
+    resetPqDraft()
+    setPqNotice(null)
+    setPqView(view)
+  }
+
+  const pqLinkErrorMessage = (error: unknown): string => {
+    const raw = error instanceof Error ? error.message : String(error)
+    if (raw === 'need-eoa-session') return pq.needEoaSession
+    if (raw === 'not-unlocked' || raw === 'no-accounts') return msg('notUnlocked')
+    return format(pq.linkFailed, { reason: raw.replace(/^link-/, '') })
+  }
+
+  const linkPqIdentity = async (
+    identity: PqIdentity,
+    phrase: string,
+    password: string,
+  ): Promise<{ pqAddress: string }> => {
+    const eoa = eoaRef.current || eoaAddress
+    if (!eoa) throw new Error('no-accounts')
+    if (!isEoaSession) throw new Error('need-eoa-session')
+    const provider = inApp.getProvider(getRpcUrl())
+    if (!provider) throw new Error('not-unlocked')
+    await savePqSeed(eoa, phrase, password)
+    const link = await linkPqWithProvider({ provider, walletAddress: eoa, identity })
+    if (!link.ok) {
+      clearPqIdentity(eoa)
+      throw new Error(`link-${link.reason}`)
+    }
+    return { pqAddress: link.pqAddress }
+  }
+
+  const handlePqGenerate = async () => {
+    if (!isValidPassword(pqPassword)) {
+      setPqError(pq.passwordInvalid)
+      return
+    }
+    setPqBusy(true)
+    setPqError(null)
+    try {
+      const created = await createPqIdentity()
+      setPqPhrase(created.mnemonic)
+      setPqIdentity(created.identity)
+      setPqBackupAck(false)
+      setPqView('backup')
+    } catch (error) {
+      logger.error(
+        `pq create failed: ${error instanceof Error ? error.message : String(error)}`,
+        TAG,
+      )
+      setPqError(msg('unknownError'))
+    } finally {
+      setPqBusy(false)
+    }
+  }
+
+  const handlePqLink = async () => {
+    if (!pqIdentity || !pqPhrase || pqBusy) return
+    if (!pqBackupAck) return
+    setPqBusy(true)
+    setPqError(null)
+    try {
+      const result = await linkPqIdentity(pqIdentity, pqPhrase, pqPassword)
+      setPqNotice(format(pq.linked, {
+        address: displayWalletAddress(result.pqAddress, { tipo: 'pq' }),
+      }))
+      resetPqDraft()
+      setPqView('none')
+    } catch (error) {
+      logger.error(
+        `pq link failed: ${error instanceof Error ? error.message : String(error)}`,
+        TAG,
+      )
+      setPqError(pqLinkErrorMessage(error))
+    } finally {
+      setPqBusy(false)
+    }
+  }
+
+  const handlePqRestore = async () => {
+    if (pqBusy) return
+    const phrase = pqRestorePhrase.trim()
+    if (!canDerivePq(phrase) || !(await isValidMnemonic(phrase))) {
+      setPqError(pq.phraseInvalid)
+      return
+    }
+    if (!isValidPassword(pqPassword)) {
+      setPqError(pq.passwordInvalid)
+      return
+    }
+    setPqBusy(true)
+    setPqError(null)
+    try {
+      const identity = await derivePqIdentity(phrase)
+      const result = await linkPqIdentity(identity, phrase, pqPassword)
+      setPqNotice(format(pq.linked, {
+        address: displayWalletAddress(result.pqAddress, { tipo: 'pq' }),
+      }))
+      resetPqDraft()
+      setPqView('none')
+    } catch (error) {
+      logger.error(
+        `pq restore failed: ${error instanceof Error ? error.message : String(error)}`,
+        TAG,
+      )
+      setPqError(pqLinkErrorMessage(error))
+    } finally {
+      setPqBusy(false)
+    }
+  }
+
+  const handlePqSignIn = async () => {
+    if (!eoaAddress || !storedPq || pqBusy) return
+    setPqBusy(true)
+    setPqError(null)
+    try {
+      let seed = getCachedPqSeed(eoaAddress)
+      if (!seed) {
+        if (!isValidPassword(pqPassword)) {
+          setPqError(pq.passwordInvalid)
+          return
+        }
+        try {
+          seed = await loadPqSeed(eoaAddress, pqPassword)
+        } catch {
+          setPqError(pq.wrongPassword)
+          return
+        }
+      }
+      if (!seed) {
+        setPqError(pq.seedMissing)
+        return
+      }
+      await signInWithLeanSphincs(seed)
+      setPqPassword('')
+      onOpenChange(false)
+    } catch (error) {
+      logger.error(
+        `pq sign-in failed: ${error instanceof Error ? error.message : String(error)}`,
+        TAG,
+      )
+      setPqError(msg('authFailed'))
+    } finally {
+      setPqBusy(false)
+    }
+  }
+
+  const handlePqUnlink = async () => {
+    if (!eoaAddress || !storedPq || pqBusy) return
+    if (!isEoaSession) {
+      setPqError(pq.needEoaSession)
+      return
+    }
+    setPqBusy(true)
+    setPqError(null)
+    try {
+      const result = await unlinkAccountWalletRequest(eoaAddress, storedPq.pqAddress)
+      if (!result.ok) {
+        setPqError(format(pq.linkFailed, { reason: result.reason }))
+        return
+      }
+      clearPqIdentity(eoaAddress)
+      setPqNotice(pq.unlinked)
+      setPqView('none')
+    } catch (error) {
+      logger.error(
+        `pq unlink failed: ${error instanceof Error ? error.message : String(error)}`,
+        TAG,
+      )
+      setPqError(msg('unknownError'))
+    } finally {
+      setPqBusy(false)
+    }
   }
 
   const errorText = (code: InAppWalletDialogError | null): string | null => {
@@ -401,14 +595,6 @@ export function WalletDialog({
       void dialog.createWallet()
       return
     }
-    const phrase = dialog.mnemonic.trim()
-    if (phrase) {
-      mnemonicRef.current = phrase
-      cacheMnemonicForSession(phrase)
-    } else {
-      mnemonicRef.current = null
-      clearCachedMnemonic()
-    }
     void dialog.importWallet()
   }
 
@@ -416,14 +602,14 @@ export function WalletDialog({
     event.preventDefault()
     if (dialog.busy) return
     const secret = dialog.password
-    mnemonicPendingRef.current = captureMnemonicFromPassword(secret)
+    pqDecryptPendingRef.current = capturePqSeedFromPassword(secret)
     void dialog.unlock(secret)
   }
 
   const submitUnlockAndEnableBiometric = (event: React.FormEvent) => {
     event.preventDefault()
     if (!dialog.busy && biometricPassword) {
-      mnemonicPendingRef.current = captureMnemonicFromPassword(biometricPassword)
+      pqDecryptPendingRef.current = capturePqSeedFromPassword(biometricPassword)
       void dialog.unlockAndEnableBiometric(biometricPassword)
     }
   }
@@ -652,7 +838,7 @@ export function WalletDialog({
         </p>
       )}
       {renderBiometricState()}
-      {dialog.biometricEnabled && (dialog.passwordFallback || needsPasswordForPq) && (
+      {dialog.biometricEnabled && dialog.passwordFallback && !needsPasswordForPq && (
         <Button
           type="button"
           variant="outline"
@@ -727,10 +913,246 @@ export function WalletDialog({
     </div>
   )
 
+  const renderPqSection = () => {
+    const linkedDisplay = storedPq
+      ? displayWalletAddress(storedPq.pqAddress, { tipo: 'pq' })
+      : null
+    const cachedSeed = getCachedPqSeed(eoaAddress)
+    return (
+      <section
+        data-testid="wallet-pq-section"
+        className="space-y-2 rounded-md border border-amber-300 bg-amber-50/50 p-3"
+      >
+        <p className="text-sm font-medium">{pq.title}</p>
+        <p data-testid="wallet-pq-warning" className="text-xs text-muted-foreground">
+          {pq.warning}
+        </p>
+        {pqError && (
+          <p data-testid="wallet-pq-error" className="text-sm text-destructive">
+            {pqError}
+          </p>
+        )}
+        {pqNotice && (
+          <p data-testid="wallet-pq-notice" className="text-sm text-emerald-700">
+            {pqNotice}
+          </p>
+        )}
+        {!isEoaSession ? (
+          <p data-testid="wallet-pq-need-eoa" className={hintClass}>
+            {isPqSession ? pq.pqSessionNotice : pq.needEoaSession}
+          </p>
+        ) : pqView === 'create' ? (
+          <div className="space-y-2" data-testid="wallet-pq-create-view">
+            <p className={hintClass}>{pq.ownPhrase}</p>
+            <label className="block space-y-1">
+              <span className="text-sm">{pq.passwordLabel}</span>
+              <input
+                type="password"
+                data-testid="wallet-pq-password"
+                value={pqPassword}
+                autoComplete="new-password"
+                onChange={(event) => setPqPassword(event.target.value)}
+                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                data-testid="wallet-pq-generate"
+                onClick={() => { void handlePqGenerate() }}
+                disabled={pqBusy}
+              >
+                {pq.generate}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => { resetPqDraft(); setPqView('none') }} disabled={pqBusy}>
+                {msg('cancel')}
+              </Button>
+            </div>
+          </div>
+        ) : pqView === 'backup' ? (
+          <div className="space-y-2" data-testid="wallet-pq-backup-view">
+            <p className="text-sm font-medium">{pq.backupTitle}</p>
+            <ol
+              data-testid="wallet-pq-recovery-words"
+              className="grid grid-cols-3 gap-1 rounded border bg-background p-2 font-mono text-xs"
+            >
+              {(pqPhrase ?? '').split(/\s+/).filter(Boolean).map((word, index) => (
+                <li key={`${index}-${word}`} className="flex gap-1">
+                  <span className="text-muted-foreground">{index + 1}.</span>
+                  <span>{word}</span>
+                </li>
+              ))}
+            </ol>
+            <label className="flex items-start gap-2 text-xs">
+              <input
+                type="checkbox"
+                data-testid="wallet-pq-backup-ack"
+                checked={pqBackupAck}
+                onChange={(event) => setPqBackupAck(event.target.checked)}
+              />
+              <span>{pq.backupAck}</span>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                data-testid="wallet-pq-link"
+                onClick={() => { void handlePqLink() }}
+                disabled={pqBusy || !pqBackupAck}
+              >
+                {pq.link}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => { resetPqDraft(); setPqView('none') }}
+                disabled={pqBusy}
+              >
+                {msg('cancel')}
+              </Button>
+            </div>
+          </div>
+        ) : pqView === 'restore' ? (
+          <div className="space-y-2" data-testid="wallet-pq-restore-view">
+            <p className={hintClass}>{pq.ownPhrase}</p>
+            <label className="block space-y-1">
+              <span className="text-sm">{pq.restoreLabel}</span>
+              <textarea
+                data-testid="wallet-pq-restore-phrase"
+                value={pqRestorePhrase}
+                onChange={(event) => setPqRestorePhrase(event.target.value)}
+                autoComplete="off"
+                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-sm">{pq.passwordLabel}</span>
+              <input
+                type="password"
+                data-testid="wallet-pq-password"
+                value={pqPassword}
+                autoComplete="new-password"
+                onChange={(event) => setPqPassword(event.target.value)}
+                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                data-testid="wallet-pq-restore-submit"
+                onClick={() => { void handlePqRestore() }}
+                disabled={pqBusy}
+              >
+                {pq.restoreButton}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => { resetPqDraft(); setPqView('none') }} disabled={pqBusy}>
+                {msg('cancel')}
+              </Button>
+            </div>
+          </div>
+        ) : pqView === 'signin' ? (
+          <div className="space-y-2" data-testid="wallet-pq-signin-view">
+            {cachedSeed ? (
+              <p className={hintClass}>{pq.signIn}</p>
+            ) : (
+              <>
+                <p className={hintClass}>{pq.signInHint}</p>
+                <label className="block space-y-1">
+                  <span className="text-sm">{msg('password')}</span>
+                  <input
+                    type="password"
+                    data-testid="wallet-pq-password"
+                    value={pqPassword}
+                    autoComplete="current-password"
+                    onChange={(event) => setPqPassword(event.target.value)}
+                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                  />
+                </label>
+              </>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                data-testid="wallet-pq-sign-in-submit"
+                onClick={() => { void handlePqSignIn() }}
+                disabled={pqBusy}
+              >
+                {pq.signIn}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => { resetPqDraft(); setPqView('none') }} disabled={pqBusy}>
+                {msg('cancel')}
+              </Button>
+            </div>
+          </div>
+        ) : storedPq ? (
+          <div className="space-y-2" data-testid="wallet-pq-linked">
+            <p className="break-all font-mono text-xs">{linkedDisplay}</p>
+            {!pqSeedAvailable && (
+              <p data-testid="wallet-pq-seed-missing" className={hintClass}>
+                {pq.seedMissing}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {pqSeedAvailable && (
+                <Button
+                  type="button"
+                  data-testid="wallet-pq-sign-in"
+                  onClick={() => openPqView('signin')}
+                  disabled={pqBusy}
+                >
+                  {pq.signIn}
+                </Button>
+              )}
+              {!pqSeedAvailable && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="wallet-pq-restore-open"
+                  onClick={() => openPqView('restore')}
+                  disabled={pqBusy}
+                >
+                  {pq.restore}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="wallet-pq-unlink"
+                onClick={() => { void handlePqUnlink() }}
+                disabled={pqBusy}
+              >
+                {pq.unlink}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              data-testid="wallet-pq-create"
+              onClick={() => openPqView('create')}
+              disabled={pqBusy}
+            >
+              {pq.create}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="wallet-pq-restore-open"
+              onClick={() => openPqView('restore')}
+              disabled={pqBusy}
+            >
+              {pq.restore}
+            </Button>
+          </div>
+        )}
+      </section>
+    )
+  }
+
   const renderUnlocked = () => (
     <div className="space-y-3">
       <p data-testid="wallet-address" className="break-all font-mono text-sm">
-        {dialog.walletInfo?.address}
+        {displayWalletAddress(dialog.walletInfo?.address, { scheme: 'eoa' })}
       </p>
       {renderBiometricState()}
       {dialog.canOfferBiometric && (
@@ -776,6 +1198,7 @@ export function WalletDialog({
       >
         {extraBusy ? extra.signingIn : msg('signIn')}
       </Button>
+      {renderPqSection()}
       {deleteSection('deleteWallet')}
     </div>
   )

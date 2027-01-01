@@ -14,7 +14,12 @@
  */
 export const OPEN_IN_APP_WALLET_DIALOG = 'learn-tg:open-in-app-wallet-dialog'
 
-export function openInAppWalletDialog(): void {
+export interface OpenInAppWalletDialogDetail {
+  /** Force the EOA (default) or the experimental PQ scheme for this open. */
+  scheme?: 'eoa' | 'pq'
+}
+
+export function openInAppWalletDialog(detail?: OpenInAppWalletDialogDetail): void {
   if (typeof window === 'undefined') return
-  window.dispatchEvent(new Event(OPEN_IN_APP_WALLET_DIALOG))
+  window.dispatchEvent(new CustomEvent(OPEN_IN_APP_WALLET_DIALOG, { detail: detail ?? {} }))
 }

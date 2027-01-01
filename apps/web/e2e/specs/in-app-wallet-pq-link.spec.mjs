@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// E2E: vínculo EOA ↔ PQ de la billetera in-app y conexión PQ-first con cambio a EOA
-// (R-#327, m REQ/93 §3.4.1).
+// E2E: identidad PQ experimental (opt-in) de la billetera in-app (R-#327, m REQ/97)
 //
-// 1. Crea la billetera in-app (24 palabras) en la cabecera; la sesión queda con la
-//    EOA y la PQ derivada del mismo seed se vincula a la misma cuenta.
-// 2. Al desconectar y volver a "Conectar Billetera", el modal ofrece entrar con PQ
-//    (por omisión) o con la EOA; la sesión arranca por PQ.
-// 3. Desde la cabecera se puede cambiar la sesión PQ a la EOA.
-// 4. Al desconectar de nuevo, "Usar billetera EOA" en el modal entra con la EOA.
+// 1. Crea la billetera in-app EOA de 12 palabras; NO se crea ni vincula PQ.
+// 2. Opt-in explícito: crea la identidad PQ con su propia semilla de 24 palabras,
+//    muestra el respaldo, lo cifra y lo vincula a la cuenta EOA.
+// 3. Al reconectar, el modal ofrece primero la EOA y, como opción secundaria
+//    experimental, el ingreso PQ. La sesión PQ se marca con prefijo PQ-.
+// 4. Desde la cabecera se puede cambiar la sesión PQ a la EOA.
+// 5. Al desconectar de nuevo, la opción primaria del modal entra con la EOA.
 //
 //   CHROME_PATH=/usr/local/bin/chrome IPDES=learn.tg PUERTOPRU=9001 \
 //   CHAIN_ID=11142220 make test-e2e-spec SPEC=in-app-wallet-pq-link
@@ -55,16 +55,15 @@ async function openConnectModal(page) {
       await page.click('[data-testid="connect-wallet"]').catch(() => {})
     }
     await sleep(800)
-    const selector = await page.evaluate(() => {
+    const found = await page.evaluate(() => {
       const dialog = document.querySelector('[role="dialog"]')
-      if (!dialog) return null
-      if (dialog.querySelector('[data-testid="wallet-sign-in-eoa"]')) return 'pq-choice'
-      if (dialog.querySelector('[data-testid="wallet-open-dialog"]')) return 'in-app'
-      return null
-    }).catch(() => null)
-    if (selector) return selector
+      if (!dialog) return false
+      return !!(dialog.querySelector('[data-testid="wallet-open-dialog"]')
+        || dialog.querySelector('[data-testid="wallet-sign-in-pq"]'))
+    }).catch(() => false)
+    if (found) return true
   }
-  return null
+  return false
 }
 
 async function openInAppDialog(page, selector = '[data-testid="wallet-open-dialog"]') {
@@ -109,14 +108,13 @@ async function main() {
     }
   })
 
-  console.log(`Billetera in-app PQ ↔ EOA | ${base}\n`)
+  console.log(`Billetera in-app EOA 12 / PQ 24 opt-in | ${base}\n`)
 
-  // 1. Crear la billetera in-app (24 palabras) y confirmar el respaldo.
+  // 1. Crear la billetera in-app EOA (12 palabras) y confirmar el respaldo.
   await page.goto(`${base}/en`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('[data-testid="wallet-selector"]', { timeout: 90000 })
   await sleep(2500)
-  const kind = await openConnectModal(page)
-  if (kind !== 'in-app') {
+  if (!(await openConnectModal(page))) {
     console.log('[SKIP] el sitio no expone la elección de billetera in-app')
     await browser.close()
     process.exit(0)
@@ -133,22 +131,12 @@ async function main() {
   await chooseWalletProtection(page, { gesture: false })
   await page.waitForSelector('[data-testid="wallet-recovery-words"]', { timeout: 60000 })
   const words = await page.$$eval('[data-testid="wallet-recovery-words"] li', (items) => items.length)
-  if (words === 24) ok('Billetera creada con frase de 24 palabras')
-  else fail(`La frase tuvo ${words} palabras (se esperaban 24)`)
+  if (words === 12) ok('Billetera EOA creada con frase de 12 palabras')
+  else fail(`La frase EOA tuvo ${words} palabras (se esperaban 12)`)
   await completeBackupVerification(page)
 
   const afterCreate = await waitForSession(page, null, 30000)
   if (!afterCreate?.address) {
-    const diag = await page.evaluate(() => {
-      const dialog = document.querySelector('[data-testid="wallet-dialog"]')
-      return {
-        dialog: dialog ? (dialog.innerText || '').replace(/\s+/g, ' ').slice(0, 400) : null,
-        error: document.querySelector('[data-testid="wallet-dialog-error"]')?.textContent || null,
-        verifyError: document.querySelector('[data-testid="wallet-verify-error"]')?.textContent || null,
-        url: location.href,
-      }
-    }).catch((e) => ({ evalError: String(e) }))
-    console.error('  [diag] estado tras el respaldo:', JSON.stringify(diag))
     fail('La creación no dejó sesión NextAuth')
     await browser.close()
     process.exit(1)
@@ -156,37 +144,96 @@ async function main() {
   const eoa = afterCreate.address.toLowerCase()
   ok(`Sesión inicial con la EOA: ${short(eoa)}`)
 
-  const wallets = await page.evaluate(async (addr) => {
+  const readWallets = () => page.evaluate(async (addr) => {
     const res = await fetch(`/api/wallet?walletAddress=${encodeURIComponent(addr)}`)
     return res.ok ? res.json() : null
   }, eoa)
-  const eoaRow = (wallets?.wallets ?? []).find((w) => w.billetera.toLowerCase() === eoa)
-  const pqRow = (wallets?.wallets ?? []).find((w) => w.tipo === 'pq')
-  if (eoaRow && pqRow?.clave_pq && pqAccountAddress(pqRow.clave_pq).toLowerCase() === pqRow.billetera.toLowerCase()) {
-    ok(`PQ vinculada a la misma cuenta: ${short(pqRow.billetera)}`)
+
+  const before = await readWallets()
+  const initialPq = (before?.wallets ?? []).find((w) => w.tipo === 'pq')
+  if ((before?.wallets ?? []).length === 1 && !initialPq) {
+    ok('Al crear la EOA no se creó ni vinculó ninguna identidad PQ')
   } else {
-    fail(`No quedó la PQ vinculada a la cuenta: ${JSON.stringify(wallets?.wallets ?? wallets).slice(0, 300)}`)
+    fail(`Debió haber sólo la billetera EOA: ${JSON.stringify(before?.wallets ?? before).slice(0, 300)}`)
+  }
+  const pill0 = ((await page.$eval('[data-testid="wallet-open-dialog"]', (el) => el.textContent || '')).trim())
+  if (!/^PQ-/.test(pill0)) ok('La sesión EOA no lleva prefijo PQ-')
+  else fail(`La sesión EOA se marcó como PQ: "${pill0}"`)
+
+  // 2. Opt-in explícito: recargar (billetera bloqueada), abrir Cuentas y crear la PQ.
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('[data-testid="wallet-selector"]', { timeout: 90000 })
+  await sleep(1500)
+  await page.click('[data-testid="wallet-open-dialog"]').catch(() => {})
+  await page.waitForSelector('[data-testid="wallet-panel"]', { timeout: 30000 })
+  await page.click('[data-testid="wallet-panel-tab-accounts"]')
+  await sleep(500)
+  if (await exists(page, '[data-testid="wallet-unlock-from-panel"]')) {
+    await page.click('[data-testid="wallet-unlock-from-panel"]')
+    await page.waitForSelector('[data-testid="wallet-dialog"]', { timeout: 30000 })
+    await unlockWithPassword(page)
+  } else if (await exists(page, '[data-testid="wallet-pq-manage"]')) {
+    await page.click('[data-testid="wallet-pq-manage"]')
+    await page.waitForSelector('[data-testid="wallet-dialog"]', { timeout: 30000 })
+  } else {
+    fail('No se encontró el acceso a la identidad PQ experimental')
+  }
+  await page.waitForSelector('[data-testid="wallet-pq-warning"]', { timeout: 30000 })
+  await page.click('[data-testid="wallet-pq-create"]')
+  await page.type('[data-testid="wallet-pq-password"]', password)
+  await page.click('[data-testid="wallet-pq-generate"]')
+  await page.waitForSelector('[data-testid="wallet-pq-recovery-words"]', { timeout: 60000 })
+  const pqWords = await page.$$eval('[data-testid="wallet-pq-recovery-words"] li', (items) => items.length)
+  if (pqWords === 24) ok('Identidad PQ creada con su propia frase de 24 palabras')
+  else fail(`La frase PQ tuvo ${pqWords} palabras (se esperaban 24)`)
+  await page.click('[data-testid="wallet-pq-backup-ack"]')
+  await page.click('[data-testid="wallet-pq-link"]')
+  await page.waitForSelector('[data-testid="wallet-pq-notice"]', { timeout: 60000 })
+  const notice = (await page.$eval('[data-testid="wallet-pq-notice"]', (el) => el.textContent || '')).trim()
+  if (/PQ-0x[0-9a-fA-F]{40}/.test(notice)) ok(`Identidad PQ vinculada: ${notice}`)
+  else fail(`Aviso de vínculo sin dirección PQ-: "${notice}"`)
+
+  const afterLink = await readWallets()
+  const pqRow = (afterLink?.wallets ?? []).find((w) => w.tipo === 'pq')
+  if (pqRow?.clave_pq && pqAccountAddress(pqRow.clave_pq).toLowerCase() === pqRow.billetera.toLowerCase()) {
+    ok(`PQ vinculada a la misma cuenta: PQ-${short(pqRow.billetera)}`)
+  } else {
+    fail(`No quedó la PQ vinculada a la cuenta: ${JSON.stringify(afterLink?.wallets ?? afterLink).slice(0, 300)}`)
   }
   const pq = pqRow?.billetera?.toLowerCase()
-  if (pq && !/^PQ-/.test((await page.$eval('[data-testid="wallet-open-dialog"]', (el) => el.textContent || '')).trim())) {
-    ok('La sesión inicial se muestra como EOA (sin prefijo PQ-)')
-  } else {
-    fail('La sesión inicial se marcó como PQ antes de reconectar')
-  }
+  const pill1 = ((await page.$eval('[data-testid="wallet-open-dialog"]', (el) => el.textContent || '')).trim())
+  if (!/^PQ-/.test(pill1)) ok('Tras vincular, la sesión sigue siendo EOA (sin prefijo PQ-)')
+  else fail('La sesión cambió a PQ sin que el usuario la eligiera')
 
-  // 2. Desconectar y reconectar: el modal ofrece PQ (por omisión) o EOA.
+  // Cerrar diálogo y panel.
+  await page.keyboard.press('Escape').catch(() => {})
+  await sleep(600)
+  await page.keyboard.press('Escape').catch(() => {})
+  await sleep(600)
+
+  // 3. Desconectar y reconectar eligiendo explícitamente la PQ (opción secundaria).
   if (!(await disconnect(page))) {
     fail('No se pudo desconectar la billetera')
     await browser.close()
     process.exit(1)
   }
-  if ((await openConnectModal(page)) !== 'pq-choice') {
-    fail('Al reconectar no se ofreció la elección PQ / EOA')
+  if (!(await openConnectModal(page))) {
+    fail('Al reconectar no se abrió el modal de conexión')
     await browser.close()
     process.exit(1)
   }
-  ok('Al reconectar se ofrecen PQ (primaria) y EOA')
-  if (!(await openInAppDialog(page))) {
+  if (!(await exists(page, '[role="dialog"] [data-testid="wallet-sign-in-pq"]'))) {
+    fail('El modal no ofreció la opción PQ experimental')
+    await browser.close()
+    process.exit(1)
+  }
+  const modalHint = await page.$eval('[role="dialog"] [data-testid="wallet-pq-choice"]', (el) => el.textContent || '')
+  if (/experimental/i.test(modalHint) && /no funds|no tiene fondos|authentication only|sólo para autenticación/i.test(modalHint)) {
+    ok('La opción PQ se presenta como experimental, sólo autenticación y sin fondos')
+  } else {
+    fail(`Falta el aviso experimental en el modal: "${modalHint.slice(0, 160)}"`)
+  }
+  if (!(await openInAppDialog(page, '[data-testid="wallet-sign-in-pq"]'))) {
     fail('No se abrió el diálogo tras elegir PQ')
     await browser.close()
     process.exit(1)
@@ -194,7 +241,7 @@ async function main() {
   await unlockWithPassword(page)
   const pqSession = await waitForSession(page, (s) => s.address.toLowerCase() === pq)
   if (pqSession?.address?.toLowerCase() === pq) {
-    ok(`La sesión arrancó por la PQ: ${short(pq)}`)
+    ok(`La sesión arrancó por la PQ elegida explícitamente: PQ-${short(pq)}`)
   } else {
     fail(`La reconexión no abrió sesión PQ (sesión=${JSON.stringify(pqSession)})`)
   }
@@ -202,9 +249,13 @@ async function main() {
   if (/^PQ-/.test(pill)) ok(`La cabecera marca la sesión PQ: ${pill}`)
   else fail(`La cabecera no marcó la sesión PQ: "${pill}"`)
 
-  // 3. Con la billetera aún desbloqueada, cambiar a la EOA desde la cabecera.
+  // 4. Cambiar a la EOA desde la cabecera.
   if (await exists(page, '[data-testid="wallet-switch-eoa"]')) {
     await page.click('[data-testid="wallet-switch-eoa"]')
+    await sleep(1200)
+    if (await exists(page, '[data-testid="wallet-dialog"]') && await exists(page, '[data-testid="wallet-password"]')) {
+      await unlockWithPassword(page)
+    }
     const eoaSession = await waitForSession(page, (s) => s.address.toLowerCase() === eoa)
     if (eoaSession?.address?.toLowerCase() === eoa) ok('El cambio a EOA reemplazó la sesión')
     else fail(`El cambio a EOA no abrió la sesión EOA (${JSON.stringify(eoaSession)})`)
@@ -212,18 +263,18 @@ async function main() {
     fail('La cabecera no ofreció cambiar de la sesión PQ a la EOA')
   }
 
-  // 4. Desconectar y entrar con la EOA desde el modal.
+  // 5. Desconectar y entrar con la EOA desde la opción primaria del modal.
   if (!(await disconnect(page))) {
     fail('No se pudo desconectar tras cambiar a EOA')
-  } else if ((await openConnectModal(page)) !== 'pq-choice') {
-    fail('El modal no ofreció de nuevo la elección PQ / EOA')
-  } else if (!(await openInAppDialog(page, '[data-testid="wallet-sign-in-eoa"]'))) {
-    fail('No se abrió el diálogo tras elegir EOA')
+  } else if (!(await openConnectModal(page))) {
+    fail('El modal no se abrió de nuevo')
+  } else if (!(await openInAppDialog(page, '[data-testid="wallet-open-dialog"]'))) {
+    fail('No se abrió el diálogo tras elegir la EOA')
   } else {
     await unlockWithPassword(page)
     const eoaAgain = await waitForSession(page, (s) => s.address.toLowerCase() === eoa)
-    if (eoaAgain?.address?.toLowerCase() === eoa) ok('"Usar billetera EOA" entró con la EOA')
-    else fail(`"Usar billetera EOA" no entró con la EOA (${JSON.stringify(eoaAgain)})`)
+    if (eoaAgain?.address?.toLowerCase() === eoa) ok('La opción EOA del modal entró con la EOA')
+    else fail(`La opción EOA no entró con la EOA (${JSON.stringify(eoaAgain)})`)
   }
 
   const failures = summary(t0)

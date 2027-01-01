@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { usePublicClient, useWalletClient } from '@/lib/hooks/useWallet'
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
+import { PqFundsBlockedNotice } from '@/components/PqFundsBlockedNotice'
 import { useAuthedApi } from '@/lib/hooks/useAuthedApi'
 import { type Address, formatUnits } from 'viem'
 import { erc20Abi, parseUserAmountSafe, formatDisplay, safeParseFloat } from '@learn-tg/rewards/lib/donate-utils'
@@ -79,7 +80,7 @@ export function DonateModal({ courseId, target, isOpen, onClose, onSuccess, lang
     ? getTargetRecipient(effectiveTarget)
     : process.env.NEXT_PUBLIC_ADDRESS || '') as Address | undefined
 
-  const { address: rawAddress } = useAuthAddress()
+  const { address: rawAddress, walletScheme } = useAuthAddress()
   // R-#244: tras cargar la página la billetera in-app queda bloqueada (la clave
   // vive solo en memoria), así que estos modales no tienen wallet client aunque
   // el usuario tenga sesión. Antes decían "Connect and sign…", que confunde.
@@ -477,6 +478,7 @@ export function DonateModal({ courseId, target, isOpen, onClose, onSuccess, lang
   )
   const displayError = chainError || paymentError || nativeError
   const donateDisabled = isSubmitting || !hasAnyAmount || ercOverBalance ||
+    walletScheme === 'pq' ||
     // El precio USD desconocido solo bloquea tokens volátiles ERC-20 (p. ej.
     // XAUt0). En CELO nativo el reparto real lo calcula el backend en CELO, así
     // que un fallo del proveedor de precios no debe impedir donar.
@@ -487,6 +489,7 @@ export function DonateModal({ courseId, target, isOpen, onClose, onSuccess, lang
   // Donación en CELO nativo: envía value al backend y llama al verify (el
   // backend valida tx.value y reenvía por sendTransaction).
   const handleNativeDonate = async () => {
+    if (walletScheme === 'pq') return
     if (!address || !walletClient || !recipientAddress) {
       setNativeError(inAppStatus === 'locked'
         ? (biometricEnabled ? t('inAppLockedGesture') : t('inAppLocked'))
@@ -582,6 +585,7 @@ export function DonateModal({ courseId, target, isOpen, onClose, onSuccess, lang
   }
 
   const handleDonateClick = async () => {
+    if (walletScheme === 'pq') return
     diagMark('donateClick', { isNative: isNativePay, target: effectiveTarget?.type })
     // R-#266: pre-flight de red antes de enviar. viem lanza `ChainMismatchError` cuando la
     // billetera está en otra red (una billetera creada en el sitio de desarrollo pagando en
@@ -646,13 +650,19 @@ export function DonateModal({ courseId, target, isOpen, onClose, onSuccess, lang
             <button onClick={closeAll} className="absolute top-3 right-3 text-gray-400 hover:text-gray-600 text-lg leading-none">✕</button>
             <h2 className="text-xl font-semibold mb-4">{tCopy?.title || t('donateToCourse')}</h2>
 
+        {walletScheme === 'pq' && (
+          <div className="mb-4">
+            <PqFundsBlockedNotice lang={lang || 'en'} />
+          </div>
+        )}
+
         {(!address || !walletClient) && inAppStatus !== 'locked' && (
           <div className="text-sm text-amber-800 bg-amber-100 rounded p-3 mb-4" data-testid="wallet-missing">
             {t('createInAppHint')}
             <button
               type="button"
               data-testid="wallet-create-request"
-              onClick={openInAppWalletDialog}
+              onClick={() => openInAppWalletDialog()}
               className="ml-2 underline font-medium"
             >
               {t('createInApp')}
@@ -666,7 +676,7 @@ export function DonateModal({ courseId, target, isOpen, onClose, onSuccess, lang
             <button
               type="button"
               data-testid="wallet-unlock-request"
-              onClick={openInAppWalletDialog}
+              onClick={() => openInAppWalletDialog()}
               className="ml-2 underline font-medium"
             >
               {biometricEnabled ? t('unlockInAppGesture') : t('unlockInApp')}

@@ -131,14 +131,14 @@ The body is overridden with `renderBody` to keep learn.tg's flows.
 | State | UI |
 |-------|----|
 | `no-wallet` | "Connect Wallet" → modal: **Use in-app wallet** (opens `WalletDialog`) plus **Use external wallet** (`ConnectWalletButton`, full chain + SIWE) when a provider exists |
-| `locked` / `unlocked` with a linked PQ (R-#327) | Same modal: **Unlock and sign in with PQ wallet** (primary) plus **Use EOA wallet instead** |
+| `locked` / `unlocked` with a stored PQ identity (R-#327) | Same modal: the primary action is always the **in-app wallet (EOA)**; a secondary **Sign in with PQ (experimental)** option appears with the warning (authentication only, no funds, address may change, do not send tokens to it) |
 | `unlocked` without a session | Same modal: "Sign in with in-app wallet" (opens `WalletDialog`, which runs the SIWE) |
 | unlocked **and** session matches | Short address (prefixed `PQ-` when `walletScheme === 'pq'`) + "Disconnect" (clears `sessionAddress`, locks the wallet, signs out); a PQ session also shows "Use EOA wallet"; the pill opens `WalletPanel` **always** (see below) |
 | wallet browser | The modal lists the external wallet **first** (`data-external-primary="true"` on `[data-testid="wallet-selector"]`), with the in-app one as the alternative and the WebAuthn note |
 
-The modal also offers "import your recovery phrase" (R-#270 §3.1). `WalletDialog` stays
-mounted with a session because it is the only listener of
-`learn.tg:open-in-app-wallet-dialog` (the unlock button of the donation/purchase modals).
+The modal also offers "import your recovery phrase" (R-#270 §3.1). `WalletSelector` listens to
+`learn.tg:open-in-app-wallet-dialog` (the unlock buttons of the donation/purchase modals and the
+Accounts tab "Experimental PQ identity" action).
 
 **The pill always opens the panel** (2026-10-17). The SIWE now goes through
 `signIn('credentials', { redirect: false })` of `next-auth/react`, which refreshes the
@@ -175,39 +175,68 @@ Accounts tab states it (`components/AccountWalletActions.tsx`, `showUnlinkWarnin
 stop accepting the removed wallet (and are deleted only when no wallet of the account can
 read them).
 
-### Post-quantum identity (leanSPHINCS, R-#327)
+### Experimental post-quantum identity (leanSPHINCS, R-#327 / m REQ/97)
 
-`m` REQ/92–95 adds a leanSPHINCS key pair derived from the same 24-word BIP39 phrase as
-the secp256k1 EOA (`m/44'/1272979177'/…`) and a deterministic PQ address,
-`pqAccountAddress(pqPublicKey)` (EIP-8141 counterfactual CREATE2). learn.tg integrates it
-in `lib/in-app-pq.ts`, `lib/pq-login.ts`, `components/WalletDialog.tsx` and
-`components/WalletSelector.tsx`:
+**The EOA is the primary wallet and account identity in learn.tg; the PQ layer is
+experimental and optional.** The in-app EOA is created/imported with **12 words**
+(`configureInAppWallet({ mnemonicWords: 12 })`). The PQ identity is an **explicit opt-in**
+with its **own 24-word seed**, never derived from the 12-word wallet phrase and never
+created or linked automatically. PQ is only for sign-in, identification and
+authentication; it holds no funds and cannot sign on-chain transactions.
 
-- **New in-app wallet:** after creating the 24-word wallet and confirming the backup, the
-  dialog signs in with the EOA and derives the PQ identity from the same phrase. The
-  unlocked in-app provider signs the canonical `buildPqLinkMessage` (EIP-191) and
-  `POST /api/wallet/pq-link` adds the PQ address as another wallet of the same account
-  (`billetera_usuario.tipo = 'pq'`, `clave_pq` = 40-byte public key; `linked_by` = EOA).
-  The initial session stays EOA.
-- **Existing 24-word in-app wallet:** the first EOA unlock with the phrase available does
-  the same link automatically. Wallets imported from a private key or a 12-word phrase
-  cannot derive leanSPHINCS and keep signing in with their EOA.
-- **PQ-first reconnect:** when `localStorage` has `learn.tg.wallet.pqLink:<eoa>` matching
-  the derived PQ address, the connect modal offers "Unlock and sign in with PQ wallet"
-  (primary) and "Use EOA wallet instead"; the unlock starts the NextAuth session with the
-  leanSPHINCS SIWE (`scheme: 'leansphincs'`, `pqPublicKey`) and the session/JWT carries
-  `walletScheme: 'pq'`; the header shows `PQ-0x….`. `WalletLogin` is refused by
-  `authorize()` unless the PQ row is linked (`tipo='pq'` and matching `clave_pq`).
-- **Switch to EOA:** with a PQ session the header shows a "Use EOA wallet" control (and the
-  connect modal offers the EOA path) that signs in with the in-app EOA through the normal
-  SIWE, because until the PQ account contract exists the PQ address has no funds and cannot
-  sign transactions. `WalletDialog` does not re-sign or downgrade a session when it is only
-  opened to unlock the wallet for the panel.
-- **Phrase handling:** the phrase is cached in module memory only while the wallet is
-  unlocked. Password/unlock captures it with `exportMnemonic(password)`; a biometric-only
-  unlock on a fresh page has no phrase, so the dialog asks for the password when PQ is
-  required. `GET /api/wallet` exposes `tipo`/`clave_pq` so the UI never guesses the scheme
-  from the address (both schemes are `0x`+40 hex).
+- **Separate 24-word PQ seed:** `lib/pq-seed.ts` (temporary local implementation,
+  compatible with `PqSeedStore`/`encryptPqSeed`/`decryptPqSeed` that `m` will export in
+  0.53.0) generates `newMnemonic(24)`, encrypts it with PBKDF2-SHA256 600,000 iterations
+  + AES-256-GCM and stores `{ v: 1, salt, iv, ct }` (base64) in `localStorage` under
+  `learn.tg.wallet.pqSeed:<eoa>`. Losing the PQ seed affects only the PQ identity, never
+  the EOA wallet.
+- **Explicit opt-in and link:** from the Accounts tab (or profile) the **Experimental PQ
+  identity** action (`AccountWalletActions`, `wallet-pq-manage`) opens `WalletDialog`. In
+  the unlocked step the dialog warns that PQ is experimental, authentication-only, has no
+  funds and its address may change; the user creates the identity, saves/copies its
+  24-word phrase once and acknowledges the backup. The identity is derived with
+  `pqAccountAddress(pqPublicKey)` (`pqAccountAddress` from `generated-pq-connect`), the
+  encrypted seed is stored for the EOA, and the unlocked in-app EOA signs the canonical
+  `buildPqLinkMessage` (EIP-191) to `POST /api/wallet/pq-link`, which links the PQ address
+  as another wallet of the same account (`billetera_usuario.tipo = 'pq'`, `clave_pq` = 40
+  bytes). The session stays EOA. An existing 24-word PQ phrase can be restored and
+  re-linked on another device.
+- **Explicit PQ sign-in only:** the EOA is the default in the connect modal and in the
+  dialog. PQ sign-in is offered as a secondary, clearly-labelled experimental option when
+  this device has both the public link (`learn.tg.wallet.pqLink:<eoa>`) and the encrypted
+  seed. It needs the wallet password to decrypt the PQ seed (biometric unlock does not
+  derive the PQ key; `m` does not derive leanSPHINCS from its unlocked state yet); the
+  decrypted seed lives only in module memory while the wallet is unlocked and is cleared on
+  lock/close. The leanSPHINCS SIWE (`scheme: 'leansphincs'`, `pqPublicKey`) sets
+  `walletScheme: 'pq'` in the session/JWT and `authorize()` refuses any PQ login unless the
+  linked row exists (`tipo='pq'` and matching `clave_pq`).
+- **`PQ-` display prefix:** every PQ address presented to a person starts with `PQ-`
+  (`lib/wallet-display.ts`: header pill, account wallet list, wallet panel rows/notice,
+  dialogs and the test page). The prefix is display-only: APIs, keys and on-chain values
+  always use the bare `0x` + 40 hex address. The vendored `WalletPanel` has no address
+  prefix prop; the learn.tg wrapper hides its main address and money tabs in a PQ session
+  and shows the prefixed address in its notice.
+- **PQ sessions cannot move money (m REQ/97 §5):** with `walletScheme === 'pq'` the
+  `WalletPanel` wrapper hides balances, receive, send and collectibles (only Accounts
+  remains) and shows a switch-to-EOA notice; `PqFundsBlockedNotice` blocks donations,
+  premium checkout, Celo UBI and GoodDollar claims, explaining why and offering
+  `openInAppWalletDialog({ scheme: 'eoa' })`. The header also shows **Use EOA**, which
+  signs in with the in-app EOA through the normal SIWE. `WalletDialog` does not re-sign or
+  downgrade a session when it is only opened to unlock the wallet for the panel.
+- **Lifecycle:** unlinking the PQ wallet from the dialog or panel clears the local public
+  link and the encrypted seed (`clearPqIdentity`); deleting the wallet clears the PQ
+  identity too. Replacing a PQ identity is unlink + create (or restore with the 24 words).
+  `GET /api/wallet` exposes `tipo`/`clave_pq` so the UI never guesses the scheme from the
+  address (both are `0x` + 40 hex).
+- **Server kill switch:** setting `PQ_EXPERIMENTAL_ENABLED=0` (or `false`) in the API
+  environment makes `POST /api/wallet/pq-link` answer `503` and `authorize()` reject
+  `scheme: 'leansphincs'` logins at runtime; the flag is read by the
+  `apps/web/app/api` submodule and deployed with it. The CSP already includes
+  `'wasm-unsafe-eval'` for `ox/wasm` (see [csp.md](csp.md)).
+- **Production gates still owned by the operator (R-#327):** server-side denial of
+  money/credit API routes when the session wallet is PQ (the client blocks cover the UI),
+  rehearsed migration backup/rollback, rate limits/logs review and the `:9001` deploy/E2E
+  run.
 
 ### LinkWalletButton (`components/LinkWalletButton.tsx`)
 

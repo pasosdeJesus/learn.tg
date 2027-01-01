@@ -12,4 +12,7 @@ configureInAppWallet({
   dbName: 'learn-tg-pdj-wallet',
   destinationsPrefix: 'learn.tg.pdj-wallet.',
   rpName: 'learn.tg',
+  // R-#327 / m REQ/97 §1.1: the primary EOA wallet is created with 12 words. The
+  // experimental PQ identity is an explicit opt-in with its own 24-word seed.
+  mnemonicWords: 12,
 })

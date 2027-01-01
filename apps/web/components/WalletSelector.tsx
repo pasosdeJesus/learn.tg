@@ -14,7 +14,8 @@ import { useExternalProvider } from '@/lib/external-provider'
 import { isWalletBrowser } from '@/lib/wallet-browser'
 import { OPEN_IN_APP_WALLET_DIALOG } from '@/lib/in-app-wallet-dialog'
 import { createComponentT } from '@/lib/hooks/useTranslation'
-import { clearCachedMnemonic, getStoredPqLink } from '@/lib/in-app-pq'
+import { clearCachedPqSeed, getStoredPqLink, hasPqSeed } from '@/lib/in-app-pq'
+import { displayWalletAddress } from '@/lib/wallet-display'
 import { signInWithInAppWallet } from '@/lib/in-app-siwe'
 import { getRpcUrl } from '@/lib/rpc-url'
 
@@ -39,15 +40,15 @@ export function WalletSelector({ lang = 'en' }: WalletSelectorProps) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
   const [switchBusy, setSwitchBusy] = useState(false)
-  // R-#327: cuando la cuenta ya tiene PQ vinculada en este dispositivo, el modal
-  // ofrece entrar con PQ (por omisión) o con la EOA.
+  // R-#327 / m REQ/97: PQ is never the default sign-in. `preferredScheme` is set
+  // only for an explicit PQ choice or an explicit switch to EOA.
   const [preferredScheme, setPreferredScheme] = useState<'pq' | 'eoa' | undefined>(undefined)
   const inAppPqLink = getStoredPqLink(walletInfo?.address)
+  const canSignInPq = !!inAppPqLink && hasPqSeed(walletInfo?.address)
 
-  // La frase para derivar la PQ no debe sobrevivir al bloqueo/borrado de la
-  // billetera (incluido el auto-bloqueo por inactividad).
+  // The decrypted PQ seed must not survive the lock/removal of the wallet.
   useEffect(() => {
-    if (status === 'locked' || status === 'no-wallet') clearCachedMnemonic()
+    if (status === 'locked' || status === 'no-wallet') clearCachedPqSeed()
   }, [status])
   // R-#246: la billetera inyectada se detecta por EIP-6963 (Rabby, MetaMask y
   // OneKey móviles no definen `window.ethereum`), así que ya no se decide durante
@@ -57,7 +58,11 @@ export function WalletSelector({ lang = 'en' }: WalletSelectorProps) {
   // Donation/purchase modals can ask for the wallet to be unlocked
   // (`lib/in-app-wallet-dialog.ts`).
   useEffect(() => {
-    const openFromOutside = () => { setPreferredScheme(undefined); setDialogOpen(true) }
+    const openFromOutside = (event: Event) => {
+      const detail = (event as CustomEvent<{ scheme?: 'pq' | 'eoa' }>).detail
+      setPreferredScheme(detail?.scheme === 'pq' ? 'pq' : detail?.scheme === 'eoa' ? 'eoa' : undefined)
+      setDialogOpen(true)
+    }
     window.addEventListener(OPEN_IN_APP_WALLET_DIALOG, openFromOutside)
     return () => window.removeEventListener(OPEN_IN_APP_WALLET_DIALOG, openFromOutside)
   }, [])
@@ -79,9 +84,9 @@ export function WalletSelector({ lang = 'en' }: WalletSelectorProps) {
       disconnect: 'Disconnect',
       openWallet: 'In-app wallet options',
       walletBrowserNote: 'In this browser the in-app wallet has no fingerprint or Face ID: you would unlock it with the password.',
-      signInPq: 'Unlock and sign in with PQ wallet',
-      signInPqUnlocked: 'Sign in with PQ wallet',
-      pqSignInHint: 'This device has your post-quantum (PQ) wallet linked. You will sign in with it; you can also use your EOA wallet.',
+      signInPq: 'Sign in with PQ (experimental)',
+      signInPqUnlocked: 'Sign in with PQ (experimental)',
+      pqSignInHint: 'This device has an experimental post-quantum (PQ) identity linked. It is for authentication only, holds no funds and its address may change; do not send tokens to it. Your EOA wallet is the main account.',
       useEoa: 'Use EOA wallet instead',
       useEoaShort: 'Use EOA',
     },
@@ -101,9 +106,9 @@ export function WalletSelector({ lang = 'en' }: WalletSelectorProps) {
       disconnect: 'Desconectar',
       openWallet: 'Opciones de la billetera de la aplicación',
       walletBrowserNote: 'En este navegador la billetera de la aplicación no tiene huella ni Face ID: la desbloquearías con la clave.',
-      signInPq: 'Desbloquear e ingresar con billetera PQ',
-      signInPqUnlocked: 'Ingresar con billetera PQ',
-      pqSignInHint: 'Este dispositivo tiene vinculada tu billetera post-cuántica (PQ). Ingresarás con ella; también puedes usar tu billetera EOA.',
+      signInPq: 'Ingresar con PQ (experimental)',
+      signInPqUnlocked: 'Ingresar con PQ (experimental)',
+      pqSignInHint: 'Este dispositivo tiene vinculada una identidad post-cuántica (PQ) experimental. Es sólo para autenticación, no tiene fondos y su dirección puede cambiar; no envíes tokens a ella. Tu billetera EOA es la cuenta principal.',
       useEoa: 'Usar billetera EOA',
       useEoaShort: 'Usar EOA',
     },
@@ -122,7 +127,7 @@ export function WalletSelector({ lang = 'en' }: WalletSelectorProps) {
   const staleSession = !sessionAddress && !!storedAddress
   const shownAddress = sessionAddress || address || undefined
   const shortAddress = shownAddress
-    ? `${walletScheme === 'pq' ? 'PQ-' : ''}${shownAddress.slice(0, 6)}…${shownAddress.slice(-4)}`
+    ? displayWalletAddress(shownAddress, { scheme: walletScheme, short: true })
     : ''
 
   // R-#327: una sesión PQ puede cambiarse a la EOA de la billetera in-app para
@@ -150,7 +155,7 @@ export function WalletSelector({ lang = 'en' }: WalletSelectorProps) {
   const disconnect = useCallback(async () => {
     localStorage.removeItem('learn.tg.sessionAddress')
     localStorage.removeItem('learn.tg.sessionWalletScheme')
-    clearCachedMnemonic()
+    clearCachedPqSeed()
     // R-#256 §3.5/§3.6b: al desconectar no deben quedar en el dispositivo los
     // cursos de pago (el derecho no se puede comprobar) ni los de contenido
     // sensible (el interruptor vive en la sesión).
@@ -283,24 +288,29 @@ export function WalletSelector({ lang = 'en' }: WalletSelectorProps) {
       ctx.close()
       setDialogOpen(true)
     }
-    const inAppAction = hasInAppWallet && inAppPqLink ? (
-      <div className="space-y-2" data-testid="wallet-pq-choice">
-        <p className="text-sm text-gray-600">{t('pqSignInHint')}</p>
+    const inAppAction = hasInAppWallet && canSignInPq ? (
+      <div className="space-y-2">
+        <p className="text-sm text-gray-600">
+          {status === 'locked' ? t('unlockInApp') : t('signInHint')}
+        </p>
         <Button
           className="w-full"
           data-testid="wallet-open-dialog"
-          onClick={() => openInApp(undefined)}
-        >
-          {status === 'locked' ? t('signInPq') : t('signInPqUnlocked')}
-        </Button>
-        <Button
-          className="w-full"
-          variant="outline"
-          data-testid="wallet-sign-in-eoa"
           onClick={() => openInApp('eoa')}
         >
-          {t('useEoa')}
+          {status === 'locked' ? t('unlockInApp') : t('signInInApp')}
         </Button>
+        <div className="space-y-1 rounded border border-amber-300 p-2" data-testid="wallet-pq-choice">
+          <p className="text-xs text-gray-600">{t('pqSignInHint')}</p>
+          <Button
+            className="w-full"
+            variant="outline"
+            data-testid="wallet-sign-in-pq"
+            onClick={() => openInApp('pq')}
+          >
+            {t('signInPq')}
+          </Button>
+        </div>
       </div>
     ) : (
       <div className="space-y-2">

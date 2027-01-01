@@ -10,6 +10,7 @@ import {
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { usePublicClient, useWalletClient } from '@/lib/hooks/useWallet'
 import { useAuthAddress } from '@/lib/hooks/useAuthAddress'
+import { PqFundsBlockedNotice } from '@/components/PqFundsBlockedNotice'
 import { useAuthedApi } from '@/lib/hooks/useAuthedApi'
 import { useContractPayment } from '@/lib/hooks/useContractPayment'
 import { ensureWalletChain, WrongChainError } from '@/lib/ensure-chain'
@@ -128,7 +129,7 @@ export function CheckoutModal({ courseId, lang, isOpen, onClose, onSuccess }: Ch
     },
   }), [lang])
 
-  const { address: rawAddress } = useAuthAddress()
+  const { address: rawAddress, walletScheme } = useAuthAddress()
   const address = rawAddress as Address | undefined
   // R-#244: la billetera in-app queda bloqueada al cargar la página (la clave vive
   // en memoria), así que sin desbloquearla no hay wallet client y el botón de
@@ -349,6 +350,7 @@ export function CheckoutModal({ courseId, lang, isOpen, onClose, onSuccess }: Ch
   // hook limpia estado y error antes de cada intento (el hook del motor no lo hace en
   // `execute`), así el botón vuelve a "Procesando..." sin el mensaje viejo al lado.
   const handlePay = useCallback(async () => {
+    if (walletScheme === 'pq') return
     setChainError(null)
     resetPayment()
     try {
@@ -358,7 +360,7 @@ export function CheckoutModal({ courseId, lang, isOpen, onClose, onSuccess }: Ch
       return
     }
     await executePayment()
-  }, [executePayment, resetPayment, t, walletClient, walletProvider])
+  }, [executePayment, resetPayment, t, walletClient, walletProvider, walletScheme])
 
   if (!isOpen) return null
 
@@ -371,7 +373,7 @@ export function CheckoutModal({ courseId, lang, isOpen, onClose, onSuccess }: Ch
   const networkError = !!paymentError && /failed to fetch|networkerror|network error|rpc (request|error)|httperror|fetch failed|timeout/i.test(paymentError)
   // Sin CELO (menos de 0.01): el modal muestra la guía de inmediato
   const noCelo = celoBalance < 10_000_000_000_000_000n
-  const purchaseDisabled = busy || priceUSDT == null || !canPay || (hasAmount && gasState === 'no-gas')
+  const purchaseDisabled = busy || priceUSDT == null || !canPay || (hasAmount && gasState === 'no-gas') || walletScheme === 'pq'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -413,6 +415,12 @@ export function CheckoutModal({ courseId, lang, isOpen, onClose, onSuccess }: Ch
         ) : (
           <>
             <h3 className="text-lg font-bold mb-4">{t('title')}</h3>
+
+            {walletScheme === 'pq' && (
+              <div className="mb-4">
+                <PqFundsBlockedNotice lang={lang} />
+              </div>
+            )}
 
         <div className="space-y-4 text-sm">
           <p>
@@ -502,7 +510,7 @@ export function CheckoutModal({ courseId, lang, isOpen, onClose, onSuccess }: Ch
             <button
               type="button"
               data-testid="wallet-unlock-request"
-              onClick={openInAppWalletDialog}
+              onClick={() => openInAppWalletDialog()}
               className="ml-2 underline font-medium"
             >
               {biometricEnabled ? t('unlockInAppGesture') : t('unlockInApp')}
@@ -516,7 +524,7 @@ export function CheckoutModal({ courseId, lang, isOpen, onClose, onSuccess }: Ch
             <button
               type="button"
               data-testid="wallet-create-request"
-              onClick={openInAppWalletDialog}
+              onClick={() => openInAppWalletDialog()}
               className="ml-2 underline font-medium"
             >
               {t('createInApp')}

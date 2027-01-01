@@ -60,11 +60,12 @@ not break.
   `usuario` is always the survivor and the action is logged as `admin_wallet_link`.
 - **Unlink** (`POST /api/wallet/unlink`): removes the wallet and **revokes its SBTs** on
   chain; the account always keeps at least one wallet.
-- **PQ link** (`POST /api/wallet/pq-link`, R-#327): the unlocked EOA signs the canonical
-  `buildPqLinkMessage` (EIP-191) naming its 40-byte leanSPHINCS public key and the PQ
-  address `pqAccountAddress(pqPublicKey)`; the server recovers the signer, requires an
-  EOA row of the session account, links the PQ address as another wallet of the same
-  account and stores `tipo='pq'` + `clave_pq`. A PQ login is refused unless that row exists.
+- **PQ link** (`POST /api/wallet/pq-link`, R-#327 / m REQ/97): the unlocked EOA signs the canonical
+  `buildPqLinkMessage` (EIP-191) naming the 40-byte leanSPHINCS public key of the **separate
+  24-word PQ seed** and the PQ address `pqAccountAddress(pqPublicKey)`; the server recovers
+  the signer, requires an EOA row of the session account, links the PQ address as another
+  wallet of the same account and stores `tipo='pq'` + `clave_pq`. A PQ login is refused
+  unless that row exists.
 
 ## 4. Client rules
 
@@ -75,8 +76,9 @@ not break.
   (`null`) is *unknown*, never "in cooldown" or "not paid".
 - Only non-secrets in `localStorage` (`learn.tg.sessionAddress`, the backup confirmation
   flag, `learn.tg.sessionWalletScheme`, `learn.tg.wallet.pqLink:<eoa>` with the public
-  PQ address/key, and the one-shot `learn.tg.wallet.signInScheme`). Never the JWT, never
-  the password, never the 24 words.
+  PQ address/key, `learn.tg.wallet.pqSeed:<eoa>` with the **encrypted** 24-word PQ seed
+  record `{v:1,salt,iv,ct}`, and the one-shot `learn.tg.wallet.signInScheme`). Never the
+  JWT, never the password, never the 12 or 24 words in clear text.
 - The chain comes from `getAppChain()` (`lib/app-chain.ts`); payment modals run the
   pre-flight of `lib/ensure-chain.ts`.
 - SIWE signs the **host you actually visit**: the allowlist is `learn.tg`,
@@ -98,14 +100,20 @@ not break.
   opened with a password (≥ 8 characters, no PIN) or an optional biometric gesture
   (WebAuthn passkey + PRF); the wallet locks on reload and after one idle hour, and a
   lock bumps a generation that invalidates in-flight signatures.
-- **Post-quantum identity (R-#327):** new wallets use 24 words. The leanSPHINCS key pair
-  is re-derived in memory from the same phrase (`pqAccountAddress(pqPublicKey)` is the PQ
-  address); the wallet is linked to its EOA account through `POST /api/wallet/pq-link`.
-  When the device remembers that link, the in-app unlock starts the session **via PQ**
-  (`PQ-` prefix in the header) and offers switching to **EOA** (header button and modal
-  option) for operations that still need secp256k1. The phrase is cached in module memory
-  while unlocked; a biometric-only unlock without the phrase asks for the password to
-  derive the PQ key (m does not derive leanSPHINCS from its unlocked state yet).
+- **Experimental post-quantum identity (R-#327 / m REQ/97):** the **EOA** remains the primary
+  wallet and account identity (profile, progress, rewards, SBTs and payments) and is created
+  with **12 words**. The PQ identity is experimental and an **explicit opt-in** with its own
+  **24-word seed** (`lib/pq-seed.ts`, encrypted in `learn.tg.wallet.pqSeed:<eoa>` with
+  PBKDF2-SHA256 600k + AES-GCM, compatible with `m`'s `PqSeedStore`); it is never derived
+  from the wallet phrase nor created/linked automatically. Linking goes through
+  `POST /api/wallet/pq-link` from the unlocked EOA. PQ sign-in is only offered as a
+  secondary experimental option and needs the password to decrypt the PQ seed; a PQ session
+  (`PQ-` prefix in the header and every presented PQ address) cannot show balances, receive,
+  send, collectibles, donate, pay, claim or transfer — the UI blocks those operations and
+  asks to switch to the **EOA** (header button, modal option or the notice's switch button).
+  The decrypted PQ seed is cached in module memory while unlocked only; a biometric-only
+  unlock does not derive the PQ key (m does not derive leanSPHINCS from its unlocked state
+  yet). Unlinking/deleting clears the local link and encrypted seed.
 - Do not confuse the two schemes: the PQ address is also `0x`+40 hex. Only
   `billetera_usuario.tipo`/`clave_pq` (and the JWT `walletScheme`) distinguish them.
 - **The dialog is mounted only while it is open** (`WalletSelector`). The shared dialog
