@@ -135,6 +135,7 @@ export function WalletDialog({
         ownPhrase:
           'La identidad PQ usa su propia frase de recuperación de 24 palabras. No es la frase de 12 palabras de tu billetera. Anótala una sola vez: si la pierdes, sólo se afecta la identidad PQ, no tu billetera.',
         passwordLabel: 'Clave de la billetera (para cifrar la frase PQ en este dispositivo)',
+        confirmPasswordLabel: 'Confirmar clave de la billetera',
         generate: 'Crear y mostrar frase de 24 palabras',
         backupTitle: 'Anota tu frase de recuperación PQ de 24 palabras',
         backupAck:
@@ -165,6 +166,7 @@ export function WalletDialog({
         wrongPassword: 'Clave incorrecta.',
         linkFailed: 'No se pudo vincular la identidad PQ: {{reason}}',
         passwordInvalid: 'La clave debe tener al menos 8 caracteres.',
+        passwordMismatch: 'Las claves no coinciden.',
         phraseInvalid: 'La frase PQ debe tener 24 palabras válidas.',
         pqSessionNotice:
           'Estás en una sesión PQ experimental. Cambia a tu billetera EOA para esta acción.',
@@ -178,6 +180,7 @@ export function WalletDialog({
         ownPhrase:
           'The PQ identity uses its own 24-word recovery phrase. It is not the 12-word phrase of your wallet. Save it once: if you lose it, only the PQ identity is affected, not your wallet.',
         passwordLabel: 'Wallet password (to encrypt the PQ phrase on this device)',
+        confirmPasswordLabel: 'Confirm wallet password',
         generate: 'Create and show 24-word phrase',
         backupTitle: 'Save your 24-word PQ recovery phrase',
         backupAck:
@@ -207,6 +210,7 @@ export function WalletDialog({
         wrongPassword: 'Wrong password.',
         linkFailed: 'Could not link the PQ identity: {{reason}}',
         passwordInvalid: 'The password must be at least 8 characters long.',
+        passwordMismatch: 'Passwords do not match.',
         phraseInvalid: 'The PQ phrase must be 24 valid words.',
         pqSessionNotice:
           'You are in an experimental PQ session. Switch to your EOA wallet for this action.',
@@ -224,6 +228,7 @@ export function WalletDialog({
   const [pqError, setPqError] = useState<string | null>(null)
   const [pqNotice, setPqNotice] = useState<string | null>(null)
   const [pqPassword, setPqPassword] = useState('')
+  const [pqConfirm, setPqConfirm] = useState('')
   const [pqPhrase, setPqPhrase] = useState<string | null>(null)
   const [pqIdentity, setPqIdentity] = useState<PqIdentity | null>(null)
   const [pqRestorePhrase, setPqRestorePhrase] = useState('')
@@ -416,6 +421,7 @@ export function WalletDialog({
     setPqPhrase(null)
     setPqIdentity(null)
     setPqPassword('')
+    setPqConfirm('')
     setPqRestorePhrase('')
     setPqError(null)
   }
@@ -503,6 +509,10 @@ export function WalletDialog({
   const handlePqGenerate = async () => {
     if (!isValidPassword(pqPassword)) {
       setPqError(pq.passwordInvalid)
+      return
+    }
+    if (pqPassword !== pqConfirm) {
+      setPqError(pq.passwordMismatch)
       return
     }
     setPqBusy(true)
@@ -1080,17 +1090,26 @@ export function WalletDialog({
         ) : pqView === 'create' ? (
           <div className="space-y-2" data-testid="wallet-pq-create-view">
             <p className={hintClass}>{pq.ownPhrase}</p>
-            <label className="block space-y-1">
-              <span className="text-sm">{pq.passwordLabel}</span>
-              <input
-                type="password"
-                data-testid="wallet-pq-password"
-                value={pqPassword}
-                autoComplete="new-password"
-                onChange={(event) => setPqPassword(event.target.value)}
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-              />
-            </label>
+            <WalletPasswordInput
+              label={pq.passwordLabel}
+              value={pqPassword}
+              onChange={setPqPassword}
+              testId="wallet-pq-password"
+              visibilityTestId="wallet-pq-password-visibility"
+              autoComplete="new-password"
+              lang={locale}
+              messages={messages}
+            />
+            <WalletPasswordInput
+              label={pq.confirmPasswordLabel}
+              value={pqConfirm}
+              onChange={setPqConfirm}
+              testId="wallet-pq-password-confirm"
+              visibilityTestId="wallet-pq-password-confirm-visibility"
+              autoComplete="new-password"
+              lang={locale}
+              messages={messages}
+            />
             {dialog.biometricEnabled && (
               <p className="text-xs text-muted-foreground">{pq.biometricNote}</p>
             )}
@@ -1144,17 +1163,16 @@ export function WalletDialog({
                 className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               />
             </label>
-            <label className="block space-y-1">
-              <span className="text-sm">{pq.passwordLabel}</span>
-              <input
-                type="password"
-                data-testid="wallet-pq-password"
-                value={pqPassword}
-                autoComplete="new-password"
-                onChange={(event) => setPqPassword(event.target.value)}
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-              />
-            </label>
+            <WalletPasswordInput
+              label={pq.passwordLabel}
+              value={pqPassword}
+              onChange={setPqPassword}
+              testId="wallet-pq-password"
+              visibilityTestId="wallet-pq-password-visibility"
+              autoComplete="new-password"
+              lang={locale}
+              messages={messages}
+            />
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -1186,17 +1204,16 @@ export function WalletDialog({
             ) : (
               <>
                 <p className={hintClass}>{pq.signInHint}</p>
-                <label className="block space-y-1">
-                  <span className="text-sm">{msg('password')}</span>
-                  <input
-                    type="password"
-                    data-testid="wallet-pq-password"
-                    value={pqPassword}
-                    autoComplete="current-password"
-                    onChange={(event) => setPqPassword(event.target.value)}
-                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                  />
-                </label>
+                <WalletPasswordInput
+                  label={msg('password')}
+                  value={pqPassword}
+                  onChange={setPqPassword}
+                  testId="wallet-pq-password"
+                  visibilityTestId="wallet-pq-password-visibility"
+                  autoComplete="current-password"
+                  lang={locale}
+                  messages={messages}
+                />
               </>
             )}
             <div className="flex flex-wrap gap-2">

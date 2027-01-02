@@ -195,7 +195,9 @@ authentication; it holds no funds and cannot sign on-chain transactions.
   the unlocked step the dialog warns that PQ is experimental, authentication-only, has no
   funds and its address may change; the user creates the identity, saves/copies its
   24-word phrase once and passes the **three-word quiz** (`WalletRecoveryStep`, shared
-  `VERIFY_WORDS`) before the seed is encrypted and linked. The identity is derived with
+  `VERIFY_WORDS`) before the seed is encrypted and linked. The encryption password is
+  entered twice (shared `WalletPasswordInput` with the visibility eye) and a mismatch
+  blocks creation. The identity is derived with
   `pqAccountAddress(pqPublicKey)` (`pqAccountAddress` from `generated-pq-connect`), the
   encrypted seed is stored for the EOA, and the unlocked in-app EOA signs the canonical
   `buildPqLinkMessage` (EIP-191) to `POST /api/wallet/pq-link`, which links the PQ address

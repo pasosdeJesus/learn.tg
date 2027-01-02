@@ -193,6 +193,7 @@ async function main() {
   }
   await page.click('[data-testid="wallet-pq-create"]')
   await page.type('[data-testid="wallet-pq-password"]', password)
+  await page.type('[data-testid="wallet-pq-password-confirm"]', password)
   await page.click('[data-testid="wallet-pq-generate"]')
   await page.waitForSelector('[data-testid="wallet-recovery-words"]', { timeout: 60000 })
   const pqWords = await page.$$eval('[data-testid="wallet-recovery-words"] li', (items) => items.length)

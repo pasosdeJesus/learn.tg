@@ -161,6 +161,8 @@ async function main() {
   else fail(`La sesión EOA se marcó como PQ: "${pill0}"`)
 
   // 2. Opt-in explícito: recargar (billetera bloqueada), abrir Cuentas y crear la PQ.
+  // Se prueba en un viewport móvil estrecho (R-#327 scroll del modal).
+  await page.setViewport({ width: 360, height: 640, isMobile: true, hasTouch: true })
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForSelector('[data-testid="wallet-selector"]', { timeout: 90000 })
   await sleep(1500)
@@ -181,11 +183,48 @@ async function main() {
   await page.waitForSelector('[data-testid="wallet-pq-warning"]', { timeout: 30000 })
   await page.click('[data-testid="wallet-pq-create"]')
   await page.type('[data-testid="wallet-pq-password"]', password)
+  await page.type('[data-testid="wallet-pq-password-confirm"]', password)
   await page.click('[data-testid="wallet-pq-generate"]')
   await page.waitForSelector('[data-testid="wallet-recovery-words"]', { timeout: 60000 })
   const pqWords = await page.$$eval('[data-testid="wallet-recovery-words"] li', (items) => items.length)
   if (pqWords === 24) ok('Identidad PQ creada con su propia frase de 24 palabras')
   else fail(`La frase PQ tuvo ${pqWords} palabras (se esperaban 24)`)
+  const mobileLayout = await page.evaluate(() => {
+    const dialog = document.querySelector('[data-testid="wallet-dialog"]')
+    const words = document.querySelector('[data-testid="wallet-recovery-words"]')
+    const done = document.querySelector('[data-testid="wallet-words-done"]')
+    if (!dialog || !words || !done) return null
+    const dStyle = getComputedStyle(dialog)
+    const wStyle = getComputedStyle(words)
+    const dRect = dialog.getBoundingClientRect()
+    const bRect = done.getBoundingClientRect()
+    const result = {
+      dialogOverflow: dStyle.overflowY,
+      wordsOverflow: wStyle.overflowY,
+      wordsScrollable: words.scrollHeight > words.clientHeight,
+      doneVisible: bRect.top >= 0 && bRect.bottom <= window.innerHeight,
+      dialogScrollable: dialog.scrollHeight > dialog.clientHeight && ['auto', 'scroll'].includes(dStyle.overflowY),
+      dialogBottom: dRect.bottom,
+      doneBottom: bRect.bottom,
+      innerHeight: window.innerHeight,
+    }
+    if (!result.doneVisible) {
+      dialog.scrollTop = dialog.scrollHeight
+      const scrolled = done.getBoundingClientRect()
+      result.doneVisibleAfterScroll = scrolled.top >= 0 && scrolled.bottom <= window.innerHeight
+    }
+    return result
+  })
+  if (mobileLayout?.wordsScrollable && ['auto', 'scroll'].includes(mobileLayout.wordsOverflow)) {
+    ok(`En móvil el panel de 24 palabras tiene barra de desplazamiento (${mobileLayout.wordsOverflow})`)
+  } else {
+    fail(`El panel de palabras no desplaza en móvil: ${JSON.stringify(mobileLayout)}`)
+  }
+  if (mobileLayout?.doneVisible || mobileLayout?.doneVisibleAfterScroll) {
+    ok('El botón para continuar es accesible en móvil')
+  } else {
+    fail(`El botón para continuar no es accesible en móvil: ${JSON.stringify(mobileLayout)}`)
+  }
   await completeBackupVerification(page)
   ok('La identidad PQ pide el quiz de 3 palabras antes de vincularse')
   await page.waitForSelector('[data-testid="wallet-pq-notice"]', { timeout: 60000 })

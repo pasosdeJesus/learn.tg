@@ -358,7 +358,17 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     expect(screen.getByTestId('wallet-pq-warning')).toHaveTextContent(/do not send tokens/i)
 
     fireEvent.click(screen.getByTestId('wallet-pq-create'))
-    fireEvent.change(screen.getByTestId('wallet-pq-password'), { target: { value: 'clave-segura' } })
+    const pqPasswordInput = screen.getByTestId('wallet-pq-password')
+    expect(pqPasswordInput).toHaveAttribute('type', 'password')
+    fireEvent.click(screen.getByTestId('wallet-pq-password-visibility'))
+    expect(pqPasswordInput).toHaveAttribute('type', 'text')
+    fireEvent.change(pqPasswordInput, { target: { value: 'clave-segura' } })
+    fireEvent.change(screen.getByTestId('wallet-pq-password-confirm'), { target: { value: 'otra-clave' } })
+    fireEvent.click(screen.getByTestId('wallet-pq-generate'))
+    expect(screen.getByTestId('wallet-pq-error')).toHaveTextContent(/no coinciden|do not match/i)
+    expect(mocks.createPqIdentity).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByTestId('wallet-pq-password-confirm'), { target: { value: 'clave-segura' } })
     fireEvent.click(screen.getByTestId('wallet-pq-generate'))
 
     await waitFor(() => expect(screen.getByTestId('wallet-recovery-words')).toBeInTheDocument())
