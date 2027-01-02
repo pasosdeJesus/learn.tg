@@ -15,39 +15,38 @@ import {
   useInAppWalletDialog,
   resolveMessages,
   format,
-  isValidPassword,
   WalletPasswordInput,
   WalletRecoveryStep,
   VERIFY_WORDS,
+  PqIdentityPanel,
   type InAppWalletDialogError,
   type MessageKey,
+  type PqIdentityMessages,
   type WalletReactMessages,
 } from '@pasosdejesus/m/wallet/next'
-import { isValidMnemonic, type Eip1193Provider } from '@pasosdejesus/m/wallet'
-import { logger } from '@pasosdejesus/m/debug'
-import { signInWithInAppWallet } from '@/lib/in-app-siwe'
-import { signInWithLeanSphincs } from '@/lib/pq-login'
 import {
-  canDerivePq,
   clearCachedPqSeed,
-  clearPqIdentity,
-  consumeSignInSchemeOverride,
-  createPqIdentity,
-  derivePqIdentity,
   getCachedPqSeed,
+  PqBiometricStore,
+  type Eip1193Provider,
+} from '@pasosdejesus/m/wallet'
+import { logger } from '@pasosdejesus/m/debug'
+import { createPqIdentity, derivePqIdentity, linkPqWithProvider } from 'generated-pq-connect'
+import { signInWithInAppWallet } from '@/lib/in-app-siwe'
+import { signInWithPqIdentity } from '@/lib/pq-sign-in'
+import {
+  clearPqIdentity,
+  clearStoredPqBiometric,
+  consumeSignInSchemeOverride,
   getStoredPqLink,
   hasPqSeed,
-  linkPqWithProvider,
-  loadPqSeed,
-  savePqSeed,
-  type PqIdentity,
-} from '@/lib/in-app-pq'
-import {
-  clearStoredPqBiometric,
   hasStoredPqBiometric,
-  sealPqSeedWithBiometric,
-  unsealPqSeedWithBiometric,
-} from '@/lib/pq-biometric'
+  loadPqSeed,
+  PQ_BIOMETRIC_PREFIX,
+  PQ_LINK_PREFIX,
+  PQ_SEED_PREFIX,
+  pqStorage,
+} from '@/lib/in-app-pq'
 import { unlinkAccountWalletRequest } from '@/lib/wallet-account'
 import { displayWalletAddress } from '@/lib/wallet-display'
 import { getRpcUrl } from '@/lib/rpc-url'
@@ -125,7 +124,7 @@ export function WalletDialog({
         signingIn: 'Signing in…',
       }), [locale])
 
-  const pq = useMemo(() => (locale === 'es'
+  const pqMessages: Partial<PqIdentityMessages> = useMemo(() => (locale === 'es'
     ? {
         title: 'Identidad post-cuántica experimental (PQ)',
         warning:
@@ -138,9 +137,6 @@ export function WalletDialog({
         confirmPasswordLabel: 'Confirmar clave de la billetera',
         generate: 'Crear y mostrar frase de 24 palabras',
         backupTitle: 'Anota tu frase de recuperación PQ de 24 palabras',
-        backupAck:
-          'Anoté estas 24 palabras. Entiendo que son distintas de la frase de mi billetera y que la identidad PQ es experimental.',
-        link: 'Vincular identidad PQ a esta cuenta',
         linked: 'Identidad PQ vinculada (experimental): {{address}}',
         signIn: 'Ingresar con PQ (experimental)',
         signInHint:
@@ -183,9 +179,6 @@ export function WalletDialog({
         confirmPasswordLabel: 'Confirm wallet password',
         generate: 'Create and show 24-word phrase',
         backupTitle: 'Save your 24-word PQ recovery phrase',
-        backupAck:
-          'I saved these 24 words. I understand they are separate from my wallet phrase and that the PQ identity is experimental.',
-        link: 'Link PQ identity to this account',
         linked: 'PQ identity linked (experimental): {{address}}',
         signIn: 'Sign in with PQ (experimental)',
         signInHint:
@@ -223,16 +216,7 @@ export function WalletDialog({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [extraBusy, setExtraBusy] = useState(false)
   const pqDecryptPendingRef = useRef<Promise<void> | null>(null)
-  const [pqView, setPqView] = useState<'none' | 'create' | 'backup' | 'restore' | 'signin'>('none')
   const [pqBusy, setPqBusy] = useState(false)
-  const [pqError, setPqError] = useState<string | null>(null)
-  const [pqNotice, setPqNotice] = useState<string | null>(null)
-  const [pqPassword, setPqPassword] = useState('')
-  const [pqConfirm, setPqConfirm] = useState('')
-  const [pqPhrase, setPqPhrase] = useState<string | null>(null)
-  const [pqIdentity, setPqIdentity] = useState<PqIdentity | null>(null)
-  const [pqRestorePhrase, setPqRestorePhrase] = useState('')
-  const [pqBiometricReady, setPqBiometricReady] = useState(false)
   const autoPqGesture = useRef(false)
   const capturePqSeedFromPassword = useCallback(async (password: string): Promise<void> => {
     const eoa = eoaRef.current
@@ -282,7 +266,7 @@ export function WalletDialog({
           throw new Error('auth-failed')
         }
         try {
-          await signInWithLeanSphincs(seed)
+          await signInWithPqIdentity(seed)
           return
         } catch (error) {
           logger.error(
@@ -356,11 +340,9 @@ export function WalletDialog({
   }, [dialog.step])
 
   const eoaAddress = dialog.walletInfo?.address?.toLowerCase()
-  useEffect(() => {
-    setPqBiometricReady(hasStoredPqBiometric(eoaAddress))
-  }, [eoaAddress])
   const storedPq = getStoredPqLink(eoaAddress)
   const pqSeedAvailable = hasPqSeed(eoaAddress)
+  const pqBiometricReady = hasStoredPqBiometric(eoaAddress)
   const sessionAddressLower = sessionAddress?.toLowerCase()
   // Un desbloqueo sobre una sesión ya abierta de esta cuenta no necesita la clave
   // (el hook no re-firma si la sesión es la EOA; aquí también cubrimos la PQ).
@@ -417,272 +399,37 @@ export function WalletDialog({
     onOpenChange(next)
   }
 
-  const resetPqDraft = () => {
-    setPqPhrase(null)
-    setPqIdentity(null)
-    setPqPassword('')
-    setPqConfirm('')
-    setPqRestorePhrase('')
-    setPqError(null)
-  }
-
-  const openPqView = (view: 'create' | 'restore' | 'signin') => {
-    resetPqDraft()
-    setPqNotice(null)
-    setPqView(view)
-  }
-
-  const pqLinkErrorMessage = (error: unknown): string => {
-    const raw = error instanceof Error ? error.message : String(error)
-    if (raw === 'need-eoa-session') return pq.needEoaSession
-    if (raw === 'not-unlocked' || raw === 'no-accounts') return msg('notUnlocked')
-    return format(pq.linkFailed, { reason: raw.replace(/^link-/, '') })
-  }
-
-  const linkPqIdentity = async (
-    identity: PqIdentity,
-    phrase: string,
-    password: string,
-  ): Promise<{ pqAddress: string }> => {
-    const eoa = eoaRef.current || eoaAddress
-    if (!eoa) throw new Error('no-accounts')
-    if (!isEoaSession) throw new Error('need-eoa-session')
-    const provider = inApp.getProvider(getRpcUrl())
-    if (!provider) throw new Error('not-unlocked')
-    await savePqSeed(eoa, phrase, password)
-    const link = await linkPqWithProvider({ provider, walletAddress: eoa, identity })
-    if (!link.ok) {
-      clearPqIdentity(eoa)
-      throw new Error(`link-${link.reason}`)
-    }
-    return { pqAddress: link.pqAddress }
-  }
-
-  const trySealPqBiometric = useCallback(async (
-    eoa: string,
-    pqAddress: string,
-    phrase: string,
-  ): Promise<'ok' | 'unavailable' | 'failed'> => {
-    try {
-      const sealed = await sealPqSeedWithBiometric(eoa, pqAddress, phrase)
-      if (!sealed) return 'unavailable'
-      setPqBiometricReady(true)
-      return 'ok'
-    } catch (error) {
-      logger.error(
-        `pq biometric seal skipped: ${error instanceof Error ? error.message : String(error)}`,
-        TAG,
-      )
-      return 'failed'
-    }
-  }, [])
-
   const handlePqBiometricSignIn = useCallback(async (): Promise<void> => {
     if (!eoaAddress || !storedPq || pqBusy) return
+    const storage = pqStorage()
+    if (!storage) return
     setPqBusy(true)
-    setPqError(null)
     try {
-      const sealed = await unsealPqSeedWithBiometric(eoaAddress)
+      const sealed = await new PqBiometricStore(storage, PQ_BIOMETRIC_PREFIX).unseal(eoaAddress)
       if (!sealed) {
-        setPqError(pq.biometricUnavailable)
+        logger.error('pq biometric record unavailable', TAG)
         return
       }
       if (sealed.pqAddress !== storedPq.pqAddress.toLowerCase()) {
         logger.error('pq biometric seed address mismatch', TAG)
-        setPqError(pq.biometricFailed)
         return
       }
-      await signInWithLeanSphincs(sealed.mnemonic)
-      setPqPassword('')
+      await signInWithPqIdentity(sealed.mnemonic)
       onOpenChange(false)
     } catch (error) {
       logger.error(
         `pq biometric sign-in failed: ${error instanceof Error ? error.message : String(error)}`,
         TAG,
       )
-      setPqError(pq.biometricFailed)
     } finally {
       setPqBusy(false)
     }
-  }, [eoaAddress, onOpenChange, pq, pqBusy, storedPq])
-
-  const handlePqGenerate = async () => {
-    if (!isValidPassword(pqPassword)) {
-      setPqError(pq.passwordInvalid)
-      return
-    }
-    if (pqPassword !== pqConfirm) {
-      setPqError(pq.passwordMismatch)
-      return
-    }
-    setPqBusy(true)
-    setPqError(null)
-    try {
-      const created = await createPqIdentity()
-      setPqPhrase(created.mnemonic)
-      setPqIdentity(created.identity)
-      setPqView('backup')
-    } catch (error) {
-      logger.error(
-        `pq create failed: ${error instanceof Error ? error.message : String(error)}`,
-        TAG,
-      )
-      setPqError(msg('unknownError'))
-    } finally {
-      setPqBusy(false)
-    }
-  }
-
-  const handlePqBackupDone = async () => {
-    if (!pqIdentity || !pqPhrase || pqBusy) return
-    setPqBusy(true)
-    setPqError(null)
-    try {
-      const result = await linkPqIdentity(pqIdentity, pqPhrase, pqPassword)
-      const eoa = eoaRef.current || eoaAddress
-      if (eoa && dialog.biometricEnabled) {
-        await trySealPqBiometric(eoa, result.pqAddress, pqPhrase)
-      }
-      setPqNotice(format(pq.linked, {
-        address: displayWalletAddress(result.pqAddress, { tipo: 'pq' }),
-      }))
-      resetPqDraft()
-      setPqView('none')
-    } catch (error) {
-      logger.error(
-        `pq link failed: ${error instanceof Error ? error.message : String(error)}`,
-        TAG,
-      )
-      setPqError(pqLinkErrorMessage(error))
-    } finally {
-      setPqBusy(false)
-    }
-  }
-
-  const handlePqRestore = async () => {
-    if (pqBusy) return
-    const phrase = pqRestorePhrase.trim()
-    if (!canDerivePq(phrase) || !(await isValidMnemonic(phrase))) {
-      setPqError(pq.phraseInvalid)
-      return
-    }
-    if (!isValidPassword(pqPassword)) {
-      setPqError(pq.passwordInvalid)
-      return
-    }
-    setPqBusy(true)
-    setPqError(null)
-    try {
-      const identity = await derivePqIdentity(phrase)
-      const result = await linkPqIdentity(identity, phrase, pqPassword)
-      const eoa = eoaRef.current || eoaAddress
-      if (eoa && dialog.biometricEnabled) {
-        await trySealPqBiometric(eoa, result.pqAddress, phrase)
-      }
-      setPqNotice(format(pq.linked, {
-        address: displayWalletAddress(result.pqAddress, { tipo: 'pq' }),
-      }))
-      resetPqDraft()
-      setPqView('none')
-    } catch (error) {
-      logger.error(
-        `pq restore failed: ${error instanceof Error ? error.message : String(error)}`,
-        TAG,
-      )
-      setPqError(pqLinkErrorMessage(error))
-    } finally {
-      setPqBusy(false)
-    }
-  }
-
-  const handlePqSignIn = async () => {
-    if (!eoaAddress || !storedPq || pqBusy) return
-    setPqBusy(true)
-    setPqError(null)
-    try {
-      let seed = getCachedPqSeed(eoaAddress)
-      if (!seed) {
-        if (!isValidPassword(pqPassword)) {
-          setPqError(pq.passwordInvalid)
-          return
-        }
-        try {
-          seed = await loadPqSeed(eoaAddress, pqPassword)
-        } catch {
-          setPqError(pq.wrongPassword)
-          return
-        }
-      }
-      if (!seed) {
-        setPqError(pq.seedMissing)
-        return
-      }
-      await signInWithLeanSphincs(seed)
-      setPqPassword('')
-      onOpenChange(false)
-    } catch (error) {
-      logger.error(
-        `pq sign-in failed: ${error instanceof Error ? error.message : String(error)}`,
-        TAG,
-      )
-      setPqError(msg('authFailed'))
-    } finally {
-      setPqBusy(false)
-    }
-  }
-
-  const handlePqUnlink = async () => {
-    if (!eoaAddress || !storedPq || pqBusy) return
-    if (!isEoaSession) {
-      setPqError(pq.needEoaSession)
-      return
-    }
-    setPqBusy(true)
-    setPqError(null)
-    try {
-      const result = await unlinkAccountWalletRequest(eoaAddress, storedPq.pqAddress)
-      if (!result.ok) {
-        setPqError(format(pq.linkFailed, { reason: result.reason }))
-        return
-      }
-      clearPqIdentity(eoaAddress)
-      setPqBiometricReady(false)
-      setPqNotice(pq.unlinked)
-      setPqView('none')
-    } catch (error) {
-      logger.error(
-        `pq unlink failed: ${error instanceof Error ? error.message : String(error)}`,
-        TAG,
-      )
-      setPqError(msg('unknownError'))
-    } finally {
-      setPqBusy(false)
-    }
-  }
-
-  const handlePqProtectBiometric = async () => {
-    if (!eoaAddress || !storedPq || pqBusy) return
-    const seed = getCachedPqSeed(eoaAddress)
-    if (!seed) {
-      setPqError(pq.biometricUnavailable)
-      return
-    }
-    setPqBusy(true)
-    setPqError(null)
-    try {
-      const status = await trySealPqBiometric(eoaAddress, storedPq.pqAddress, seed)
-      if (status === 'ok') setPqNotice(pq.biometricSaved)
-      else setPqError(status === 'unavailable' ? pq.biometricUnavailable : pq.biometricFailed)
-    } finally {
-      setPqBusy(false)
-    }
-  }
+  }, [eoaAddress, onOpenChange, pqBusy, storedPq])
 
   const handleDisableBiometric = async () => {
     await dialog.disableBiometric()
     const eoa = eoaRef.current || eoaAddress
     clearStoredPqBiometric(eoa ?? undefined)
-    setPqBiometricReady(false)
   }
 
   useEffect(() => {
@@ -969,7 +716,7 @@ export function WalletDialog({
       </p>
       {needsPasswordForPq && (
         <p data-testid="wallet-pq-password-hint" className={hintClass}>
-          {pqBiometricReady ? pq.biometricHint : extra.pqPasswordHint}
+          {pqBiometricReady ? pqMessages.biometricHint : extra.pqPasswordHint}
         </p>
       )}
       {preferredScheme === 'pq' && pqBiometricReady && storedPq && (
@@ -980,7 +727,7 @@ export function WalletDialog({
           onClick={() => { void handlePqBiometricSignIn() }}
           disabled={dialog.busy || pqBusy}
         >
-          {pq.biometricUnlock}
+          {pqMessages.biometricUnlock}
         </Button>
       )}
       {renderBiometricState()}
@@ -1059,254 +806,6 @@ export function WalletDialog({
     </div>
   )
 
-  const renderPqSection = () => {
-    const linkedDisplay = storedPq
-      ? displayWalletAddress(storedPq.pqAddress, { tipo: 'pq' })
-      : null
-    const cachedSeed = getCachedPqSeed(eoaAddress)
-    return (
-      <section
-        data-testid="wallet-pq-section"
-        className="space-y-2 rounded-md border border-amber-300 bg-amber-50/50 p-3"
-      >
-        <p className="text-sm font-medium">{pq.title}</p>
-        <p data-testid="wallet-pq-warning" className="text-xs text-muted-foreground">
-          {pq.warning}
-        </p>
-        {pqError && (
-          <p data-testid="wallet-pq-error" className="text-sm text-destructive">
-            {pqError}
-          </p>
-        )}
-        {pqNotice && (
-          <p data-testid="wallet-pq-notice" className="text-sm text-emerald-700">
-            {pqNotice}
-          </p>
-        )}
-        {!isEoaSession ? (
-          <p data-testid="wallet-pq-need-eoa" className={hintClass}>
-            {isPqSession ? pq.pqSessionNotice : pq.needEoaSession}
-          </p>
-        ) : pqView === 'create' ? (
-          <div className="space-y-2" data-testid="wallet-pq-create-view">
-            <p className={hintClass}>{pq.ownPhrase}</p>
-            <WalletPasswordInput
-              label={pq.passwordLabel}
-              value={pqPassword}
-              onChange={setPqPassword}
-              testId="wallet-pq-password"
-              visibilityTestId="wallet-pq-password-visibility"
-              autoComplete="new-password"
-              lang={locale}
-              messages={messages}
-            />
-            <WalletPasswordInput
-              label={pq.confirmPasswordLabel}
-              value={pqConfirm}
-              onChange={setPqConfirm}
-              testId="wallet-pq-password-confirm"
-              visibilityTestId="wallet-pq-password-confirm-visibility"
-              autoComplete="new-password"
-              lang={locale}
-              messages={messages}
-            />
-            {dialog.biometricEnabled && (
-              <p className="text-xs text-muted-foreground">{pq.biometricNote}</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                data-testid="wallet-pq-generate"
-                onClick={() => { void handlePqGenerate() }}
-                disabled={pqBusy}
-              >
-                {pq.generate}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => { resetPqDraft(); setPqView('none') }} disabled={pqBusy}>
-                {msg('cancel')}
-              </Button>
-            </div>
-          </div>
-        ) : pqView === 'backup' ? (
-          <div className="space-y-2" data-testid="wallet-pq-backup-view">
-            <WalletRecoveryStep
-              variant="dialog"
-              words={(pqPhrase ?? '').trim().split(/\s+/).filter(Boolean)}
-              wordsToVerify={wordsToVerify}
-              storageKey={`${BACKUP_CONFIRMED_KEY}.pq`}
-              classNames={RECOVERY_WORDS_CLASSES}
-              onDone={() => { void handlePqBackupDone() }}
-              title={pq.backupTitle}
-              description={pq.ownPhrase}
-              lang={locale}
-              messages={messages}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => { resetPqDraft(); setPqView('none') }}
-              disabled={pqBusy}
-            >
-              {msg('cancel')}
-            </Button>
-          </div>
-        ) : pqView === 'restore' ? (
-          <div className="space-y-2" data-testid="wallet-pq-restore-view">
-            <p className={hintClass}>{pq.ownPhrase}</p>
-            <label className="block space-y-1">
-              <span className="text-sm">{pq.restoreLabel}</span>
-              <textarea
-                data-testid="wallet-pq-restore-phrase"
-                value={pqRestorePhrase}
-                onChange={(event) => setPqRestorePhrase(event.target.value)}
-                autoComplete="off"
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-              />
-            </label>
-            <WalletPasswordInput
-              label={pq.passwordLabel}
-              value={pqPassword}
-              onChange={setPqPassword}
-              testId="wallet-pq-password"
-              visibilityTestId="wallet-pq-password-visibility"
-              autoComplete="new-password"
-              lang={locale}
-              messages={messages}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                data-testid="wallet-pq-restore-submit"
-                onClick={() => { void handlePqRestore() }}
-                disabled={pqBusy}
-              >
-                {pq.restoreButton}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => { resetPqDraft(); setPqView('none') }} disabled={pqBusy}>
-                {msg('cancel')}
-              </Button>
-            </div>
-          </div>
-        ) : pqView === 'signin' ? (
-          <div className="space-y-2" data-testid="wallet-pq-signin-view">
-            {pqBiometricReady && storedPq && (
-              <Button
-                type="button"
-                data-testid="wallet-pq-biometric-submit"
-                onClick={() => { void handlePqBiometricSignIn() }}
-                disabled={pqBusy}
-              >
-                {pq.biometricUnlock}
-              </Button>
-            )}
-            {cachedSeed ? (
-              <p className={hintClass}>{pq.signIn}</p>
-            ) : (
-              <>
-                <p className={hintClass}>{pq.signInHint}</p>
-                <WalletPasswordInput
-                  label={msg('password')}
-                  value={pqPassword}
-                  onChange={setPqPassword}
-                  testId="wallet-pq-password"
-                  visibilityTestId="wallet-pq-password-visibility"
-                  autoComplete="current-password"
-                  lang={locale}
-                  messages={messages}
-                />
-              </>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                data-testid="wallet-pq-sign-in-submit"
-                onClick={() => { void handlePqSignIn() }}
-                disabled={pqBusy}
-              >
-                {pq.signIn}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => { resetPqDraft(); setPqView('none') }} disabled={pqBusy}>
-                {msg('cancel')}
-              </Button>
-            </div>
-          </div>
-        ) : storedPq ? (
-          <div className="space-y-2" data-testid="wallet-pq-linked">
-            <p className="break-all font-mono text-xs">{linkedDisplay}</p>
-            {!pqSeedAvailable && (
-              <p data-testid="wallet-pq-seed-missing" className={hintClass}>
-                {pq.seedMissing}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {pqSeedAvailable && (
-                <Button
-                  type="button"
-                  data-testid="wallet-pq-sign-in"
-                  onClick={() => openPqView('signin')}
-                  disabled={pqBusy}
-                >
-                  {pq.signIn}
-                </Button>
-              )}
-              {dialog.biometricEnabled && pqSeedAvailable && !pqBiometricReady && getCachedPqSeed(eoaAddress) && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  data-testid="wallet-pq-biometric-protect"
-                  onClick={() => { void handlePqProtectBiometric() }}
-                  disabled={pqBusy}
-                >
-                  {pq.protectBiometric}
-                </Button>
-              )}
-              {!pqSeedAvailable && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  data-testid="wallet-pq-restore-open"
-                  onClick={() => openPqView('restore')}
-                  disabled={pqBusy}
-                >
-                  {pq.restore}
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                data-testid="wallet-pq-unlink"
-                onClick={() => { void handlePqUnlink() }}
-                disabled={pqBusy}
-              >
-                {pq.unlink}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              data-testid="wallet-pq-create"
-              onClick={() => openPqView('create')}
-              disabled={pqBusy}
-            >
-              {pq.create}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              data-testid="wallet-pq-restore-open"
-              onClick={() => openPqView('restore')}
-              disabled={pqBusy}
-            >
-              {pq.restore}
-            </Button>
-          </div>
-        )}
-      </section>
-    )
-  }
-
   const renderUnlocked = () => (
     <div className="space-y-3">
       <p data-testid="wallet-address" className="break-all font-mono text-sm">
@@ -1356,7 +855,31 @@ export function WalletDialog({
       >
         {extraBusy ? extra.signingIn : msg('signIn')}
       </Button>
-      {renderPqSection()}
+      <PqIdentityPanel
+        eoaAddress={eoaAddress}
+        isEoaSession={isEoaSession}
+        isPqSession={isPqSession}
+        biometricEnabled={dialog.biometricEnabled}
+        getProvider={() => inApp.getProvider(getRpcUrl())}
+        pq={{ createIdentity: createPqIdentity, deriveIdentity: derivePqIdentity }}
+        linkPq={({ provider, walletAddress, identity }) => linkPqWithProvider({
+          provider,
+          walletAddress,
+          identity,
+          appName: 'Learn.tg',
+        })}
+        unlinkPq={({ walletAddress, pqAddress }) => unlinkAccountWalletRequest(walletAddress, pqAddress)}
+        signInPq={async (mnemonic) => { await signInWithPqIdentity(mnemonic) }}
+        lang={locale}
+        messages={pqMessages}
+        seedPrefix={PQ_SEED_PREFIX}
+        linkPrefix={PQ_LINK_PREFIX}
+        biometricPrefix={PQ_BIOMETRIC_PREFIX}
+        backupStorageKey={`${BACKUP_CONFIRMED_KEY}.pq`}
+        formatAddress={(address) => displayWalletAddress(address, { tipo: 'pq' })}
+        onSignedIn={() => { onOpenChange(false) }}
+        logger={logger}
+      />
       {deleteSection('deleteWallet')}
     </div>
   )

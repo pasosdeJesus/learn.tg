@@ -16,8 +16,9 @@
 import type { SqlExecutor, Usuario } from 'generated-msip'
 
 import {
-  getUserByWallet, listWallets, upsertUserByWallet, linkWallet, unlinkWallet,
+  getUserByWallet, listWallets, upsertUserByWallet, upsertUserByPqWallet, linkWallet, unlinkWallet,
   inviteWallet, cancelInvitation, findPendingInvitation, acceptInvitation,
+  isEoaWalletOfAccount, linkPqWallet,
   type WalletLink, type WalletInvitation,
 } from './wallet-link.js'
 
@@ -78,6 +79,33 @@ export async function signInWallet(
 }
 
 /**
+ * Inicia sesión con una billetera **solo PQ** (R-#97): el consumidor afirma haber
+ * verificado la firma PQ con `verifyPqSiwe` (que también comprueba que la dirección
+ * SIWE es `pqAccountAddress(pqPublicKey)`). Crea/abre la cuenta con su primera
+ * billetera `tipo = 'pq'`, sin fila EOA temporal.
+ */
+export async function signInPqWallet(
+  db: SqlExecutor,
+  args: {
+    address: string
+    pqPublicKey: string
+    siweVerified: boolean
+    createIfUnknown?: boolean
+    ip?: string
+  },
+): Promise<WalletSignInResult | null> {
+  if (!args.siweVerified) throw new WalletNotVerifiedError('signInPqWallet')
+  const existing = await getUserByWallet(db, args.address)
+  if (!existing && !args.createIfUnknown) return null
+  const { usuario, created } = await upsertUserByPqWallet(db, {
+    address: args.address,
+    pqPublicKey: args.pqPublicKey,
+    ip: args.ip,
+  })
+  return { usuario, wallets: await listWallets(db, usuario.id), created }
+}
+
+/**
  * Vincula una **segunda** billetera a la cuenta del usuario autenticado. Exige que el
  * consumidor haya verificado una firma SIWE **de la nueva** billetera (§3.2).
  */
@@ -87,6 +115,43 @@ export async function linkSecondWallet(
 ): Promise<void> {
   if (!args.signatureVerified) throw new WalletNotVerifiedError('linkSecondWallet')
   await linkWallet(db, args.usuarioId, args.address, { linkedBy: args.linkedBy })
+}
+
+/** El firmante del vínculo PQ no es una billetera EOA de la cuenta. */
+export class WalletPqSignerError extends Error {
+  constructor(signer: string) {
+    super(`la firma del vínculo PQ debe ser de una billetera EOA de la cuenta: ${signer}`)
+    this.name = 'WalletPqSignerError'
+  }
+}
+
+/**
+ * Vincula una identidad PQ a la cuenta (R-#97): el consumidor afirma haber
+ * verificado la firma EIP-191 de la EOA (`signatureVerified`) y que
+ * `pqAccountAddress(pqPublicKey)` coincide con `address`; el motor comprueba que
+ * `linkedBy` es una EOA de la misma cuenta y guarda la fila `tipo = 'pq'` con
+ * `clave_pq` (sin tabla aparte).
+ */
+export async function linkPqWalletToAccount(
+  db: SqlExecutor,
+  args: {
+    usuarioId: number
+    address: string
+    pqPublicKey: string
+    linkedBy: string
+    signatureVerified: boolean
+  },
+): Promise<void> {
+  if (!args.signatureVerified) throw new WalletNotVerifiedError('linkPqWalletToAccount')
+  if (!(await isEoaWalletOfAccount(db, args.usuarioId, args.linkedBy))) {
+    throw new WalletPqSignerError(args.linkedBy)
+  }
+  await linkPqWallet(db, {
+    usuarioId: args.usuarioId,
+    address: args.address,
+    pqPublicKey: args.pqPublicKey,
+    linkedBy: args.linkedBy,
+  })
 }
 
 /** Desvincula una billetera de la cuenta (falla si es la última). */

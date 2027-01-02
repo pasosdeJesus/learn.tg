@@ -17,8 +17,9 @@ learn.tg after removing RainbowKit + wagmi (R-#186).
 > **Agent checklist:** the non-negotiables (credential, invites, handover, key handling and
 > troubleshooting) are in [auth-wallet-invariants.md](auth-wallet-invariants.md).
 >
-> **Consumed vendored:** `packages/generated/wallet` (**0.1.7**). Never edit that copy:
-> re-vendor it with `bin/m eng:sync --vendor … --prepare` (AGENTS.md trap 10) and rebuild
+> **Consumed vendored:** `packages/generated/wallet` (**0.1.8**) and
+> `packages/generated/pq-connect` (**0.1.2**). Never edit those copies:
+> re-vendor them with `bin/m eng:sync --vendor … --prepare` (AGENTS.md trap 10) and rebuild
 > the engines, or `bin/m eng:verify` fails.
 
 ## Architecture
@@ -184,40 +185,42 @@ with its **own 24-word seed**, never derived from the 12-word wallet phrase and 
 created or linked automatically. PQ is only for sign-in, identification and
 authentication; it holds no funds and cannot sign on-chain transactions.
 
-- **Separate 24-word PQ seed:** `lib/pq-seed.ts` (temporary local implementation,
-  compatible with `PqSeedStore`/`encryptPqSeed`/`decryptPqSeed` that `m` will export in
-  0.53.0) generates `newMnemonic(24)`, encrypts it with PBKDF2-SHA256 600,000 iterations
-  + AES-256-GCM and stores `{ v: 1, salt, iv, ct }` (base64) in `localStorage` under
-  `learn.tg.wallet.pqSeed:<eoa>`. Losing the PQ seed affects only the PQ identity, never
-  the EOA wallet.
+- **Separate 24-word PQ seed:** `PqSeedStore` from `@pasosdejesus/m/wallet` (created by
+  `createPqIdentity` in `generated-pq-connect` with `newMnemonic(24)`) encrypts it with
+  PBKDF2-SHA256 600,000 iterations + AES-256-GCM and stores `{ v: 1, salt, iv, ct }`
+  (base64) in `localStorage` under `learn.tg.wallet.pqSeed:<eoa>`. Losing the PQ seed
+  affects only the PQ identity, never the EOA wallet.
 - **Explicit opt-in and link:** from the Accounts tab (or profile) the **Experimental PQ
   identity** action (`AccountWalletActions`, `wallet-pq-manage`) opens `WalletDialog`. In
-  the unlocked step the dialog warns that PQ is experimental, authentication-only, has no
-  funds and its address may change; the user creates the identity, saves/copies its
-  24-word phrase once and passes the **three-word quiz** (`WalletRecoveryStep`, shared
-  `VERIFY_WORDS`) before the seed is encrypted and linked. The encryption password is
-  entered twice (shared `WalletPasswordInput` with the visibility eye) and a mismatch
-  blocks creation. The identity is derived with
-  `pqAccountAddress(pqPublicKey)` (`pqAccountAddress` from `generated-pq-connect`), the
+  the unlocked step the shared **`PqIdentityPanel`** (`@pasosdejesus/m/wallet/next`)
+  warns that PQ is experimental, authentication-only, has no funds and its address may
+  change; the user creates the identity, saves/copies its 24-word phrase once and passes
+  the **three-word quiz** (`WalletRecoveryStep`, shared `VERIFY_WORDS`) before the seed is
+  encrypted and linked. The encryption password is entered twice (shared
+  `WalletPasswordInput` with the visibility eye) and a mismatch blocks creation. The
+  identity is derived with `pqAccountAddress(pqPublicKey)` (`generated-pq-connect`), the
   encrypted seed is stored for the EOA, and the unlocked in-app EOA signs the canonical
-  `buildPqLinkMessage` (EIP-191) to `POST /api/wallet/pq-link`, which links the PQ address
-  as another wallet of the same account (`billetera_usuario.tipo = 'pq'`, `clave_pq` = 40
-  bytes). The session stays EOA. An existing 24-word PQ phrase can be restored and
-  re-linked on another device.
+  `buildPqLinkMessage` (`appName: 'Learn.tg'`, EIP-191) to `POST /api/wallet/pq-link`
+  through `linkPqWithProvider`; the server checks `pqAddressMatchesKey` and links the PQ
+  address as another wallet of the same account (`billetera_usuario.tipo = 'pq'`,
+  `clave_pq` = 40 bytes). The session stays EOA. An existing 24-word PQ phrase can be
+  restored and re-linked on another device.
 - **Explicit PQ sign-in only:** the EOA is the default in the connect modal and in the
   dialog. PQ sign-in is offered as a secondary, clearly-labelled experimental option when
   this device has both the public link (`learn.tg.wallet.pqLink:<eoa>`) and the encrypted
   seed. It can be unsealed with the wallet password (fallback) or with the wallet's
-  **fingerprint/Face ID** gesture: `lib/pq-biometric.ts` seals the 24-word PQ seed with the
-  WebAuthn PRF secret of the wallet's existing passkey (`readBiometricRecord`/`evaluatePrf`/
-  `sealWithPrfSecret`/`unsealWithPrfSecret` from `@pasosdejesus/m/wallet`) in
+  **fingerprint/Face ID** gesture: `PqBiometricStore` from `@pasosdejesus/m/wallet` seals
+  the 24-word PQ seed with the WebAuthn PRF secret of the wallet's existing passkey
+  (`readBiometricRecord`/`evaluatePrf`/`sealWithPrfSecret`/`unsealWithPrfSecret`) in
   `learn.tg.wallet.pqBiometric:<eoa>` (non-secret record). Creating/restoring a PQ identity
   while biometrics are enabled seals it automatically; the unlocked dialog also offers
   **Protect PQ with fingerprint or Face ID** when a PQ seed is cached. Choosing PQ from the
   connect modal auto-prompts the gesture (`wallet-pq-biometric-unlock`); the decrypted seed
   lives only in module memory while unlocked and is cleared on lock/close. Disabling
   biometrics, unlinking or deleting the wallet clears the PQ PRF record. The leanSPHINCS
-  SIWE (`scheme: 'leansphincs'`, `pqPublicKey`) sets `walletScheme: 'pq'` in the
+  SIWE (`signInWithLeanSphincs` from `@pasosdejesus/m/wallet/next` with learn.tg's
+  `buildLearnTgSiweMessage` and `signPqSessionPayload` in `lib/pq-sign-in.ts`;
+  `scheme: 'leansphincs'`, `pqPublicKey`) sets `walletScheme: 'pq'` in the
   session/JWT and `authorize()` refuses any PQ login unless the linked row exists
   (`tipo='pq'` and matching `clave_pq`).
 - **`PQ-` display prefix:** every PQ address presented to a person starts with `PQ-`

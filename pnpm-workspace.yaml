@@ -11,11 +11,11 @@ packages:
 
 # Versión única por dependencia: las apps escriben `"catalog:"`.
 catalog:
-  # ecosistema y motores (m@0.52.0 / notificaciones compartidas)
-  '@pasosdejesus/m': ^0.52.0
-  '@pasosdejesus/mpdj': ^0.3.21
-  '@pasosdejesus/usdt': ^0.1.17
-  '@pasosdejesus/contract-test': ^0.3.22
+  # ecosistema y motores (m@0.53.0 / notificaciones compartidas)
+  '@pasosdejesus/m': ^0.53.0
+  '@pasosdejesus/mpdj': ^0.3.23
+  '@pasosdejesus/usdt': ^0.1.19
+  '@pasosdejesus/contract-test': ^0.3.24
   '@pasosdejesus/edr': ^0.2.1
   # compartidas por apps/web y apps/contracts
   typescript: 5.9.3
@@ -65,7 +65,7 @@ overrides:
   '@ethereumjs/common': ^10.1.2
   '@ethereumjs/util': ^10.1.2
   '@ethereumjs/tx': ^10.1.2
-  '@pasosdejesus/m': ^0.52.0
+  '@pasosdejesus/m': ^0.53.0
 
 patchedDependencies:
   next@16.5.1: patches/next@16.5.1-pr100607.patch

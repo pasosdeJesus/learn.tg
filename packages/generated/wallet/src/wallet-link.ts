@@ -31,14 +31,21 @@ export const WALLET_LINK_DDL = `CREATE TABLE IF NOT EXISTS public.billetera_usua
     nonce_expires_at timestamp without time zone,
     linked_at timestamp without time zone NOT NULL DEFAULT now(),
     linked_by character varying(60),
+    tipo character varying(4) NOT NULL DEFAULT 'eoa',
+    clave_pq character varying(100),
     created_at timestamp without time zone NOT NULL DEFAULT now(),
     updated_at timestamp without time zone NOT NULL DEFAULT now(),
     CONSTRAINT billetera_usuario_pkey PRIMARY KEY (id),
     CONSTRAINT billetera_usuario_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.usuario(id),
     CONSTRAINT billetera_usuario_billetera_key UNIQUE (billetera),
-    CONSTRAINT billetera_usuario_usuario_id_billetera_key UNIQUE (usuario_id, billetera)
+    CONSTRAINT billetera_usuario_usuario_id_billetera_key UNIQUE (usuario_id, billetera),
+    CONSTRAINT billetera_usuario_tipo_check CHECK (tipo IN ('eoa', 'pq')),
+    CONSTRAINT billetera_usuario_pq_key_check CHECK ((tipo = 'pq') = (clave_pq IS NOT NULL)),
+    CONSTRAINT billetera_usuario_pq_key_format_check CHECK (clave_pq IS NULL OR clave_pq ~* '^0x[0-9a-f]{80}$')
 );
-CREATE INDEX IF NOT EXISTS billetera_usuario_usuario_id_idx ON public.billetera_usuario (usuario_id);`;
+CREATE INDEX IF NOT EXISTS billetera_usuario_usuario_id_idx ON public.billetera_usuario (usuario_id);
+CREATE UNIQUE INDEX IF NOT EXISTS billetera_usuario_clave_pq_key
+    ON public.billetera_usuario (LOWER(clave_pq)) WHERE clave_pq IS NOT NULL;`;
 
 /** Secuencia que necesita el `id` de `WALLET_LINK_DDL`. */
 export const WALLET_LINK_SEQUENCE_DDL = `CREATE SEQUENCE IF NOT EXISTS public.billetera_usuario_id_seq
@@ -82,12 +89,23 @@ export const WALLET_INVITE_SEQUENCE_DDL = `CREATE SEQUENCE IF NOT EXISTS public.
     NO MAXVALUE
     CACHE 1;`;
 
+export type WalletType = 'eoa' | 'pq';
+
 export interface WalletLink {
   id: number;
   usuario_id: number;
   billetera: string;
   /** Cuándo se vinculó (para elegir "la más antigua" como dirección pública). */
   linked_at?: string | null;
+  /** `eoa` (por omisión) o `pq` (identidad leanSPHINCS; R-#97). */
+  tipo?: WalletType;
+  /** Clave pública PQ de 40 B (80 hex); sólo cuando `tipo = 'pq'`. */
+  clave_pq?: string | null;
+}
+
+export interface WalletRecord extends WalletLink {
+  tipo: WalletType;
+  clave_pq: string | null;
 }
 
 export interface WalletInvitation {
@@ -132,6 +150,37 @@ export function isValidAddress(wallet: string): boolean {
   return /^0x[0-9a-f]{40}$/.test(wallet.toLowerCase());
 }
 
+/** Clave pública PQ (40 B) mal formada. */
+export class InvalidPqPublicKeyError extends Error {
+  readonly key: string;
+  constructor(key: string) {
+    super(`clave pública PQ inválida: ${key}`);
+    this.name = 'InvalidPqPublicKeyError';
+    this.key = key;
+  }
+}
+
+/** La dirección PQ ya tiene otra clave pública registrada. */
+export class WalletPqConflictError extends Error {
+  readonly wallet: string;
+  constructor(wallet: string) {
+    super(`la billetera PQ ${wallet} ya tiene otra clave pública`);
+    this.name = 'WalletPqConflictError';
+    this.wallet = wallet;
+  }
+}
+
+/** `true` si `key` es una clave pública leanSPHINCS de 40 bytes (`0x` + 80 hex). */
+export function isValidPqPublicKey(key: string): boolean {
+  return /^0x[0-9a-f]{80}$/.test(key.toLowerCase());
+}
+
+function assertPqPublicKey(key: string): string {
+  const lower = String(key ?? '').trim().toLowerCase();
+  if (!isValidPqPublicKey(lower)) throw new InvalidPqPublicKeyError(String(key));
+  return lower;
+}
+
 /** Normaliza una dirección de billetera (las direcciones son case-insensitive). */
 export function normalizeWallet(wallet: string): string {
   return wallet.toLowerCase();
@@ -165,10 +214,72 @@ export async function getUserByWallet(db: SqlExecutor, wallet: string): Promise<
   return result.rows[0] ?? null;
 }
 
+/** Fila de billetera por dirección (case-insensitive), o `null`. */
+export async function getWalletByAddress(db: SqlExecutor, wallet: string): Promise<WalletRecord | null> {
+  const address = assertAddress(wallet);
+  const result = await db.query<WalletRecord>(
+    `SELECT id, usuario_id, billetera, linked_at, tipo, clave_pq
+       FROM billetera_usuario
+      WHERE LOWER(billetera) = $1
+      ORDER BY id
+      LIMIT 1`,
+    [address],
+  );
+  return result.rows[0] ?? null;
+}
+
+/** `true` si `wallet` es una fila EOA de la cuenta `usuarioId` (p. ej. firmante del vínculo PQ). */
+export async function isEoaWalletOfAccount(
+  db: SqlExecutor,
+  usuarioId: number,
+  wallet: string,
+): Promise<boolean> {
+  const address = assertAddress(wallet);
+  const result = await db.query<{ tipo: string }>(
+    `SELECT tipo FROM billetera_usuario
+      WHERE usuario_id = $1 AND LOWER(billetera) = $2
+      LIMIT 1`,
+    [usuarioId, address],
+  );
+  return result.rows[0]?.tipo === 'eoa';
+}
+
+/**
+ * Registra una identidad PQ como billetera de la cuenta: `tipo = 'pq'` y
+ * `clave_pq = pqPublicKey`. Idempotente si la misma cuenta ya tiene la misma
+ * dirección y clave; rechaza si la dirección es de otra cuenta o si otra clave
+ * ocupa la dirección. La invariante `pqAccountAddress(clave_pq) = billetera` la
+ * valida el consumidor (depende de `pq-connect`).
+ */
+export async function linkPqWallet(
+  db: SqlExecutor,
+  args: { usuarioId: number; address: string; pqPublicKey: string; linkedBy?: string },
+): Promise<void> {
+  const address = assertAddress(args.address);
+  const key = assertPqPublicKey(args.pqPublicKey);
+  const existing = await getWalletByAddress(db, address);
+  if (existing) {
+    if (existing.usuario_id !== args.usuarioId) throw new WalletOwnedByOtherError(address);
+    if (existing.clave_pq && existing.clave_pq.toLowerCase() !== key) {
+      throw new WalletPqConflictError(address);
+    }
+    if (existing.tipo === 'pq' && existing.clave_pq?.toLowerCase() === key) return;
+  } else {
+    await linkWallet(db, args.usuarioId, address, { linkedBy: args.linkedBy });
+  }
+  await db.query(
+    `UPDATE billetera_usuario
+        SET tipo = 'pq', clave_pq = $1,
+            linked_by = COALESCE(linked_by, $2), updated_at = now()
+      WHERE usuario_id = $3 AND LOWER(billetera) = $4`,
+    [key, args.linkedBy ?? null, args.usuarioId, address],
+  );
+}
+
 /** Billeteras de un usuario (la más antigua primero; incluye `linked_at`). */
 export async function listWallets(db: SqlExecutor, usuarioId: number): Promise<WalletLink[]> {
   const result = await db.query<WalletLink>(
-    `SELECT id, usuario_id, billetera, linked_at
+    `SELECT id, usuario_id, billetera, linked_at, tipo, clave_pq
        FROM billetera_usuario
       WHERE usuario_id = $1
       ORDER BY linked_at, id`,
@@ -285,6 +396,80 @@ export async function upsertUserByWallet(
   );
   await db.query('UPDATE billetera_usuario SET updated_at = now() WHERE usuario_id = $1', [previous.id]);
   return { usuario: updated.rows[0] ?? previous, created: false };
+}
+
+/**
+ * Crea o abre la cuenta de una billetera **solo PQ** (R-#97): la primera billetera
+ * queda con `tipo = 'pq'` y `clave_pq` en **una sola sentencia atómica** (sin fila
+ * EOA temporal). La invariante `pqAccountAddress(clave_pq) = billetera` la valida el
+ * consumidor con `pq-connect`; aquí se valida el formato y que una fila existente sea
+ * PQ con la misma clave.
+ */
+export async function upsertUserByPqWallet(
+  db: SqlExecutor,
+  args: { address: string; pqPublicKey: string; ip?: string },
+): Promise<{ usuario: Usuario; created: boolean }> {
+  const address = assertAddress(args.address);
+  const key = assertPqPublicKey(args.pqPublicKey);
+  const ip = args.ip ?? '127.0.0.1';
+  const existing = await db.query<Usuario>(
+    `${selectUsuario()}
+  JOIN billetera_usuario b ON b.usuario_id = u.id
+ WHERE LOWER(b.billetera) = $1
+ ORDER BY u.id
+ LIMIT 1`,
+    [address],
+  );
+
+  if (existing.rows[0]) {
+    const wallet = await getWalletByAddress(db, address);
+    if (!wallet || wallet.tipo !== 'pq' || wallet.clave_pq?.toLowerCase() !== key) {
+      throw new WalletPqConflictError(address);
+    }
+    const previous = existing.rows[0];
+    const updated = await db.query<Usuario>(
+      `UPDATE usuario
+          SET last_sign_in_ip = COALESCE(last_sign_in_ip, current_sign_in_ip),
+              last_sign_in_at = COALESCE(last_sign_in_at, current_sign_in_at),
+              current_sign_in_ip = $2,
+              current_sign_in_at = now(),
+              updated_at = now()
+        WHERE id = $1
+        RETURNING ${USUARIO_BASE_COLUMNS.join(', ')}`,
+      [previous.id, ip],
+    );
+    await db.query('UPDATE billetera_usuario SET updated_at = now() WHERE usuario_id = $1', [previous.id]);
+    return { usuario: updated.rows[0] ?? previous, created: false };
+  }
+
+  const address15 = siweNusuario(address);
+  try {
+    const created = await db.query<Usuario>(
+      `WITH new_user AS (
+         INSERT INTO usuario (nombre, nusuario, email, fechacreacion, current_sign_in_at, current_sign_in_ip, created_at, updated_at)
+         VALUES ($1, $2, $3, now()::date, now(), $4, now(), now())
+         RETURNING ${USUARIO_BASE_COLUMNS.join(', ')}
+       ), new_wallet AS (
+         INSERT INTO billetera_usuario (usuario_id, billetera, linked_at, linked_by, tipo, clave_pq, created_at, updated_at)
+         SELECT id, $5, now(), NULL, 'pq', $6, now(), now() FROM new_user
+         RETURNING id
+       )
+       SELECT ${USUARIO_BASE_COLUMNS.join(', ')} FROM new_user`,
+      [address, address15, `${address15}@localhost`, ip, address, key],
+    );
+    return { usuario: created.rows[0], created: true };
+  } catch (error) {
+    if ((error as { code?: string })?.code === '23505') {
+      const winner = await getUserByWallet(db, address);
+      if (winner) {
+        const wallet = await getWalletByAddress(db, address);
+        if (wallet?.tipo === 'pq' && wallet.clave_pq?.toLowerCase() === key) {
+          return { usuario: winner, created: false };
+        }
+      }
+    }
+    throw error;
+  }
 }
 
 // ── Invitaciones (una segunda billetera se une a una cuenta existente) ──

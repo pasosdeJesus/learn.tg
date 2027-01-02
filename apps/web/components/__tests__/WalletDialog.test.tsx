@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // R-#327 / m REQ/97: EOA 12 words by default; PQ is an explicit opt-in with its
 // own 24-word seed, separate from the wallet phrase, never created automatically.
+// The PQ section itself is m's `PqIdentityPanel` (tested in the `m` repo); here we
+// test learn.tg's wiring and its sign-in scheme policy.
 import * as React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom'
@@ -14,9 +16,10 @@ const PHRASE = Array.from({ length: 24 }, (_, i) => `word${i + 1}`).join(' ')
 
 const mocks = vi.hoisted(() => {
   let cached: { eoa: string; phrase: string } | null = null
-  let pqBio: { eoa: string; mnemonic: string; pqAddress: string } | null = null
+  let pqBio = false
   const dialog: Record<string, any> = {}
   const captured: { options: Record<string, any> | null } = { options: null }
+  const pqPanel: { props: Record<string, any> | null } = { props: null }
   const linkDefaults = {
     ok: true as const,
     pqAddress: '0x' + '12'.repeat(20),
@@ -25,6 +28,7 @@ const mocks = vi.hoisted(() => {
   return {
     dialog,
     captured,
+    pqPanel,
     linkDefaults,
     setCached: (eoa: string, phrase: string) => { cached = { eoa: eoa.toLowerCase(), phrase } },
     clearCached: () => { cached = null },
@@ -33,22 +37,16 @@ const mocks = vi.hoisted(() => {
       if (eoa && cached.eoa !== eoa.toLowerCase()) return null
       return cached.phrase
     },
+    setPqBio: (value: boolean) => { pqBio = value },
+    getPqBio: () => pqBio,
     getCachedPqSeed: vi.fn((eoa?: string | null) => {
       if (!cached) return null
       if (eoa && cached.eoa !== eoa.toLowerCase()) return null
       return cached.phrase
     }),
     signInWithInAppWallet: vi.fn(async () => EOA),
-    signInWithLeanSphincs: vi.fn(async () => PQ_ADDRESS),
+    signInWithPqIdentity: vi.fn(async () => PQ_ADDRESS),
     linkPqWithProvider: vi.fn(async () => linkDefaults),
-    getStoredPqLink: vi.fn(() => null as null | { eoa: string; pqAddress: string; pqPublicKey: string; linkedAt: string }),
-    saveStoredPqLink: vi.fn(),
-    clearStoredPqLink: vi.fn(),
-    consumeSignInSchemeOverride: vi.fn(() => null as 'pq' | 'eoa' | null),
-    clearPqIdentity: vi.fn(),
-    hasPqSeed: vi.fn(() => false),
-    loadPqSeed: vi.fn(async (_eoa: string, _password: string) => PHRASE),
-    savePqSeed: vi.fn(async (_eoa: string, _phrase: string, _password: string) => {}),
     createPqIdentity: vi.fn(async () => ({
       mnemonic: PHRASE,
       identity: {
@@ -62,34 +60,41 @@ const mocks = vi.hoisted(() => {
       address: PQ_ADDRESS,
       privateKey: '0x' + '11'.repeat(32),
     })),
-    canDerivePq: vi.fn((phrase: string | null) => !!phrase && phrase.trim().split(/\s+/).length === 24),
+    getStoredPqLink: vi.fn(() => null as null | { eoa: string; pqAddress: string; pqPublicKey: string; linkedAt: string }),
+    consumeSignInSchemeOverride: vi.fn(() => null as 'pq' | 'eoa' | null),
+    clearPqIdentity: vi.fn(),
+    hasPqSeed: vi.fn(() => false),
+    hasStoredPqBiometric: vi.fn((_eoa?: string | null) => pqBio),
+    loadPqSeed: vi.fn(async (_eoa: string, _password: string) => PHRASE),
+    unsealPqSeedWithBiometric: vi.fn(async (_eoa?: string | null) => null as null | { mnemonic: string; pqAddress: string }),
+    clearStoredPqBiometric: vi.fn((_eoa?: string) => { pqBio = false }),
     unlinkAccountWalletRequest: vi.fn(async () => ({ ok: true as const, wallets: [], usuarioId: 7 })),
     clearRestrictedCourseCopies: vi.fn(async () => []),
-    hasStoredPqBiometric: vi.fn((eoa?: string | null) => !!pqBio && (!eoa || pqBio.eoa === eoa.toLowerCase())),
-    setPqBio: (value: { eoa: string; mnemonic: string; pqAddress: string } | null) => { pqBio = value },
-    getPqBio: () => pqBio,
-    sealPqSeedWithBiometric: vi.fn(async (eoa: string, pqAddress: string, mnemonic: string) => {
-      pqBio = { eoa: eoa.toLowerCase(), mnemonic, pqAddress: pqAddress.toLowerCase() }
-      return {
-        v: 1,
-        eoa: eoa.toLowerCase(),
-        address: pqAddress.toLowerCase(),
-        credentialId: 'cred-1',
-        prfSalt: 's',
-        hkdfSalt: 'h',
-        iv: 'i',
-        data: 'd',
-        createdAt: 1,
-      }
-    }),
-    unsealPqSeedWithBiometric: vi.fn(async () => null as null | { mnemonic: string; pqAddress: string }),
-    clearStoredPqBiometric: vi.fn(() => { pqBio = null }),
     getProvider: (() => null) as () => any,
+  }
+})
+
+vi.mock('@pasosdejesus/m/wallet', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@pasosdejesus/m/wallet')>()
+  class PqBiometricStore {
+    constructor(_storage: unknown, _prefix?: string) {}
+    has(eoa?: string | null) { return mocks.hasStoredPqBiometric(eoa) }
+    clear(eoa?: string) { mocks.clearStoredPqBiometric(eoa) }
+    async unseal(eoa?: string | null) { return mocks.unsealPqSeedWithBiometric(eoa) }
+    async seal() { return null }
+    get() { return null }
+  }
+  return {
+    ...actual,
+    PqBiometricStore,
+    getCachedPqSeed: mocks.getCachedPqSeed,
+    clearCachedPqSeed: () => { mocks.clearCached() },
   }
 })
 
 vi.mock('@pasosdejesus/m/wallet/next', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@pasosdejesus/m/wallet/next')>()
+  const React = await import('react')
   return {
     ...actual,
     useInAppWallet: () => ({
@@ -101,32 +106,60 @@ vi.mock('@pasosdejesus/m/wallet/next', async (importOriginal) => {
       mocks.captured.options = options
       return mocks.dialog
     },
+    PqIdentityPanel: (props: Record<string, any>) => {
+      mocks.pqPanel.props = props
+      const children = props.isEoaSession
+        ? [
+            React.createElement('button', {
+              key: 'signin',
+              type: 'button',
+              'data-testid': 'wallet-pq-sign-in',
+              onClick: () => { void props.signInPq('seed-from-panel') },
+            }, 'sign in'),
+            React.createElement('button', {
+              key: 'unlink',
+              type: 'button',
+              'data-testid': 'wallet-pq-unlink',
+              onClick: () => { void props.unlinkPq?.({ walletAddress: props.eoaAddress, pqAddress: PQ_ADDRESS }) },
+            }, 'unlink'),
+          ]
+        : [
+            React.createElement('p', {
+              key: 'need-eoa',
+              'data-testid': 'wallet-pq-need-eoa',
+            }, props.isPqSession ? props.messages?.pqSessionNotice : props.messages?.needEoaSession),
+          ]
+      return React.createElement(
+        'section',
+        { 'data-testid': 'wallet-pq-section' },
+        React.createElement('p', { 'data-testid': 'wallet-pq-warning' }, props.messages?.warning),
+        ...children,
+      )
+    },
   }
 })
 
 vi.mock('@/lib/in-app-siwe', () => ({ signInWithInAppWallet: mocks.signInWithInAppWallet }))
-vi.mock('@/lib/pq-login', () => ({ signInWithLeanSphincs: mocks.signInWithLeanSphincs }))
+vi.mock('@/lib/pq-sign-in', () => ({ signInWithPqIdentity: mocks.signInWithPqIdentity }))
+vi.mock('generated-pq-connect', () => ({
+  createPqIdentity: mocks.createPqIdentity,
+  derivePqIdentity: mocks.derivePqIdentity,
+  linkPqWithProvider: mocks.linkPqWithProvider,
+}))
 vi.mock('@/lib/in-app-pq', () => ({
   getCachedPqSeed: mocks.getCachedPqSeed,
   clearCachedPqSeed: () => { mocks.clearCached() },
-  clearPqIdentity: mocks.clearPqIdentity,
-  hasPqSeed: mocks.hasPqSeed,
-  loadPqSeed: mocks.loadPqSeed,
-  savePqSeed: mocks.savePqSeed,
-  createPqIdentity: mocks.createPqIdentity,
-  derivePqIdentity: mocks.derivePqIdentity,
-  canDerivePq: mocks.canDerivePq,
   getStoredPqLink: mocks.getStoredPqLink,
-  saveStoredPqLink: mocks.saveStoredPqLink,
-  clearStoredPqLink: mocks.clearStoredPqLink,
-  consumeSignInSchemeOverride: mocks.consumeSignInSchemeOverride,
-  linkPqWithProvider: mocks.linkPqWithProvider,
-}))
-vi.mock('@/lib/pq-biometric', () => ({
+  hasPqSeed: mocks.hasPqSeed,
   hasStoredPqBiometric: (eoa?: string | null) => mocks.hasStoredPqBiometric(eoa),
-  sealPqSeedWithBiometric: mocks.sealPqSeedWithBiometric,
-  unsealPqSeedWithBiometric: mocks.unsealPqSeedWithBiometric,
   clearStoredPqBiometric: mocks.clearStoredPqBiometric,
+  clearPqIdentity: mocks.clearPqIdentity,
+  loadPqSeed: mocks.loadPqSeed,
+  consumeSignInSchemeOverride: mocks.consumeSignInSchemeOverride,
+  PQ_BIOMETRIC_PREFIX: 'learn.tg.wallet.pqBiometric:',
+  PQ_LINK_PREFIX: 'learn.tg.wallet.pqLink:',
+  PQ_SEED_PREFIX: 'learn.tg.wallet.pqSeed:',
+  pqStorage: () => localStorage,
 }))
 vi.mock('@/lib/wallet-account', () => ({ unlinkAccountWalletRequest: mocks.unlinkAccountWalletRequest }))
 vi.mock('@/lib/rpc-url', () => ({ getRpcUrl: () => 'https://rpc.test' }))
@@ -181,7 +214,11 @@ function resetDialog(overrides: Record<string, any> = {}) {
 function renderDialog(props: Partial<Parameters<typeof WalletDialog>[0]> = {}) {
   const onOpenChange = vi.fn()
   render(<WalletDialog open onOpenChange={onOpenChange} {...props} />)
-  return { onOpenChange, options: mocks.captured.options as Record<string, any> }
+  return {
+    onOpenChange,
+    options: mocks.captured.options as Record<string, any>,
+    pqPanel: mocks.pqPanel.props as Record<string, any>,
+  }
 }
 
 const provider = () => ({
@@ -201,18 +238,16 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   mocks.clearCached()
-  mocks.setPqBio(null)
+  mocks.setPqBio(false)
   mocks.unsealPqSeedWithBiometric.mockResolvedValue(null)
   mocks.captured.options = null
+  mocks.pqPanel.props = null
   mocks.getStoredPqLink.mockReturnValue(null)
   mocks.consumeSignInSchemeOverride.mockReturnValue(null)
   mocks.hasPqSeed.mockReturnValue(false)
   mocks.loadPqSeed.mockImplementation(async (eoa: string, _password: string) => {
     mocks.setCached(eoa, PHRASE)
     return PHRASE
-  })
-  mocks.savePqSeed.mockImplementation(async (eoa: string, phrase: string) => {
-    mocks.setCached(eoa, phrase)
   })
   mocks.linkPqWithProvider.mockResolvedValue(mocks.linkDefaults)
   mocks.unlinkAccountWalletRequest.mockResolvedValue({ ok: true, wallets: [], usuarioId: 7 })
@@ -273,10 +308,9 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     await options.signIn(provider())
 
     expect(mocks.signInWithInAppWallet).toHaveBeenCalledTimes(1)
-    expect(mocks.signInWithLeanSphincs).not.toHaveBeenCalled()
+    expect(mocks.signInWithPqIdentity).not.toHaveBeenCalled()
     expect(mocks.linkPqWithProvider).not.toHaveBeenCalled()
     expect(mocks.createPqIdentity).not.toHaveBeenCalled()
-    expect(mocks.savePqSeed).not.toHaveBeenCalled()
   })
 
   it('aunque la PQ esté vinculada en el dispositivo, el ingreso por omisión es la EOA', async () => {
@@ -287,7 +321,7 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     await options.signIn(provider())
 
     expect(mocks.signInWithInAppWallet).toHaveBeenCalledTimes(1)
-    expect(mocks.signInWithLeanSphincs).not.toHaveBeenCalled()
+    expect(mocks.signInWithPqIdentity).not.toHaveBeenCalled()
     expect(mocks.linkPqWithProvider).not.toHaveBeenCalled()
   })
 
@@ -298,7 +332,7 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     const { options } = renderDialog({ preferredScheme: 'pq' })
     await options.signIn(provider())
 
-    expect(mocks.signInWithLeanSphincs).toHaveBeenCalledWith(PHRASE)
+    expect(mocks.signInWithPqIdentity).toHaveBeenCalledWith(PHRASE)
     expect(mocks.signInWithInAppWallet).not.toHaveBeenCalled()
     expect(mocks.linkPqWithProvider).not.toHaveBeenCalled()
   })
@@ -309,7 +343,7 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     mocks.clearCached()
     const { options } = renderDialog({ preferredScheme: 'pq' })
     await expect(options.signIn(provider())).rejects.toThrow('auth-failed')
-    expect(mocks.signInWithLeanSphincs).not.toHaveBeenCalled()
+    expect(mocks.signInWithPqIdentity).not.toHaveBeenCalled()
   })
 
   it('un desbloqueo de una sesión PQ existente no la baja a EOA', async () => {
@@ -319,7 +353,7 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     const { options } = renderDialog({ sessionAddress: PQ_ADDRESS })
     await options.signIn(provider())
 
-    expect(mocks.signInWithLeanSphincs).not.toHaveBeenCalled()
+    expect(mocks.signInWithPqIdentity).not.toHaveBeenCalled()
     expect(mocks.signInWithInAppWallet).not.toHaveBeenCalled()
     expect(mocks.linkPqWithProvider).not.toHaveBeenCalled()
   })
@@ -332,7 +366,7 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     await options.signIn(provider())
 
     expect(mocks.signInWithInAppWallet).toHaveBeenCalledTimes(1)
-    expect(mocks.signInWithLeanSphincs).not.toHaveBeenCalled()
+    expect(mocks.signInWithPqIdentity).not.toHaveBeenCalled()
   })
 
   it('al desbloquear con password para una PQ explícita descifra la semilla y la usa', async () => {
@@ -346,92 +380,61 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     await waitFor(() => expect(mocks.loadPqSeed).toHaveBeenCalledWith(EOA, '12345678'))
     await options.signIn(provider())
 
-    expect(mocks.signInWithLeanSphincs).toHaveBeenCalledWith(PHRASE)
+    expect(mocks.signInWithPqIdentity).toHaveBeenCalledWith(PHRASE)
   })
 
-  it('muestra el flujo explícito de creación PQ con respaldo de 24 palabras, quiz y vínculo', async () => {
-    mocks.hasPqSeed.mockReturnValue(false)
+  it('muestra la sección PQ de m con los callbacks, prefijos y formato PQ- de learn.tg', async () => {
     resetDialog({ biometricEnabled: true })
-    renderDialog({ sessionAddress: ADDRESS })
+    const { onOpenChange, pqPanel } = renderDialog({ sessionAddress: ADDRESS })
 
     expect(screen.getByTestId('wallet-pq-warning')).toHaveTextContent(/experimental/i)
     expect(screen.getByTestId('wallet-pq-warning')).toHaveTextContent(/do not send tokens/i)
+    expect(pqPanel.eoaAddress).toBe(EOA)
+    expect(pqPanel.isEoaSession).toBe(true)
+    expect(pqPanel.isPqSession).toBe(false)
+    expect(pqPanel.biometricEnabled).toBe(true)
+    expect(pqPanel.pq.createIdentity).toBe(mocks.createPqIdentity)
+    expect(pqPanel.pq.deriveIdentity).toBe(mocks.derivePqIdentity)
+    expect(pqPanel.seedPrefix).toBe('learn.tg.wallet.pqSeed:')
+    expect(pqPanel.linkPrefix).toBe('learn.tg.wallet.pqLink:')
+    expect(pqPanel.biometricPrefix).toBe('learn.tg.wallet.pqBiometric:')
+    expect(pqPanel.backupStorageKey).toBe('learn.tg.wallet.backupConfirmed.pq')
+    expect(pqPanel.formatAddress(PQ_ADDRESS)).toBe(`PQ-${PQ_ADDRESS}`)
 
-    fireEvent.click(screen.getByTestId('wallet-pq-create'))
-    const pqPasswordInput = screen.getByTestId('wallet-pq-password')
-    expect(pqPasswordInput).toHaveAttribute('type', 'password')
-    fireEvent.click(screen.getByTestId('wallet-pq-password-visibility'))
-    expect(pqPasswordInput).toHaveAttribute('type', 'text')
-    fireEvent.change(pqPasswordInput, { target: { value: 'clave-segura' } })
-    fireEvent.change(screen.getByTestId('wallet-pq-password-confirm'), { target: { value: 'otra-clave' } })
-    fireEvent.click(screen.getByTestId('wallet-pq-generate'))
-    expect(screen.getByTestId('wallet-pq-error')).toHaveTextContent(/no coinciden|do not match/i)
-    expect(mocks.createPqIdentity).not.toHaveBeenCalled()
-
-    fireEvent.change(screen.getByTestId('wallet-pq-password-confirm'), { target: { value: 'clave-segura' } })
-    fireEvent.click(screen.getByTestId('wallet-pq-generate'))
-
-    await waitFor(() => expect(screen.getByTestId('wallet-recovery-words')).toBeInTheDocument())
-    expect(screen.getByTestId('wallet-recovery-words')).toHaveClass('overflow-y-auto')
-    expect(screen.getByTestId('wallet-recovery-words').querySelectorAll('li')).toHaveLength(24)
-    fireEvent.click(screen.getByTestId('wallet-words-done'))
-
-    await waitFor(() => expect(document.querySelectorAll('input[data-testid^="wallet-verify-"]')).toHaveLength(3))
-    for (const input of Array.from(document.querySelectorAll<HTMLInputElement>('input[data-testid^="wallet-verify-"]'))) {
-      const position = Number((input.getAttribute('data-testid') || '').replace('wallet-verify-', ''))
-      fireEvent.change(input, { target: { value: `word${position}` } })
-    }
-    fireEvent.click(screen.getByTestId('wallet-verify'))
-
-    await waitFor(() => expect(mocks.linkPqWithProvider).toHaveBeenCalledWith(expect.objectContaining({
+    const p = provider()
+    expect(pqPanel.getProvider()).toMatchObject({ request: expect.any(Function) })
+    const identity = { publicKey: PQ_PUBLIC_KEY, address: PQ_ADDRESS }
+    await pqPanel.linkPq({ provider: p, walletAddress: EOA, identity })
+    expect(mocks.linkPqWithProvider).toHaveBeenCalledWith({
+      provider: p,
       walletAddress: EOA,
-      identity: expect.objectContaining({ address: PQ_ADDRESS, publicKey: PQ_PUBLIC_KEY }),
-    })))
-    expect(mocks.savePqSeed).toHaveBeenCalledWith(EOA, PHRASE, 'clave-segura')
-    expect(mocks.createPqIdentity).toHaveBeenCalledTimes(1)
-    expect(mocks.sealPqSeedWithBiometric).toHaveBeenCalledWith(EOA, PQ_ADDRESS, PHRASE)
-    expect(mocks.getPqBio()).toMatchObject({ eoa: EOA, pqAddress: PQ_ADDRESS, mnemonic: PHRASE })
-    await waitFor(() => expect(screen.getByTestId('wallet-pq-notice')).toHaveTextContent(`PQ-${PQ_ADDRESS}`))
+      identity,
+      appName: 'Learn.tg',
+    })
+    await pqPanel.unlinkPq({ walletAddress: EOA, pqAddress: PQ_ADDRESS })
+    expect(mocks.unlinkAccountWalletRequest).toHaveBeenCalledWith(EOA, PQ_ADDRESS)
+    pqPanel.onSignedIn()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('el botón de ingreso de la sección usa signInWithPqIdentity', async () => {
+    renderDialog({ sessionAddress: ADDRESS })
+    fireEvent.click(screen.getByTestId('wallet-pq-sign-in'))
+    await waitFor(() => expect(mocks.signInWithPqIdentity).toHaveBeenCalledWith('seed-from-panel'))
   })
 
   it('permite desbloquear e ingresar con PQ usando huella/Face ID', async () => {
     resetDialog({ step: 'locked', status: 'locked', biometricEnabled: true })
     mocks.getStoredPqLink.mockReturnValue(linkedPq())
     mocks.hasPqSeed.mockReturnValue(true)
-    mocks.setPqBio({ eoa: EOA, mnemonic: PHRASE, pqAddress: PQ_ADDRESS })
+    mocks.setPqBio(true)
     mocks.unsealPqSeedWithBiometric.mockResolvedValue({ mnemonic: PHRASE, pqAddress: PQ_ADDRESS })
     const { onOpenChange } = renderDialog({ preferredScheme: 'pq' })
 
     await waitFor(() => expect(mocks.unsealPqSeedWithBiometric).toHaveBeenCalledWith(EOA))
-    await waitFor(() => expect(mocks.signInWithLeanSphincs).toHaveBeenCalledWith(PHRASE))
+    await waitFor(() => expect(mocks.signInWithPqIdentity).toHaveBeenCalledWith(PHRASE))
     expect(mocks.signInWithInAppWallet).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
-
-  it('permite ingresar con la PQ desde la sección una vez explícita la elección', async () => {
-    mocks.getStoredPqLink.mockReturnValue(linkedPq())
-    mocks.hasPqSeed.mockReturnValue(true)
-    const { onOpenChange } = renderDialog({ sessionAddress: ADDRESS })
-
-    fireEvent.click(screen.getByTestId('wallet-pq-sign-in'))
-    fireEvent.change(screen.getByTestId('wallet-pq-password'), { target: { value: 'clave-segura' } })
-    fireEvent.click(screen.getByTestId('wallet-pq-sign-in-submit'))
-
-    await waitFor(() => expect(mocks.signInWithLeanSphincs).toHaveBeenCalledWith(PHRASE))
-    expect(mocks.loadPqSeed).toHaveBeenCalledWith(EOA, 'clave-segura')
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
-
-  it('desvincula la identidad PQ desde el diálogo y limpia la semilla local', async () => {
-    mocks.getStoredPqLink.mockReturnValue(linkedPq())
-    mocks.hasPqSeed.mockReturnValue(true)
-    renderDialog({ sessionAddress: ADDRESS })
-
-    fireEvent.click(screen.getByTestId('wallet-pq-unlink'))
-
-    await waitFor(() => expect(mocks.unlinkAccountWalletRequest).toHaveBeenCalledWith(EOA, PQ_ADDRESS))
-    expect(mocks.clearPqIdentity).toHaveBeenCalledWith(EOA)
-    await waitFor(() => expect(screen.getByTestId('wallet-pq-notice')).toBeInTheDocument())
   })
 
   it('sin sesión EOA pide ingresar con la EOA para gestionar la PQ', () => {

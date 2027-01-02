@@ -3,17 +3,15 @@
 import { useMemo, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { isValidPassword, useInAppWallet } from '@pasosdejesus/m/wallet/next'
+import { clearCachedPqSeed, getCachedPqSeed } from '@pasosdejesus/m/wallet'
+import { createPqIdentity, linkPqWithProvider } from 'generated-pq-connect'
 import { createComponentT } from '@/lib/hooks/useTranslation'
 import { signInWithInAppWallet } from '@/lib/in-app-siwe'
-import { signInWithLeanSphincs } from '@/lib/pq-login'
+import { signInWithPqIdentity } from '@/lib/pq-sign-in'
 import { getRpcUrl } from '@/lib/rpc-url'
 import {
-  clearCachedPqSeed,
   clearPqIdentity,
-  createPqIdentity,
-  getCachedPqSeed,
   getStoredPqLink,
-  linkPqWithProvider,
   loadPqSeed,
   savePqSeed,
 } from '@/lib/in-app-pq'
@@ -154,10 +152,15 @@ export default function WalletTestPage() {
     const created = await createPqIdentity()
     setPqRecovery(created.mnemonic)
     await savePqSeed(eoa, created.mnemonic, pqPassword)
-    const link = await linkPqWithProvider({ provider, walletAddress: eoa, identity: created.identity })
+    const link = await linkPqWithProvider({
+      provider,
+      walletAddress: eoa,
+      identity: created.identity,
+      appName: 'Learn.tg',
+    })
     if (!link.ok) throw new Error(`pq link failed: ${link.reason}`)
     append(`OK linked PQ ${displayWalletAddress(link.pqAddress, { tipo: 'pq' })}`)
-    const address = await signInWithLeanSphincs(created.mnemonic)
+    const address = await signInWithPqIdentity(created.mnemonic)
     append(`OK signed in with leanSPHINCS as ${displayWalletAddress(address, { scheme: 'pq' })}`)
   })
 
@@ -172,7 +175,7 @@ export default function WalletTestPage() {
       seed = await loadPqSeed(eoa, pqPassword)
     }
     if (!seed) throw new Error('PQ phrase is not stored on this device')
-    const address = await signInWithLeanSphincs(seed)
+    const address = await signInWithPqIdentity(seed)
     append(`OK signed in with leanSPHINCS as ${displayWalletAddress(address, { scheme: 'pq' })}`)
   })
 

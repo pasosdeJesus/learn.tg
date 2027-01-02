@@ -1797,6 +1797,7 @@ CREATE TABLE public.billetera_usuario (
     tipo character varying(4) DEFAULT 'eoa'::character varying NOT NULL,
     clave_pq character varying(100),
     CONSTRAINT billetera_usuario_pq_key_check CHECK ((((tipo)::text = 'pq'::text) = (clave_pq IS NOT NULL))),
+    CONSTRAINT billetera_usuario_pq_key_format_check CHECK (((clave_pq IS NULL) OR ((clave_pq)::text ~* '^0x[0-9a-f]{80}$'::text))),
     CONSTRAINT billetera_usuario_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['eoa'::character varying, 'pq'::character varying])::text[])))
 );
 
@@ -8661,6 +8662,13 @@ CREATE UNIQUE INDEX billetera_invitada_pendiente_direccion_idx ON public.billete
 --
 
 CREATE UNIQUE INDEX billetera_invitada_pendiente_usuario_idx ON public.billetera_invitada USING btree (usuario_id, direccion_invitada) WHERE ((used_at IS NULL) AND (cancelled_at IS NULL));
+
+
+--
+-- Name: billetera_usuario_clave_pq_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX billetera_usuario_clave_pq_key ON public.billetera_usuario USING btree (lower((clave_pq)::text)) WHERE (clave_pq IS NOT NULL);
 
 
 --

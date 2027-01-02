@@ -1,11 +1,11 @@
 {
   "motor": "@pasosdejesus/pq-connect",
-  "version": "0.1.1",
-  "source": "https://gitlab.com/pasosdeJesus/m.git#pq-connect-v0.1.1",
-  "sha256": "9d4d8007af3b2358a5bc82d7805bb48226200eb68ffc6fbb4f41cea8f6fd3ae2",
+  "version": "0.1.2",
+  "source": "https://gitlab.com/pasosdeJesus/m.git#pq-connect-v0.1.2",
+  "sha256": "2b28422837809a6e95fadf14c12409f137c721a006f5e0a819983aac471a32d6",
   "hash": "payload",
   "kind": "git",
   "origin": "https://gitlab.com/pasosdeJesus/m.git",
-  "ref": "pq-connect-v0.1.1",
+  "ref": "pq-connect-v0.1.2",
   "path": "packages/pq-connect"
 }

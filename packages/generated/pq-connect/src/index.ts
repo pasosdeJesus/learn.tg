@@ -19,6 +19,7 @@ export {
   pqAccountSalt,
   pqAccountInitcode,
   pqAccountAddress,
+  pqAddressMatchesKey,
 } from './address.js'
 
 export {
@@ -32,3 +33,29 @@ export {
 } from './deployments.js'
 
 export { sessionPayload40, verifyLeanSphincs } from './verify.js'
+
+export {
+  ensurePqEngine,
+  createPqIdentity,
+  derivePqIdentity,
+  signPqPayload,
+  signPqSessionPayload,
+  type PqIdentity,
+  type NewPqIdentity,
+  type DerivePqIdentityOptions,
+} from './identity.js'
+
+export {
+  normalizePqPublicKey,
+  buildPqLinkMessage,
+  linkPqWithProvider,
+  type PqLinkFailure,
+  type PqLinkClientResult,
+  type PqLinkWithProviderArgs,
+} from './link.js'
+
+export {
+  verifyPqSiwe,
+  type PqSiweFailure,
+  type PqSiweResult,
+} from './siwe.js'

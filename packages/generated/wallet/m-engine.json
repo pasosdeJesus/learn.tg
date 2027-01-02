@@ -7,7 +7,7 @@
     "auth",
     "wallet"
   ],
-  "requiresM": "^0.51.0",
+  "requiresM": "^0.53.0",
   "engines": {
     "msip": {
       "package": "generated-msip",

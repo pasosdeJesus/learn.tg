@@ -80,3 +80,19 @@ export function pqAccountAddress(
   )
   return `0x${hash.slice(-40)}` as `0x${string}`
 }
+
+/**
+ * Contract helper for the wallet invariant `pqAccountAddress(clave_pq) = billetera`
+ * (R-#97): true only when `address` is exactly the counterfactual address of the
+ * normalized 40-byte public key. Malformed inputs return `false` instead of throwing.
+ */
+export function pqAddressMatchesKey(address: string, key: string): boolean {
+  const addr = typeof address === 'string' ? address.trim().toLowerCase() : ''
+  const normalizedKey = typeof key === 'string' ? key.trim().toLowerCase() : ''
+  if (!/^0x[0-9a-f]{40}$/.test(addr) || !/^0x[0-9a-f]{80}$/.test(normalizedKey)) return false
+  try {
+    return pqAccountAddress(normalizedKey as `0x${string}`).toLowerCase() === addr
+  } catch {
+    return false
+  }
+}

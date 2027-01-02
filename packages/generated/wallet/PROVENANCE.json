@@ -1,12 +1,12 @@
 {
   "motor": "@pasosdejesus/wallet",
-  "version": "0.1.7",
-  "source": "https://gitlab.com/pasosdeJesus/m.git#wallet-v0.1.7",
-  "sha256": "f5b565037c1b89da5757e3b67ca4c1684fb9c8f5513aff71e8c9755180ac154f",
+  "version": "0.1.8",
+  "source": "https://gitlab.com/pasosdeJesus/m.git#wallet-v0.1.8",
+  "sha256": "b88f13754c67afe480f5ba59997521a9d8730545726ab20d0664242e54f35b10",
   "hash": "payload",
-  "schemaSha256": "1c2411a1f4399c993742a36347ea1189e395ddf6c94e4fb0a77bc40f3970620f",
+  "schemaSha256": "e5335bd05c7cf2ae8f29d6a531fbef7df94df495e3ef4b5692f818a520a6dd9d",
   "kind": "git",
   "origin": "https://gitlab.com/pasosdeJesus/m.git",
-  "ref": "wallet-v0.1.7",
+  "ref": "wallet-v0.1.8",
   "path": "packages/wallet"
 }

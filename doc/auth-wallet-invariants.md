@@ -96,7 +96,7 @@ not break.
 
 - The core is `@pasosdejesus/m/wallet` and the React layer
   `@pasosdejesus/m/wallet/next` (m work items 14/37), consumed **vendored** at
-  `packages/generated/wallet` (**0.1.7**). **Never edit that folder**: re-vendor it (see
+  `packages/generated/wallet` (**0.1.8**). **Never edit that folder**: re-vendor it (see
   below) and rebuild.
 - The private key lives **sealed in IndexedDB** on the device, never on the server. It is
   opened with a password (≥ 8 characters, no PIN) or an optional biometric gesture
@@ -105,20 +105,23 @@ not break.
 - **Experimental post-quantum identity (R-#327 / m REQ/97):** the **EOA** remains the primary
   wallet and account identity (profile, progress, rewards, SBTs and payments) and is created
   with **12 words**. The PQ identity is experimental and an **explicit opt-in** with its own
-  **24-word seed** (`lib/pq-seed.ts`, encrypted in `learn.tg.wallet.pqSeed:<eoa>` with
-  PBKDF2-SHA256 600k + AES-GCM, compatible with `m`'s `PqSeedStore`); it is never derived
+  **24-word seed** (`PqSeedStore` from `@pasosdejesus/m/wallet`, encrypted in
+  `learn.tg.wallet.pqSeed:<eoa>` with PBKDF2-SHA256 600k + AES-GCM); it is never derived
   from the wallet phrase nor created/linked automatically. Linking goes through
-  `POST /api/wallet/pq-link` from the unlocked EOA. PQ sign-in is only offered as a
-  secondary experimental option and needs the password to decrypt the PQ seed; a PQ session
+  `POST /api/wallet/pq-link` from the unlocked EOA (`buildPqLinkMessage`/`linkPqWithProvider`
+  and `pqAddressMatchesKey` from `generated-pq-connect` 0.1.2). PQ sign-in is only offered as a
+  secondary experimental option (`signInWithLeanSphincs` from `@pasosdejesus/m/wallet/next`,
+  with learn.tg's SIWE text in `lib/pq-sign-in.ts`); a PQ session
   (`PQ-` prefix in the header and every presented PQ address) cannot show balances, receive,
   send, collectibles, donate, pay, claim or transfer — the UI blocks those operations and
   asks to switch to the **EOA** (header button, modal option or the notice's switch button).
   The decrypted PQ seed is cached in module memory while unlocked only; PQ sign-in can
-  use the wallet's fingerprint/Face ID gesture through `lib/pq-biometric.ts` (PRF seal of
-  the PQ seed with the existing passkey, record `learn.tg.wallet.pqBiometric:<eoa>`) or
-  fall back to the wallet password; a biometric-only unlock does not derive the PQ key
-  without that PRF seal. Unlinking/deleting clears the local link, encrypted seed and PRF
-  record.
+  use the wallet's fingerprint/Face ID gesture through `PqBiometricStore` from
+  `@pasosdejesus/m/wallet` (PRF seal of the PQ seed with the existing passkey, record
+  `learn.tg.wallet.pqBiometric:<eoa>`) or fall back to the wallet password; a biometric-only
+  unlock does not derive the PQ key without that PRF seal. Unlinking/deleting clears the
+  local link, encrypted seed and PRF record. The opt-in section of `WalletDialog` is
+  `PqIdentityPanel` from `@pasosdejesus/m/wallet/next`.
 - Do not confuse the two schemes: the PQ address is also `0x`+40 hex. Only
   `billetera_usuario.tipo`/`clave_pq` (and the JWT `walletScheme`) distinguish them.
 - **The dialog is mounted only while it is open** (`WalletSelector`). The shared dialog
