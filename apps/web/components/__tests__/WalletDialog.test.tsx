@@ -362,6 +362,7 @@ describe('WalletDialog (learn.tg + experimental PQ opt-in)', () => {
     fireEvent.click(screen.getByTestId('wallet-pq-generate'))
 
     await waitFor(() => expect(screen.getByTestId('wallet-recovery-words')).toBeInTheDocument())
+    expect(screen.getByTestId('wallet-recovery-words')).toHaveClass('overflow-y-auto')
     expect(screen.getByTestId('wallet-recovery-words').querySelectorAll('li')).toHaveLength(24)
     fireEvent.click(screen.getByTestId('wallet-words-done'))
 

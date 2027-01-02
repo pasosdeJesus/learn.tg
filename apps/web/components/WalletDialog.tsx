@@ -59,6 +59,11 @@ import { clearRestrictedCourseCopies } from '@/lib/offline-course-db'
  */
 const BACKUP_CONFIRMED_KEY = 'learn.tg.wallet.backupConfirmed'
 
+/** Mobile: the 24 words panel scrolls inside the dialog instead of pushing the buttons off-screen. */
+const RECOVERY_WORDS_CLASSES = {
+  words: 'max-h-48 overflow-y-auto overscroll-contain pr-1',
+}
+
 /** Fallback de sesión fría (NextAuth #5719); no es un secreto. */
 const SESSION_ADDRESS_KEY = 'learn.tg.sessionAddress'
 const SESSION_SCHEME_KEY = 'learn.tg.sessionWalletScheme'
@@ -925,6 +930,7 @@ export function WalletDialog({
         words={(dialog.recovery ?? '').trim().split(/\s+/)}
         wordsToVerify={wordsToVerify}
         storageKey={BACKUP_CONFIRMED_KEY}
+        classNames={RECOVERY_WORDS_CLASSES}
         onDone={() => { void dialog.completeBackup() }}
         lang={locale}
         messages={messages}
@@ -1109,6 +1115,7 @@ export function WalletDialog({
               words={(pqPhrase ?? '').trim().split(/\s+/).filter(Boolean)}
               wordsToVerify={wordsToVerify}
               storageKey={`${BACKUP_CONFIRMED_KEY}.pq`}
+              classNames={RECOVERY_WORDS_CLASSES}
               onDone={() => { void handlePqBackupDone() }}
               title={pq.backupTitle}
               description={pq.ownPhrase}
@@ -1369,7 +1376,11 @@ export function WalletDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent data-testid="wallet-dialog" hideClose={blocked || extraBusy}>
+      <DialogContent
+        data-testid="wallet-dialog"
+        hideClose={blocked || extraBusy}
+        className="max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] max-w-[min(32rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain"
+      >
         <DialogHeader>
           <DialogTitle>{msg('title')}</DialogTitle>
           <DialogDescription className="sr-only">{msg('title')}</DialogDescription>

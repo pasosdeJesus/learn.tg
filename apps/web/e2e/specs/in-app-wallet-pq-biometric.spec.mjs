@@ -169,6 +169,7 @@ async function main() {
   if (await exists(page, '[data-testid="wallet-unlock-from-panel"]')) {
     await page.click('[data-testid="wallet-unlock-from-panel"]')
     await page.waitForSelector('[data-testid="wallet-dialog"]', { timeout: 30000 })
+    await sleep(1500)
     if (await exists(page, '[data-testid="wallet-password"]')) {
       await page.type('[data-testid="wallet-password"]', password)
       await page.click('[data-testid="wallet-unlock"]')
@@ -180,6 +181,16 @@ async function main() {
     fail('No se encontró el acceso a la identidad PQ experimental')
   }
   await page.waitForSelector('[data-testid="wallet-pq-create"]', { timeout: 60000 })
+  // Asegura que la huella esté activada antes de crear la PQ (si la creación no la
+  // registró, se activa aquí con la contraseña en el paso ya desbloqueado).
+  if (await exists(page, '[data-testid="wallet-enable-biometric"]')) {
+    await page.type('[data-testid="wallet-biometric-password"]', password)
+    await page.click('[data-testid="wallet-enable-biometric"]')
+    await page.waitForSelector('[data-testid="wallet-biometric-status"]', { timeout: 60000 })
+    ok('Huella/Face ID activada antes de crear la PQ')
+  } else if (await exists(page, '[data-testid="wallet-biometric-status"]')) {
+    ok('Huella/Face ID activa en la billetera')
+  }
   await page.click('[data-testid="wallet-pq-create"]')
   await page.type('[data-testid="wallet-pq-password"]', password)
   await page.click('[data-testid="wallet-pq-generate"]')
